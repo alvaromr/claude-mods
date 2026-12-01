@@ -22,7 +22,7 @@ export type Preferences = {
   /** The largest an image is drawn, in columns and rows. */
   columns: number
   rows: number
-  /** The commands an assistant message proposes for bash mode, boxed with a ▶ that runs them. */
+  /** The commands an assistant message proposes for bash mode, boxed with a ▶ that runs them, a ▷ that runs them with the terminal and a ⧉ that copies them. */
   commands: boolean
 }
 
@@ -31,11 +31,12 @@ export type Span = { start: number; end: number; href: string }
 
 /**
  * A proposed command's run and what it has printed: going, or ended with its
- * exit code, null when something stopped it (■, a signal).
+ * exit code, null when something stopped it (■, a signal). `isOnTerminal` is
+ * set on a run that had the terminal: it printed there, and nothing was kept.
  */
 export type Run =
   | { status: 'running'; stdout: string; stderr: string }
-  | { status: 'done'; exitCode: number | null; stdout: string; stderr: string }
+  | { status: 'done'; exitCode: number | null; stdout: string; stderr: string; isOnTerminal?: true }
 
 /**
  * Where the session's settings came from (its project's saved ones, the

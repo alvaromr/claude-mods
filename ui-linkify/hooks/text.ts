@@ -27,11 +27,15 @@ export const TEXT = {
   maxWidth: 'Ancho máximo',
   maxHeight: 'Alto máximo',
   imagesNote:
-    'Las imágenes PNG pegadas, en la terminal; la app de escritorio las dibuja ella. En pantalla completa, en la caja ocupan como mucho la mitad de su alto. Su [Image #n] en tu mensaje abre el original a toda calidad. Si la terminal las pierde, como Orca al cambiar de pestaña, vuelven con la primera tecla tras una pausa de 5 s, o con ↻. El tamaño va en columnas y filas.',
+    'Las imágenes PNG pegadas, en la terminal; la app de escritorio las dibuja ella. En pantalla completa, en la caja ocupan como mucho la mitad de su alto. Su [Image #n] en tu mensaje abre el original a toda calidad. Si la terminal las pierde, como Orca al cambiar de pestaña, vuelven cuando la ventana recupera el foco (si la terminal no avisa del foco, con la primera tecla tras una pausa de 5 s), o con ↻. El tamaño va en columnas y filas.',
   commands: 'Comandos',
-  runCommands: 'Botones ▶ y ⧉ en los que propone Claude',
+  runCommands: 'Botones ▶, ▷ y ⧉ en los que propone Claude',
   commandsNote:
-    'Los «! comando» que propone Claude, en su propia línea o entre comillas de código en una frase, salen recuadrados. Un clic lo ejecuta en la carpeta de la sesión y Claude ve la salida, como si lo hubieras escrito tú. Su ⧉ lo copia, para pegarlo en una terminal si pide datos por teclado, que ▶ no puede darle. Solo en la terminal.',
+    'Los «! comando» que propone Claude, en su propia línea o entre comillas de código en una frase, salen recuadrados. Su ▶ lo ejecuta en la carpeta de la sesión y Claude ve la salida, como si lo hubieras escrito tú, pero no puede darle datos por teclado. Su ▷ le cede la terminal para que los pida, como una clave; Claude solo sabe que se ejecutó y cómo terminó, no lo que mostró. Su ⧉ lo copia, para pegarlo en otra terminal. Solo en la terminal.',
+  inTerminal: 'ejecutado en la terminal; Claude no ve su salida',
+  runInTerminal: 'Ejecutar con la terminal, para los que piden datos por teclado',
+  notRunInTerminal: (reason: string) => `No se ha ejecutado el comando en la terminal: ${reason}`,
+  stopFirst: 'Ya se está ejecutando: páralo antes con ■',
   copy: 'Copiar el comando',
   copied: 'Comando copiado',
   notCopied: (reason: string) => `No se ha copiado el comando: ${reason}`,

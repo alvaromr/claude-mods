@@ -8,7 +8,8 @@ const COLUMNS = 80
 
 /**
  * What a run has printed, its first lines, and whether it still runs, was
- * stopped, how it exited when it failed, or that it ended printing nothing. A
+ * stopped, how it exited when it failed, that it ended printing nothing, or
+ * that it had the terminal, where what it printed went and was kept nowhere. A
  * run the store says is running but nothing here can stop (it outlived a
  * reload of this module) is shown as stopped.
  */
@@ -28,7 +29,8 @@ export const outputOf = (run: Run | undefined, isLive: boolean) => {
     isRunning: run.status === 'running' && isLive,
     isStopped: run.status === 'running' ? !isLive : run.exitCode === null,
     failure: run.status === 'done' && run.exitCode !== null && run.exitCode !== 0 ? run.exitCode : undefined,
-    isSilent: run.status === 'done' && run.exitCode === 0 && lines.length === 0,
+    isSilent: run.status === 'done' && run.exitCode === 0 && lines.length === 0 && run.isOnTerminal !== true,
+    isOnTerminal: run.status === 'done' && run.isOnTerminal === true,
   }
 }
 
@@ -37,10 +39,10 @@ export const indentOf = (isFirstOfReply: boolean) => (isFirstOfReply ? 2 : 0)
 
 /**
  * The room for a command inside its frame: the width less the indent, the
- * borders, a space each side and one to spare, so the ▶ never wraps to a line
- * of its own.
+ * borders, a space each side, the ▷ and ⧉ after their spaces and one to spare,
+ * so the ▶ never wraps to a line of its own.
  */
-export const roomOf = (columns: number | undefined, indent: number) => (columns ?? COLUMNS) - indent - 5
+export const roomOf = (columns: number | undefined, indent: number) => (columns ?? COLUMNS) - indent - 7
 
 /**
  * The row is the button that runs it, its ▶ near the right border, a ■ that

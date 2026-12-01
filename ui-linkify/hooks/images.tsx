@@ -13,7 +13,7 @@ import {
 import type { Pasted } from './image-sources'
 import { altOf, bandRoom, cells, isLarger, pictureOf, resendAt, roomIn, shrunk, thumbnailSize } from './pictures'
 import type { Picture } from './pictures'
-import { focusAfter, focusPosted, isAfterPause, marked, staggerOf, UNKNOWN_FOCUS } from './resend'
+import { isAfterPause, isBack, isInferred, marked, staggerOf } from './resend'
 import { orElse, shown } from './settings'
 
 // Every pasted image of the session by its number, null for one that cannot be
@@ -324,22 +324,27 @@ const sendAllAgain = ($: EngineInterface) => {
   )
 }
 
-// The window's focus, as the surface module under the prompt posts it (window-focus.ts).
-let focus = UNKNOWN_FOCUS
+// The engine's own value: whether the window has the focus.
+const FOCUS = { plugin: 'engine', key: 'focus' } as const
 
 // The time of the last key typed: see isAfterPause.
 let typedAt: number | undefined
 
-// The sign of a return for a terminal that reports no focus.
-const sendAllAgainAfterPause = async ($: EngineInterface) => {
-  const now = await $.clock.now()
-  const isBack = isAfterPause(typedAt, now)
-
-  typedAt = now
-
-  if (isBack && !focus.isReported) {
+// Every picture drawn sent again once the person is back (`isReturn`): the one
+// step both signs of a return share, the focus regained and the pause.
+const sendAllAgainOnReturn = ($: EngineInterface, isReturn: boolean) => {
+  if (isReturn) {
     sendAllAgain($)
   }
+}
+
+// The sign of a return where the engine does not know the window's focus.
+const sendAllAgainAfterPause = async ($: EngineInterface) => {
+  const now = await $.clock.now()
+  const isAfter = isAfterPause(typedAt, now)
+
+  typedAt = now
+  sendAllAgainOnReturn($, isAfter && isInferred((await $.state.get(FOCUS)).value))
 }
 
 // Everything kept of the images of a session: a new one, after /clear or a
@@ -434,24 +439,17 @@ export const registerImages = (on: On) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const s = await shown($)
 
-    if (e.surface !== 'terminal' || drawsPictures === false || !(s.images || s.draft)) {
+    if (e.surface !== 'terminal' || drawsPictures === false || !s.draft) {
       return next(e)
     }
 
     const drawn = await next(e)
-    const { Box, Client, Image } = $.ui.resolve(e)
-    // Of no size, so it takes no room: it only tells when the window gains or loses the focus.
-    const watcher = <Client key="window-focus" module="./window-focus.ts" width={0} height={0} />
-    const numbers = e.props.hasSurvey || !s.draft ? [] : numbersIn((await $.prompt.read()).text)
+    const { Box, Image } = $.ui.resolve(e)
+    const numbers = e.props.hasSurvey ? [] : numbersIn((await $.prompt.read()).text)
     const found = numbers.length > 0 ? readyPictures($, numbers, BOX_TRIES) : []
 
     if (found.length === 0) {
-      return (
-        <Box flexDirection="column">
-          {drawn}
-          {watcher}
-        </Box>
-      )
+      return drawn
     }
 
     const { room, rowRoom } = bandRoom(
@@ -463,7 +461,6 @@ export const registerImages = (on: On) => {
     return (
       <Box flexDirection="column">
         {drawn}
-        {watcher}
         <Box flexDirection="row" columnGap={1}>
           {found.map(picture => {
             const key = `draft-image-${picture.n}`
@@ -485,19 +482,11 @@ export const registerImages = (on: On) => {
     )
   })
 
-  // The window gaining the focus back is the person back: see resend.ts.
-  on('ui.message', { element: 'window-focus' }, async ($, e, next) => {
-    const isFocused = focusPosted(e.data)
-
-    if (isFocused !== undefined) {
-      const after = focusAfter(focus, isFocused)
-
-      focus = after.focus
-
-      if (after.isBack) {
-        sendAllAgain($)
-      }
-    }
+  // The window gaining the focus back is the person back: see resend.ts. No
+  // test raises the engine's `state.set` (docs/decisions/engine-state-hooks.md),
+  // so this hook only hands it on.
+  on('state.set', { plugin: 'engine', key: 'focus' }, async ($, e, next) => {
+    sendAllAgainOnReturn($, isBack(e.previous, e.value))
 
     return next(e)
   })

@@ -6,6 +6,13 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Added
+
+- `ui-linkify`: each proposed `! command` has a ▷ between its ▶ and its ⧉ that runs it with the terminal handed to
+  it, as an external editor gets it, so a command that asks for input, such as a password for `sudo` or a login, can
+  ask. Its output goes to the screen and is kept nowhere: Claude is told the command ran and how it exited, and the
+  box says so. Where Claude Code refuses the terminal, a toast says why. Needs Claude Code 2.1.333 or later.
+
 ### Changed
 
 - `bar-context`: the prompt cache's time left, its lapse and the last miss are the ones Claude Code tells, no longer
@@ -19,6 +26,9 @@ entry names its mod.
 - `ui-companion`: a resumed or forked conversation has its notes and kept texts back, with what was included in the
   conversation marked as sent, and a rewind puts them back as they were; the pane's view, switches, settings and
   edited prompts stay the session's own. Needs Claude Code 2.1.333 or later.
+- `ui-linkify`: pictures a terminal dropped are sent again when Claude Code says the window got the focus back,
+  which replaces the hidden surface module that read it; where Claude Code does not know the focus, the first key
+  typed after a pause is still the sign. Needs Claude Code 2.1.333 or later.
 - `ui-mods`: the built-in mods in the pane are the ones Claude Code says the session has loaded, each on or off as it
   says, so those added since the list was copied from the docs, such as easel and the spinner words, show, and one
   the session does not load is not listed; one with no

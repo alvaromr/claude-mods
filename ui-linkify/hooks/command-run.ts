@@ -56,6 +56,19 @@ export const rowsOf = (command: string, { stdout, stderr }: Printed) => {
   ]
 }
 
+/** The end of a command that had the terminal: how it exited, and nothing printed that anyone kept. */
+export const finishedOnTerminal = (exitCode: number): Run => ({
+  status: 'done',
+  exitCode,
+  stdout: '',
+  stderr: '',
+  isOnTerminal: true,
+})
+
+/** What Claude is handed in place of the output of a command that had the terminal, which no one can read. */
+export const terminalNote = (exitCode: number) =>
+  `(Ran in the user’s terminal, handed to the command so it could ask for input: its output was not captured. Exit code: ${exitCode})`
+
 /** Why `pbcopy` failed, none when it exited well. */
 export const copyFailure = (exitCode: number, stderr: string) =>
   exitCode === 0 ? undefined : stderr.trim() || `pbcopy: exit ${exitCode}`

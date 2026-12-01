@@ -3,7 +3,7 @@ import type { EngineInterface, On, RenderNode } from 'claude-code'
 
 import type { Run } from '../types'
 import { partsOf } from './command-parts'
-import { DETACHED, copyFailure, finished, rowsOf, taken } from './command-run'
+import { DETACHED, copyFailure, finished, finishedOnTerminal, rowsOf, taken, terminalNote } from './command-run'
 import { indentOf, outputOf, roomOf, rowOf } from './command-view'
 import { reasonOf } from './reason'
 import { orElse, shown } from './settings'
@@ -43,8 +43,7 @@ async function runCommand($: EngineInterface, id: string, command: string) {
     await update($, runs, now => ({ ...now, [id]: running() }))
 
     try {
-      const shell = (await $.env.get('SHELL').catch(orElse($, 'reading SHELL', undefined))) || '/bin/sh'
-      const child = $.process.spawn({ argv: [...DETACHED, shell, '-c', command] })
+      const child = $.process.spawn({ argv: [...DETACHED, await shellOf($), '-c', command] })
 
       for (;;) {
         const pulling = child.next()
@@ -85,8 +84,13 @@ async function runCommand($: EngineInterface, id: string, command: string) {
     stops.delete(id)
   }
 
+  await share($, rowsOf(command, ended))
+}
+
+// Hands Claude the rows of a command, as bash mode keeps them.
+async function share($: EngineInterface, rows: string[]) {
   try {
-    for (const text of rowsOf(command, ended)) {
+    for (const text of rows) {
       await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
     }
   } catch (error) {
@@ -94,8 +98,39 @@ async function runCommand($: EngineInterface, id: string, command: string) {
   }
 }
 
-// Puts the command on the clipboard, to paste in a terminal: a ▶ run has no
-// keyboard, so a command that asks for input ends there without asking.
+// The person's shell, /bin/sh where they have none.
+const shellOf = async ($: EngineInterface) =>
+  (await $.env.get('SHELL').catch(orElse($, 'reading SHELL', undefined))) || '/bin/sh'
+
+// Runs the command with the terminal handed to it, as an external editor gets
+// it, so one that asks for input (a password for sudo, a login) can ask: the
+// prompt box is paused until it exits. Its output goes to the screen and is
+// kept nowhere, so Claude is told it ran and how it exited, and says it has
+// no output. Not in a session of its own, which would take the terminal away.
+async function runInTerminal($: EngineInterface, id: string, command: string) {
+  // A run at the same time would write over the one going, and its exit.
+  if (stops.has(id)) {
+    $.ui.toast(TEXT.stopFirst)
+
+    return
+  }
+
+  let exitCode: number
+
+  try {
+    ;({ exitCode } = await $.process.run([await shellOf($), '-c', command], { terminal: true }))
+  } catch (error) {
+    // The engine refuses where the terminal is not ours to give: say why, as nothing ran.
+    $.ui.toast(TEXT.notRunInTerminal(reasonOf(error)))
+
+    return
+  }
+
+  await update($, runs, now => ({ ...now, [id]: finishedOnTerminal(exitCode) }))
+  await share($, rowsOf(command, { stdout: terminalNote(exitCode), stderr: '' }))
+}
+
+// Puts the command on the clipboard, to paste in another terminal.
 async function copyCommand($: EngineInterface, command: string) {
   try {
     const { exitCode, stderr } = await $.process.run(['pbcopy'], { stdin: command })
@@ -131,13 +166,15 @@ const output = (
       {view.isStopped && <Text color="error">{TEXT.stopped}</Text>}
       {view.failure !== undefined && <Text color="error">{TEXT.exitCode(view.failure)}</Text>}
       {view.isSilent && <Text dimColor>{TEXT.noOutput}</Text>}
+      {view.isOnTerminal && <Text dimColor>{TEXT.inTerminal}</Text>}
     </Box>
   )
 }
 
 // The commands an assistant message proposes, boxed in bash mode's color
-// with a ▶ that runs them and a ⧉ that copies them; the text around them is
-// drawn as before. Only in the terminal: the desktop app has a ▶ of its own.
+// with a ▶ that runs them, a ▷ that runs them with the terminal handed to them
+// and a ⧉ that copies them; the text around them is drawn as before. Only in
+// the terminal: the desktop app has a ▶ of its own.
 export const registerCommands = (on: On) => {
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     const parts = partsOf(e.props.text)
@@ -184,6 +221,16 @@ export const registerCommands = (on: On) => {
             <Button key={`run-${n}`} plain onPress={() => void runCommand($, id, part.command)}>
               <Text color="bashBorder">!</Text> {rowOf(part.command, room, done[id]?.status === 'running' && isLive)}
             </Button>
+            <Box flexShrink={0} paddingLeft={1}>
+              <Button
+                key={`terminal-${n}`}
+                label={TEXT.runInTerminal}
+                plain
+                onPress={() => void runInTerminal($, id, part.command)}
+              >
+                ▷
+              </Button>
+            </Box>
             <Box flexShrink={0} paddingLeft={1}>
               <Button key={`copy-${n}`} label={TEXT.copy} plain onPress={() => void copyCommand($, part.command)}>
                 ⧉

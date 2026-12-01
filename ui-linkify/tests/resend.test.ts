@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { focusAfter, focusPosted, isAfterPause, marked, staggerOf, UNKNOWN_FOCUS } from '../hooks/resend'
+import { isAfterPause, isBack, isInferred, marked, staggerOf } from '../hooks/resend'
 
 test('a picture marked is the same picture in other bytes: an empty private chunk before the last 12 bytes', () => {
   const bytes = 'HEADERBYTES0123456789ab' + 'END-CHUNK-12'
@@ -22,24 +22,21 @@ test('a key typed five seconds or more after the last is the person back', () =>
   expect(isAfterPause(0, 5000)).toBe(true)
 })
 
-test('the window is focused until it says otherwise, and its focus is reported once it was seen lost', () => {
-  expect(UNKNOWN_FOCUS).toEqual({ isReported: false, isFocused: true })
-  expect(focusAfter(UNKNOWN_FOCUS, true).focus).toEqual({ isReported: false, isFocused: true })
-  expect(focusAfter(UNKNOWN_FOCUS, false).focus).toEqual({ isReported: true, isFocused: false })
-  expect(focusAfter({ isReported: true, isFocused: false }, true).focus).toEqual({ isReported: true, isFocused: true })
+test('the person is back when the window gets the focus after losing it, not when it keeps, loses or first learns it', () => {
+  expect(isBack('blurred', 'focused')).toBe(true)
+  expect(isBack('focused', 'focused')).toBe(false)
+  expect(isBack('focused', 'blurred')).toBe(false)
+  expect(isBack('blurred', 'blurred')).toBe(false)
+  expect(isBack(undefined, 'focused')).toBe(false)
+  expect(isBack('unknown', 'focused')).toBe(false)
+  expect(isBack('blurred', 'unknown')).toBe(false)
 })
 
-test('the person is back when the window gets the focus after losing it, not when it keeps or loses it', () => {
-  expect(focusAfter({ isReported: true, isFocused: false }, true).isBack).toBe(true)
-  expect(focusAfter(UNKNOWN_FOCUS, true).isBack).toBe(false)
-  expect(focusAfter(UNKNOWN_FOCUS, false).isBack).toBe(false)
-  expect(focusAfter({ isReported: true, isFocused: false }, false).isBack).toBe(false)
-})
-
-test('the focus a surface module posted is its boolean, none for anything else', () => {
-  expect(focusPosted({ isFocused: false })).toBe(false)
-  expect(focusPosted({ isFocused: true })).toBe(true)
-  expect([null, undefined, 'x', 3, {}, { isFocused: 'yes' }].map(focusPosted)).toEqual(Array(6).fill(undefined))
+test('the return is inferred from the typing only where the terminal does not say its focus', () => {
+  expect(isInferred('unknown')).toBe(true)
+  expect(isInferred(undefined)).toBe(true)
+  expect(isInferred('focused')).toBe(false)
+  expect(isInferred('blurred')).toBe(false)
 })
 
 test('each picture waits 50 ms more than the one before to be sent again', () => {

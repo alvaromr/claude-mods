@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { DETACHED, copyFailure, finished, rowsOf, taken } from '../hooks/command-run'
+import { DETACHED, copyFailure, finished, finishedOnTerminal, rowsOf, taken, terminalNote } from '../hooks/command-run'
 
 const NONE = { stdout: '', stderr: '' }
 const NOT_CUT = { stdout: 0, stderr: 0 }
@@ -89,6 +89,22 @@ test('a command that printed nothing says so, and one that printed only an error
     '<bash-stdout></bash-stdout><bash-stderr>no\n</bash-stderr>',
   )
   expect(rowsOf('echo', { stdout: 'x', stderr: '' })[1]).toBe('<bash-stdout>x</bash-stdout><bash-stderr></bash-stderr>')
+})
+
+test('a command that had the terminal ends with its exit code and nothing printed, marked as having had it', () => {
+  expect(finishedOnTerminal(0)).toEqual({ status: 'done', exitCode: 0, stdout: '', stderr: '', isOnTerminal: true })
+  expect(finishedOnTerminal(130)).toMatchObject({ exitCode: 130 })
+})
+
+test('a command that had the terminal gives Claude no output, and says so with how it exited', () => {
+  expect(terminalNote(0)).toBe(
+    '(Ran in the user’s terminal, handed to the command so it could ask for input: its output was not captured. Exit code: 0)',
+  )
+  expect(terminalNote(130)).toContain('Exit code: 130)')
+  expect(rowsOf('sudo -v', { stdout: terminalNote(1), stderr: '' })).toEqual([
+    '<bash-input>sudo -v</bash-input>',
+    `<bash-stdout>${terminalNote(1)}</bash-stdout><bash-stderr></bash-stderr>`,
+  ])
 })
 
 test('a row cannot be closed by what it holds: any hyphenated tag has its `<` escaped, other text none', () => {

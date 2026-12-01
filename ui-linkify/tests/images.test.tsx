@@ -539,10 +539,32 @@ test('under the fullscreen layout the box draws its pictures beside the band, in
   expect(JSON.stringify(await ui.find({ key: 'draft-image-1' }))).toMatch(/"columns":14,"rows":4/)
 })
 
-test('the first key typed after a pause sends every picture drawn again, one at a time, as a terminal may have dropped them', async ($, on) => {
+// What the engine says of the window's focus, as a test sets it; none where the host serves none.
+const engineFocus = (on: On) => {
+  const it: { value: 'focused' | 'blurred' | 'unknown' | undefined } = { value: 'unknown' }
+
+  on('state.get', { plugin: 'engine', key: 'focus' }, () => ({ value: { value: it.value, version: 1 } }))
+
+  return it
+}
+
+// A key typed, as the kit raises it: its typings list on `$.prompt` only the
+// calls a plugin's own `$` makes.
+const keyTyped = ($: Engine) =>
+  ($.prompt as unknown as { edit: (e: PromptEditInput) => Promise<PromptEditResult> }).edit({
+    origin: { kind: 'composer' },
+    text: '',
+    cursor: 0,
+    start: 0,
+    end: 0,
+    inputText: 'a',
+  })
+
+test('where the engine does not know the window’s focus, the first key typed after a pause sends every picture drawn again, one at a time, as a terminal may have dropped them', async ($, on) => {
   const sent: string[] = []
   // A clock long past the pause: the first key typed is no return from one.
   const clock = mock.clock(on, { now: 1_700_000_000_000 })
+  engineFocus(on)
   conversation(on)
   engineRow(on)
   on('ui.blit', ($, e) => ('key' in e && sent.push(e.key), { value: {} }))
@@ -555,27 +577,16 @@ test('the first key typed after a pause sends every picture drawn again, one at 
   // The blit that asks whether the terminal draws pictures, 200 ms after the first.
   await clock.advance(200)
   sent.length = 0
-  // A key typed, as the kit raises it: its typings list on `$.prompt` only the
-  // calls a plugin's own `$` makes.
-  const edit = () =>
-    ($.prompt as unknown as { edit: (e: PromptEditInput) => Promise<PromptEditResult> }).edit({
-      origin: { kind: 'composer' },
-      text: '',
-      cursor: 0,
-      start: 0,
-      end: 0,
-      inputText: 'a',
-    })
 
-  await edit()
+  await keyTyped($)
   await clock.settle()
   await clock.advance(1000)
-  await edit()
+  await keyTyped($)
   await clock.settle()
   expect(sent).toEqual([])
 
   await clock.advance(5000)
-  await edit()
+  await keyTyped($)
   await clock.settle()
   expect(sent).toEqual(['image-1'])
 
@@ -583,97 +594,38 @@ test('the first key typed after a pause sends every picture drawn again, one at 
   expect(sent).toEqual(['image-1', 'image-1'])
 })
 
-test('a window that loses the focus and gets it back sends every picture drawn again, and the first key after a pause no longer does', async ($, on) => {
+test('where the engine says the window’s focus, a key typed after a pause is no return', async ($, on) => {
   const sent: string[] = []
   const clock = mock.clock(on, { now: 1_700_000_000_000 })
+  const focus = engineFocus(on)
   conversation(on)
   engineRow(on)
   on('ui.blit', ($, e) => ('key' in e && sent.push(e.key), { value: {} }))
   on('prompt.edit', ($, e) => ({ text: e.text + e.inputText, cursor: e.cursor + e.inputText.length }))
-  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
-  on('ui.render', { component: 'AbovePrompt' }, ($, e) => $.ui.resolve(e).Text({ children: 'band' }))
 
   await said($, 'mira esto [Image #1]', 'terminal')
-  await said($, 'otra vez [Image #1]', 'terminal')
-
-  const band = await $.ui.mount({
-    plugin: 'ui-linkify',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: BOX,
-  })
-
   await clock.settle()
   await clock.advance(200)
   sent.length = 0
 
-  const edit = () =>
-    ($.prompt as unknown as { edit: (e: PromptEditInput) => Promise<PromptEditResult> }).edit({
-      origin: { kind: 'composer' },
-      text: '',
-      cursor: 0,
-      start: 0,
-      end: 0,
-      inputText: 'a',
-    })
+  const afterPause = async () => {
+    await keyTyped($)
+    await clock.advance(10_000)
+    await keyTyped($)
+    await clock.settle()
+    await clock.advance(50)
 
-  // Focused to begin with: nothing is a return.
-  await clock.advance(10_000)
-  await clock.settle()
-  expect(sent).toEqual([])
+    return sent.splice(0)
+  }
 
-  await band.setWindowFocused(false)
-  await clock.settle()
-  expect(sent).toEqual([])
-
-  await band.setWindowFocused(true)
-  await clock.settle()
-  expect(sent).toEqual(['image-1'])
-
-  await clock.advance(50)
-  expect(sent).toEqual(['image-1', 'image-1'])
-
-  // The terminal has shown it reports the focus: a key after a pause says nothing.
-  sent.length = 0
-  await edit()
-  await clock.advance(10_000)
-  await edit()
-  await clock.settle()
-  await clock.advance(50)
-  expect(sent).toEqual([])
-})
-
-test('the watcher of the window’s focus is of no size and on the terminal alone', async ($, on) => {
-  const clock = mock.clock(on)
-  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
-  on('ui.render', { component: 'AbovePrompt' }, ($, e) => $.ui.resolve(e).Text({ children: 'band' }))
-
-  const band = (surface: 'terminal' | 'desktop') =>
-    $.ui.mount({ plugin: 'ui-linkify', surface, component: 'AbovePrompt', props: BOX })
-
-  const terminal = await band('terminal')
-
-  await clock.settle()
-  expect(JSON.stringify(await terminal.drawn())).toMatch(/"key":"window-focus"[^}]*"width":0,"height":0/)
-  await terminal.unmount()
-
-  const desktop = await band('desktop')
-
-  await clock.settle()
-  expect(JSON.stringify(await desktop.drawn())).not.toContain('window-focus')
-})
-
-test('with the pictures under a prompt and the box’s both turned off, nothing watches the window', async ($, on) => {
-  const clock = mock.clock(on)
-  const begin = jira(on, { images: false, draft: false })
-  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
-  on('ui.render', { component: 'AbovePrompt' }, ($, e) => $.ui.resolve(e).Text({ children: 'band' }))
-  await begin($)
-
-  const ui = await $.ui.mount({ plugin: 'ui-linkify', surface: 'terminal', component: 'AbovePrompt', props: BOX })
-
-  await clock.settle()
-  expect(JSON.stringify(await ui.drawn())).not.toContain('window-focus')
+  focus.value = 'focused'
+  expect(await afterPause()).toEqual([])
+  focus.value = 'blurred'
+  expect(await afterPause()).toEqual([])
+  focus.value = undefined
+  expect(await afterPause()).toEqual(['image-1'])
+  focus.value = 'unknown'
+  expect(await afterPause()).toEqual(['image-1'])
 })
 
 test('a picture whose file was not there is looked up again a while later, by a row that looks once', async ($, on) => {

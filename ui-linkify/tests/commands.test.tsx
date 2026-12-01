@@ -2,6 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { terminalNote } from '../hooks/command-run'
+
 // The world the mod reads and writes: its settings' store, a shell that
 // answers each command with what `printed` holds, piece by piece, and the
 // rows appended to the conversation.
@@ -78,9 +80,96 @@ test('a proposed command is boxed with a ▶ beside it, the text around it drawn
 
   expect(it.texts).toEqual(['Si te parece, ejecuta:', 'Y me dices.'])
   // One button as wide as the frame: 80 columns less the bullet's indent, the
-  // borders, their spaces and one to spare, and the ⧉ after a space.
-  expect((await ui.find({ key: 'run-1' }))?.text).toBe(`! ls -la${' '.repeat(62)}▶`)
+  // borders, their spaces and one to spare, and the ▷ and the ⧉ after a space each.
+  expect((await ui.find({ key: 'run-1' }))?.text).toBe(`! ls -la${' '.repeat(60)}▶`)
+  expect((await ui.find({ key: 'terminal-1' }))?.text).toBe('▷')
   expect((await ui.find({ key: 'copy-1' }))?.text).toBe('⧉')
+})
+
+// What `$.process.run` resolves with for a command that ran with the terminal: nothing printed.
+const handed = (exitCode: number) => ({
+  value: { exitCode, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+})
+
+test('▷ hands the command the terminal, to ask for input, and tells Claude it ran and how it exited, not what it printed', async ($, on) => {
+  const it = stage(on)
+  const ran: unknown[] = []
+  on('process.run', (_, e) => (ran.push([e.argv, e.init]), handed(0)))
+  const ui = await said($, 'Te pedirá la clave:\n! sudo -v')
+
+  await ui.press({ key: 'terminal-1' })
+
+  // In the person's shell, in the session's folder, with the terminal and nothing else: no
+  // session of its own, so it keeps the terminal it is handed.
+  expect(ran).toEqual([[['/bin/zsh', '-c', 'sudo -v'], { terminal: true }]])
+  expect(it.ran).toEqual([])
+  expect(await ui.find({ type: 'Text', text: 'ejecutado en la terminal; Claude no ve su salida' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /salió con|sin salida|ejecutando|detenido/ })).toBeUndefined()
+  expect((await ui.find({ key: 'run-1' }))?.text).toMatch(/ ▶$/)
+  expect(it.appended).toEqual([
+    '<bash-input>sudo -v</bash-input>',
+    `<bash-stdout>${terminalNote(0)}</bash-stdout><bash-stderr></bash-stderr>`,
+  ])
+})
+
+test('a command that had the terminal and failed says how it exited, and Claude gets the code', async ($, on) => {
+  const it = stage(on)
+  on('process.run', () => handed(130))
+  const ui = await said($, '! ssh-keygen -p -f clave')
+
+  await ui.press({ key: 'terminal-0' })
+
+  expect(await ui.find({ type: 'Text', text: 'ejecutado en la terminal; Claude no ve su salida' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'salió con 130' })).toBeDefined()
+  expect(it.appended.at(-1)).toContain('Exit code: 130)')
+})
+
+test('▷ runs the command in /bin/sh where the person has no shell set', async ($, on) => {
+  stage(on, '')
+  const ran: (readonly string[])[] = []
+  on('process.run', (_, e) => (ran.push(e.argv), handed(0)))
+  const ui = await said($, '! ls')
+
+  await ui.press({ key: 'terminal-0' })
+
+  expect(ran).toEqual([['/bin/sh', '-c', 'ls']])
+})
+
+test('where the engine refuses the terminal, ▷ says why, runs nothing and tells Claude nothing', async ($, on) => {
+  const it = stage(on)
+  const toasts: string[] = []
+  on('process.run', () => ({ deny: 'another program holds the terminal' }))
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
+  const ui = await said($, '! sudo -v')
+
+  await ui.press({ key: 'terminal-0' })
+
+  expect(toasts).toEqual([
+    'No se ha ejecutado el comando en la terminal: ui-linkify: $.process.run: another program holds the terminal',
+  ])
+  expect(it.appended).toEqual([])
+  expect(await ui.find({ type: 'Text', text: /ejecutado en la terminal/ })).toBeUndefined()
+})
+
+test('▷ does not start a second run while ▶ has the command going, and says to stop it first', async ($, on) => {
+  const it = stage(on)
+  it.held = new Promise(() => undefined)
+  const waiting = new Promise<void>(resolve => (it.isWaiting = resolve))
+  const toasts: string[] = []
+  let terminalRuns = 0
+  on('process.run', () => (terminalRuns++, handed(0)))
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
+  const ui = await said($, '! sleep 100')
+
+  const running = ui.press({ key: 'run-0' })
+  await waiting
+  await ui.press({ key: 'terminal-0' })
+
+  expect(terminalRuns).toBe(0)
+  expect(toasts).toEqual(['Ya se está ejecutando: páralo antes con ■'])
+
+  await ui.press({ key: 'run-0' })
+  await running
 })
 
 test('⧉ copies the command to the clipboard and says so, without running it; a failure says why', async ($, on) => {
@@ -150,8 +239,8 @@ test('a command in a sentence, as a code span, stays there and is boxed again ri
   expect(it.texts).toEqual(['Si ejecutas `! pwd` y luego', '`! ls -a` lo verás; `!important` no es uno.', '\nFin.'])
   expect((await ui.find({ key: 'run-1' }))?.text).toMatch(/^! pwd +▶$/)
   expect((await ui.find({ key: 'run-3' }))?.text).toMatch(/^! ls -a +▶$/)
-  // Each box holds two: its ▶ and its ⧉.
-  expect(await ui.findAll({ type: 'Button' })).toHaveLength(4)
+  // Each box holds three: its ▶, its ▷ and its ⧉.
+  expect(await ui.findAll({ type: 'Button' })).toHaveLength(6)
 
   await ui.press({ key: 'run-3' })
 
@@ -179,7 +268,7 @@ test('the same command one after another is boxed once; again after other text, 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a found node's text comes from the engine's drawing, not from this mod
   const buttons = (await ui.findAll({ type: 'Button' })).map(button => button.text?.replace(/ +▶$/, ''))
 
-  expect(buttons.filter(text => text !== '⧉')).toEqual(['! pwd', '! ls', '! pwd'])
+  expect(buttons.filter(text => text !== '▷' && text !== '⧉')).toEqual(['! pwd', '! ls', '! pwd'])
 })
 
 test('▶ runs the command in the shell, shows what it printed and hands it to Claude as bash mode does', async ($, on) => {

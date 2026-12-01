@@ -19,7 +19,29 @@ test('a run still going shows what it printed and that it runs', () => {
     isStopped: false,
     failure: undefined,
     isSilent: false,
+    isOnTerminal: false,
   })
+})
+
+test('a run that had the terminal says so, is never silent, and still says how it exited', () => {
+  const onTerminal = (exitCode: number): Run => ({
+    status: 'done',
+    exitCode,
+    stdout: '',
+    stderr: '',
+    isOnTerminal: true,
+  })
+
+  expect(outputOf(onTerminal(0), false)).toMatchObject({
+    isOnTerminal: true,
+    isSilent: false,
+    hasLines: false,
+    failure: undefined,
+    isStopped: false,
+    isRunning: false,
+  })
+  expect(outputOf(onTerminal(130), false)).toMatchObject({ isOnTerminal: true, failure: 130 })
+  expect(outputOf(done(0), false)).toMatchObject({ isOnTerminal: false, isSilent: true })
 })
 
 test('a run the store says is going but nothing here can stop is shown as stopped', () => {
@@ -69,11 +91,11 @@ test('a reply’s first block, drawn after its bullet, pushes what follows by tw
   expect(indentOf(false)).toBe(0)
 })
 
-test('the room of a command is the width, 80 where the surface says none, less the indent and five', () => {
-  expect(roomOf(100, 0)).toBe(95)
-  expect(roomOf(100, 2)).toBe(93)
-  expect(roomOf(undefined, 0)).toBe(75)
-  expect(roomOf(undefined, 2)).toBe(73)
+test('the room of a command is the width, 80 where the surface says none, less the indent and seven', () => {
+  expect(roomOf(100, 0)).toBe(93)
+  expect(roomOf(100, 2)).toBe(91)
+  expect(roomOf(undefined, 0)).toBe(73)
+  expect(roomOf(undefined, 2)).toBe(71)
 })
 
 test('a command’s row ends in the mark, the room away, and in a space at least where it is too long', () => {
