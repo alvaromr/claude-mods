@@ -15,9 +15,6 @@ entry names its mod.
 
 ### Changed
 
-- `session-title`: a resumed or forked conversation keeps the prompts it has counted and the title it gave, so it
-  titles again at the 3rd, 10th and 30th prompt as if it had never stopped, and a rewind puts them back; a `/clear`
-  still starts a new conversation that carries the title. Needs Claude Code 2.1.333 or later.
 - `ui-companion`: a resumed or forked conversation has its notes and kept texts back, with what was included in the
   conversation marked as sent, and a rewind puts them back as they were; the pane's view, switches, settings and
   edited prompts stay the session's own. Needs Claude Code 2.1.333 or later.
@@ -29,6 +26,14 @@ entry names its mod.
   the session does not load is not listed; one with no
   description of its own says «Sin descripción.», and `cc-plugin-sec-default` still has no switch. Needs Claude Code
   2.1.333 or later.
+
+## [session-title 0.4.0] - 2026-12-01
+
+### Changed
+
+- `session-title`: a resumed or forked conversation keeps the prompts it has counted and the title it gave, so it
+  titles again at the 3rd, 10th and 30th prompt as if it had never stopped, and a rewind puts them back; a `/clear`
+  still starts a new conversation that carries the title. Needs Claude Code 2.1.333 or later.
 
 ## [bar-context 0.5.0] - 2026-12-01
 
