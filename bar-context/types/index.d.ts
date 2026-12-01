@@ -1,23 +1,16 @@
-/** A lifetime the prompt cache has. */
-export type Ttl = '5m' | '1h'
-
-/** The main conversation's last request, which the cache lives one lifetime from. */
-export type Warm = {
-  /** When it was sent, or answered, in `$.clock.now()`'s milliseconds. */
-  at: number
-  /** Tokens the cache holds, the ones a request sends again once it has lapsed, when known. */
+/** The main conversation's prompt cache: as the engine last told it, or as a resumed conversation takes it up. */
+export type PromptCache = {
+  /** When it lapses, in `$.clock.now()`'s milliseconds; null while that is not known. */
+  expiresAt: number | null
+  /** Tokens a request sends again once it has lapsed, when known. */
   tokens: number | null
-  /** The lifetime the cache was written with. */
-  ttl: Ttl
-  /** The model the cache was written for, by the id the request named; absent for one resumed. */
-  model?: string
 }
 
-/** The last request of the main conversation that missed the cache, and why when it can be told. */
+/** The last request of the main conversation that missed the cache. */
 export type Miss = {
   at: number
-  /** `ttl_expired_1h`, `ttl_expired_5m` or `model_changed`; null for any other cause. */
-  cause: string | null
+  /** Its likely causes, in the engine's words (`model_changed`, `ttl_expired_1h`…); none for one it could not examine. */
+  causes: string[]
 }
 
 /** The cache once its lifetime has passed, as the warning above the prompt draws it. */
@@ -95,8 +88,6 @@ export type Preferences = {
   missShownMinutes: number
   /** The share of the window from which the compact button shows. */
   compactFrom: number
-  /** How long the cache lives: `auto`, or `5m` or `1h` whatever the API and the rules say. */
-  cacheTtl: string
 }
 
 /**
@@ -109,7 +100,7 @@ export type Provenance = { source: 'project' | 'global' | 'defaults'; isChanged:
 declare module 'claude-code' {
   interface PluginState {
     'bar-context': {
-      warm: Warm | null
+      promptCache: PromptCache | null
       miss: Miss | null
       fill: Fill | null
       speed: Speed

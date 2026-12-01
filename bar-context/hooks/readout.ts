@@ -1,11 +1,12 @@
-import type { Cold, Fill, Miss, Preferences, Speed, Warm } from '../types'
+import type { Cold, Fill, Miss, Preferences, PromptCache, Speed } from '../types'
 import { secondsLeft } from './prompt-cache'
 import { TEXT } from './text'
 
 /** A stretch of the row of one color. */
 export type Run = { text: string; color: string; isBold?: boolean }
 
-type Cache = { warm: Warm | null; miss: Miss | null; now: number }
+/** The prompt cache and its last miss, as they stand `now`. */
+type CacheNow = { cache: PromptCache | null; miss: Miss | null; now: number }
 
 const CELLS = 10
 
@@ -36,7 +37,7 @@ const until = (seconds: number) => {
 export const runsOf = (
   s: Preferences,
   window: Fill | null,
-  cache: Cache,
+  cacheNow: CacheNow,
   rate: Speed,
   cost: number | null = null,
 ): Run[][] => {
@@ -67,7 +68,7 @@ export const runsOf = (
   }
 
   // Nothing until a request of the main conversation has met the cache.
-  const { warm: left, miss: missed, now } = cache
+  const { cache: left, miss: missed, now } = cacheNow
   const isMissShown = s.showMiss && missed !== null && now - missed.at < s.missShownMinutes * 60_000
 
   if (left !== null && (s.showCache || isMissShown)) {
@@ -76,12 +77,14 @@ export const runsOf = (
 
     if (s.showCache) {
       runs.push(
-        remaining > 0
-          ? {
-              color: remaining <= s.cacheSoonMinutes * 60 ? s.cacheWarnColor : s.cacheColor,
-              text: `${s.cacheLabel} ${until(remaining)}`,
-            }
-          : { color: s.cacheWarnColor, text: TEXT.cacheCold(s.cacheLabel) },
+        remaining === null
+          ? { color: s.cacheColor, text: TEXT.cacheUnknown(s.cacheLabel) }
+          : remaining > 0
+            ? {
+                color: remaining <= s.cacheSoonMinutes * 60 ? s.cacheWarnColor : s.cacheColor,
+                text: `${s.cacheLabel} ${until(remaining)}`,
+              }
+            : { color: s.cacheWarnColor, text: TEXT.cacheCold(s.cacheLabel) },
       )
 
       if (s.showCacheTokens && left.tokens !== null) {
@@ -92,7 +95,7 @@ export const runsOf = (
     if (isMissShown) {
       runs.push(
         { color: s.cacheWarnColor, text: `${runs.length > 0 ? ' ' : ''}⚠ miss` },
-        ...(missed.cause === null ? [] : [{ color: s.mutedColor, text: ` ${missed.cause}` }]),
+        ...(missed.causes.length === 0 ? [] : [{ color: s.mutedColor, text: ` ${missed.causes.join(', ')}` }]),
       )
     }
 

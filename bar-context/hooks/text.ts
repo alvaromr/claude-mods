@@ -4,6 +4,7 @@ export const TEXT = {
   title: 'Contexto',
   compactDefault: 'compactar',
   cacheCold: (label: string) => `${label} fría`,
+  cacheUnknown: (label: string) => `${label} ?`,
   cannotCompact: 'No se puede compactar mientras hay un turno en marcha.',
   compactVetoed: (reason: string) => `No se ha compactado: ${reason}`,
   pickModel: 'Modelo',
@@ -26,9 +27,6 @@ export const TEXT = {
   colors: 'Colores',
   colorsNote: '#rrggbb, un nombre (red) o una clave del tema (warning).',
   thresholds: 'Umbrales',
-  cache: 'Caché',
-  cacheNote:
-    'Cuánto vive la caché tras cada petición. Automática toma la que la API dijo haber escrito; si no lo dijo, la que fijan las variables, el ajuste promptCacheTtl y el plan de la cuenta.',
   saveProject: 'Guardar para este proyecto',
   saveGlobal: 'Guardar como globales',
   forgetProject: 'Olvidar los del proyecto',
@@ -65,7 +63,4 @@ export const TEXT = {
   cacheSoonMinutes: 'Caché a punto de caducar con (minutos) o menos',
   missShownMinutes: 'Minutos que se ve un fallo de caché',
   compactFrom: 'Botón de compactar desde (% de contexto)',
-  ttlAuto: 'Automática',
-  ttl5m: '5 minutos',
-  ttl1h: '1 hora',
 }

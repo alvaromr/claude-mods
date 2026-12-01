@@ -6,7 +6,6 @@ import {
   DEFAULTS,
   LABELS,
   PARTS,
-  TTLS,
   colorProblem,
   countOf,
   differs,
@@ -59,7 +58,7 @@ test('the pane bounds its counts as the settings can hold', () => {
 
 test('settings differ as soon as one field does', () => {
   expect(differs(DEFAULTS, { ...DEFAULTS })).toBe(false)
-  expect(differs({ ...DEFAULTS, cacheTtl: '1h' }, DEFAULTS)).toBe(true)
+  expect(differs({ ...DEFAULTS, cacheLabel: 'Prompt' }, DEFAULTS)).toBe(true)
   expect(differs(DEFAULTS, { ...DEFAULTS, showBar: false })).toBe(true)
 })
 
@@ -135,9 +134,4 @@ test('the defaults satisfy the rules the pane enforces on what is typed', () => 
   expect(LABELS.map(([key]) => labelProblem(DEFAULTS[key]))).toEqual(LABELS.map(() => undefined))
   expect(COLORS.map(([key]) => colorProblem(DEFAULTS[key]))).toEqual(COLORS.map(() => undefined))
   expect(COUNTS.every(([key, , min, max]) => countOf(String(DEFAULTS[key]), min, max) === DEFAULTS[key])).toBe(true)
-})
-
-test('the pane offers the cache lifetime as automatic, 5 minutes or 1 hour', () => {
-  expect(TTLS.map(({ value }) => value)).toEqual(['auto', '5m', '1h'])
-  expect(TTLS.map(({ value }) => value).includes(DEFAULTS.cacheTtl)).toBe(true)
 })

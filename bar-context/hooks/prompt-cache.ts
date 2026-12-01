@@ -1,103 +1,67 @@
-import type { Cold, Ttl, Warm } from '../types'
+import type { SessionPromptCache } from 'claude-code'
 
-const TTL_MS: Record<Ttl, number> = { '5m': 300_000, '1h': 3_600_000 }
+import type { Cold, PromptCache } from '../types'
+
+const FIVE_MINUTES_S = 300
+const HOUR_S = 3600
 
 /** What a response said it read and wrote, as the API counts it. */
 type Tokens = {
-  input_tokens?: number
   cache_read_input_tokens?: number
   cache_creation_input_tokens?: number
-  /** The part of the write kept five minutes and the part kept an hour: both told, or neither. */
-  ephemeral_5m_input_tokens?: number
-  ephemeral_1h_input_tokens?: number
 }
 
-const isOn = (value: string | undefined) => /^(?:1|true|yes|on)$/i.test(value ?? '')
-
-export const isTtl = (value: unknown): value is Ttl => value === '5m' || value === '1h'
+/**
+ * The cache as the engine tells it (`told`), none where it says nothing is
+ * cached; the one `kept` while it tells nothing yet, as before a resumed
+ * conversation's first response.
+ */
+export const cacheTold = (told: SessionPromptCache | undefined, kept: PromptCache | null): PromptCache | null =>
+  told === undefined
+    ? kept
+    : told.expiresAt === undefined
+      ? null
+      : { expiresAt: told.expiresAt, tokens: told.recacheTokens ?? null }
 
 /**
- * The lifetime of the cache write a response reports, an hour when it wrote
- * both; undefined where it wrote none or named no lifetime.
+ * The cache a resumed or forked conversation takes up, from what Claude Code
+ * says as it starts: lapsed where it says so; else, more than five minutes on,
+ * the rest of an hour, the one lifetime that outlasts them; else alive for a
+ * time not known until its next response. None where it tells no time.
  */
-export const writtenTtl = ({
-  ephemeral_1h_input_tokens = 0,
-  ephemeral_5m_input_tokens = 0,
-}: Tokens): Ttl | undefined => (ephemeral_1h_input_tokens > 0 ? '1h' : ephemeral_5m_input_tokens > 0 ? '5m' : undefined)
+export const resumed = (
+  now: number,
+  said: { secondsAgo: number | undefined; isExpired: boolean; tokens: number | null },
+): PromptCache | null => {
+  const { secondsAgo, isExpired, tokens } = said
 
-/**
- * The lifetime Claude Code asks for by its own rules, the first that says
- * (code.claude.com/docs/en/prompt-caching#choose-the-ttl-yourself): the
- * variables and the setting in their order there; undefined where none does.
- */
-export const ttlSaid = (said: {
-  force5m: string | undefined
-  ttlVariable: string | undefined
-  setting: unknown
-  force1h: string | undefined
-}): Ttl | undefined =>
-  [isOn(said.force5m) && '5m', said.ttlVariable, said.setting, isOn(said.force1h) && '1h'].find(isTtl)
+  if (secondsAgo === undefined) {
+    return null
+  }
 
-/**
- * The lifetime the account gives when nothing says: an hour on a subscription
- * within its plan alone, the one account that reports plan windows with room
- * left.
- */
-export const ttlOfPlan = (limits: { kind: string; percentUsed: number }[]): Ttl => {
-  const plan = limits.filter(({ kind }) => kind === 'five_hour' || kind === 'seven_day')
-
-  return plan.length > 0 && plan.every(({ percentUsed }) => percentUsed < 100) ? '1h' : '5m'
+  return isExpired
+    ? { expiresAt: now, tokens }
+    : secondsAgo > FIVE_MINUTES_S
+      ? { expiresAt: now + (HOUR_S - secondsAgo) * 1000, tokens }
+      : { expiresAt: null, tokens }
 }
-
-/** When the cache of a session that starts was last written, from the seconds Claude Code reports since the response. */
-export const resumedAt = (now: number, secondsAgo: number | undefined, isExpired: boolean) =>
-  // Claude Code's own word that it has lapsed counts before this mod's sum:
-  // an hour ago is past any lifetime.
-  isExpired ? now - TTL_MS['1h'] : now - (secondsAgo ?? 0) * 1000
 
 /** Whether a session that starts takes up a conversation that went before, resumed or forked. */
 export const isResume = (source: string) => source === 'resume' || source === 'fork'
 
-/** The cache once `patch` is told of it, none where there was none. */
-export const rewarmed = (left: Warm | null, patch: Partial<Warm>): Warm | null =>
-  left === null ? null : { ...left, ...patch }
+/** Whole seconds the cache has left, nothing or less once it has lapsed; none while that is not known. */
+export const secondsLeft = (cache: PromptCache, now: number) =>
+  cache.expiresAt === null ? null : Math.floor((cache.expiresAt - now) / 1000)
 
-/** Whole seconds the cache has left, nothing or less once it has lapsed. */
-export const secondsLeft = (warm: Warm, now: number) => Math.floor((warm.at + TTL_MS[warm.ttl] - now) / 1000)
-
-const isLapsed = (warm: Warm, now: number) => warm.at + TTL_MS[warm.ttl] <= now
-
-/** The cache as the warning above the prompt draws it, none while it lives. */
-export const coldOf = (warm: Warm | null, now: number): Cold | null =>
-  warm !== null && isLapsed(warm, now) ? { tokens: warm.tokens } : null
-
-/**
- * What a miss of a request sent at `sentAt` would be down to, told before the
- * request starts the lifetime over: the cache lapsed, or written for another
- * model.
- */
-export const missCause = (before: Warm | null, sentAt: number, model: string) =>
-  before === null
-    ? null
-    : isLapsed(before, sentAt)
-      ? `ttl_expired_${before.ttl}`
-      : before.model !== undefined && before.model !== model
-        ? 'model_changed'
-        : null
-
-/** The tokens a response left in the cache: all its input, when it read or wrote any; none otherwise. */
-export const cachedTokens = ({
-  input_tokens = 0,
-  cache_read_input_tokens = 0,
-  cache_creation_input_tokens = 0,
-}: Tokens) =>
-  cache_read_input_tokens + cache_creation_input_tokens > 0
-    ? input_tokens + cache_read_input_tokens + cache_creation_input_tokens
-    : null
+/** The cache as the warning above the prompt draws it, none while it lives or may. */
+export const coldOf = (cache: PromptCache | null, now: number): Cold | null =>
+  cache?.expiresAt != null && cache.expiresAt <= now ? { tokens: cache.tokens } : null
 
 /**
  * A miss: the request wrote again most of what the cache held before it,
  * reading back less than half of it.
  */
-export const isMiss = (before: Warm | null, { cache_read_input_tokens = 0, cache_creation_input_tokens = 0 }: Tokens) =>
-  before?.tokens != null && cache_creation_input_tokens > 0 && cache_read_input_tokens < before.tokens / 2
+export const isMiss = (
+  before: PromptCache | null,
+  { cache_read_input_tokens = 0, cache_creation_input_tokens = 0 }: Tokens,
+) => before?.tokens != null && cache_creation_input_tokens > 0 && cache_read_input_tokens < before.tokens / 2

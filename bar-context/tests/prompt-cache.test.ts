@@ -1,135 +1,94 @@
 import { expect, test } from 'claude-code/testing'
 
-import {
-  cachedTokens,
-  coldOf,
-  isMiss,
-  isResume,
-  isTtl,
-  missCause,
-  resumedAt,
-  rewarmed,
-  secondsLeft,
-  ttlOfPlan,
-  ttlSaid,
-  writtenTtl,
-} from '../hooks/prompt-cache'
+import { cacheTold, coldOf, isMiss, isResume, resumed, secondsLeft } from '../hooks/prompt-cache'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
+const NOW = 10 * HOUR
 
-test('only 5m and 1h are lifetimes the cache has', () => {
-  expect(['5m', '1h'].every(isTtl)).toBe(true)
-  expect(['2h', '', 5, null, undefined].some(isTtl)).toBe(false)
+test('the cache is the one the engine tells: when it lapses and the tokens a next request writes again', () => {
+  const told = { isWarm: true, expiresAt: NOW + HOUR, ttl: '1h', recacheTokens: 261_000 } as const
+
+  expect(cacheTold(told, null)).toEqual({ expiresAt: NOW + HOUR, tokens: 261_000 })
+  // The engine's word replaces a resumed conversation's own, and a cache that has lapsed stays one.
+  expect(cacheTold({ ...told, isWarm: false, expiresAt: NOW - 1 }, { expiresAt: null, tokens: 5 })).toEqual({
+    expiresAt: NOW - 1,
+    tokens: 261_000,
+  })
 })
 
-test('the lifetime written is the one of the part of the write a response reports', () => {
-  expect(writtenTtl({ ephemeral_1h_input_tokens: 900, ephemeral_5m_input_tokens: 0 })).toBe('1h')
-  expect(writtenTtl({ ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 40 })).toBe('5m')
-  expect(writtenTtl({ ephemeral_5m_input_tokens: 40 })).toBe('5m')
-  expect(writtenTtl({ ephemeral_1h_input_tokens: 1 })).toBe('1h')
+test('the tokens are not known while the engine tells none, as after a compaction', () => {
+  expect(cacheTold({ isWarm: true, expiresAt: NOW, ttl: '5m' }, { expiresAt: NOW, tokens: 5 })).toEqual({
+    expiresAt: NOW,
+    tokens: null,
+  })
 })
 
-test('a write of 1h wins over one of 5m in the same response', () => {
-  expect(writtenTtl({ ephemeral_1h_input_tokens: 1, ephemeral_5m_input_tokens: 1 })).toBe('1h')
+test('a cache the engine says holds nothing is none', () => {
+  expect(cacheTold({ isWarm: false, ttl: '1h' }, { expiresAt: NOW, tokens: 5 })).toBeNull()
 })
 
-test('no lifetime is written by a response that wrote none or named none', () => {
-  expect(writtenTtl({ ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 })).toBeUndefined()
-  expect(writtenTtl({ input_tokens: 9, cache_read_input_tokens: 100, cache_creation_input_tokens: 5 })).toBeUndefined()
-  expect(writtenTtl({})).toBeUndefined()
+test('while the engine tells nothing yet, the cache kept stays', () => {
+  const kept = { expiresAt: null, tokens: 50_000 }
+
+  expect(cacheTold(undefined, kept)).toBe(kept)
+  expect(cacheTold(undefined, null)).toBeNull()
 })
 
-test('the lifetime Claude Code is told by its variables and settings follows their order', () => {
-  const none = { force5m: undefined, ttlVariable: undefined, setting: undefined, force1h: undefined }
-
-  expect(ttlSaid(none)).toBeUndefined()
-  expect(ttlSaid({ ...none, force1h: 'on' })).toBe('1h')
-  expect(ttlSaid({ ...none, force1h: 'on', setting: '5m' })).toBe('5m')
-  expect(ttlSaid({ ...none, force1h: 'on', setting: '5m', ttlVariable: '1h' })).toBe('1h')
-  expect(ttlSaid({ force5m: 'YES', ttlVariable: '1h', setting: '1h', force1h: '1' })).toBe('5m')
+test('a resumed conversation Claude Code says has lapsed has a cold cache, with the tokens it held', () => {
+  expect(resumed(NOW, { secondsAgo: 400, isExpired: true, tokens: 287_974 })).toEqual({
+    expiresAt: NOW,
+    tokens: 287_974,
+  })
 })
 
-test('a switch that is off, or a value that is no lifetime, says nothing', () => {
-  expect(ttlSaid({ force5m: 'no', ttlVariable: '2h', setting: 3600, force1h: '0' })).toBeUndefined()
-  expect(ttlSaid({ force5m: '', ttlVariable: '', setting: null, force1h: 'off' })).toBeUndefined()
-  // Only the whole value switches it on, not a word that holds one.
-  expect(ttlSaid({ force5m: 'only', ttlVariable: undefined, setting: undefined, force1h: 'yesterday' })).toBeUndefined()
+test('one not lapsed after more than five minutes has the hour less the time since, the one lifetime that outlasts it', () => {
+  expect(resumed(NOW, { secondsAgo: 3000, isExpired: false, tokens: 287_974 })).toEqual({
+    expiresAt: NOW + 10 * MINUTE,
+    tokens: 287_974,
+  })
+  expect(resumed(NOW, { secondsAgo: 301, isExpired: false, tokens: null })).toEqual({
+    expiresAt: NOW + 3299 * 1000,
+    tokens: null,
+  })
 })
 
-test('the account gives an hour only while every plan window has room left', () => {
-  expect(ttlOfPlan([{ kind: 'five_hour', percentUsed: 40 }])).toBe('1h')
-  expect(
-    ttlOfPlan([
-      { kind: 'five_hour', percentUsed: 99 },
-      { kind: 'seven_day', percentUsed: 10 },
-    ]),
-  ).toBe('1h')
-  expect(
-    ttlOfPlan([
-      { kind: 'five_hour', percentUsed: 40 },
-      { kind: 'seven_day', percentUsed: 100 },
-    ]),
-  ).toBe('5m')
+test('one not lapsed within five minutes lives on for a time not known until its next response', () => {
+  expect(resumed(NOW, { secondsAgo: 300, isExpired: false, tokens: 50_000 })).toEqual({
+    expiresAt: null,
+    tokens: 50_000,
+  })
+  expect(resumed(NOW, { secondsAgo: 0, isExpired: false, tokens: null })).toEqual({ expiresAt: null, tokens: null })
 })
 
-test('an account that reports no plan window gets five minutes', () => {
-  expect(ttlOfPlan([])).toBe('5m')
-  expect(ttlOfPlan([{ kind: 'monthly', percentUsed: 0 }])).toBe('5m')
+test('nothing is known of a cache Claude Code tells no time of', () => {
+  expect(resumed(NOW, { secondsAgo: undefined, isExpired: true, tokens: 287_974 })).toBeNull()
 })
 
-test('a resumed conversation was last answered the seconds ago Claude Code says', () => {
-  expect(resumedAt(1_000_000, 30, false)).toBe(970_000)
-  expect(resumedAt(1_000_000, undefined, false)).toBe(1_000_000)
+test('the cache has the time until it lapses, in whole seconds, and none that is known while that is not', () => {
+  const cache = { expiresAt: 300_000, tokens: null }
+
+  expect(secondsLeft(cache, 100_500)).toBe(199)
+  expect(secondsLeft(cache, 5 * MINUTE)).toBe(0)
+  expect(secondsLeft(cache, 5 * MINUTE + 100_000)).toBe(-100)
+  expect(secondsLeft({ expiresAt: null, tokens: null }, 0)).toBeNull()
 })
 
-test('a cache Claude Code says has lapsed was written an hour ago, whatever the seconds say', () => {
-  expect(resumedAt(10 * HOUR, 5, true)).toBe(9 * HOUR)
-  expect(resumedAt(10 * HOUR, undefined, true)).toBe(9 * HOUR)
-})
-
-test('the cache has its lifetime less the time since the last request, in whole seconds', () => {
-  const warm = { at: 0, tokens: null, ttl: '5m' as const }
-
-  expect(secondsLeft(warm, 100_500)).toBe(199)
-  expect(secondsLeft(warm, 5 * MINUTE)).toBe(0)
-  expect(secondsLeft(warm, 5 * MINUTE + 100_000)).toBe(-100)
-  expect(secondsLeft({ ...warm, ttl: '1h' }, 0)).toBe(3600)
-})
-
-test('the cache is cold from the moment its lifetime ends, with the tokens a next request writes again', () => {
-  const warm = { at: 1000, tokens: 261_000, ttl: '5m' as const }
+test('the cache is cold from the moment it lapses, with the tokens a next request writes again', () => {
+  const cache = { expiresAt: 1000 + 5 * MINUTE, tokens: 261_000 }
 
   expect(coldOf(null, 10 * HOUR)).toBeNull()
-  expect(coldOf(warm, 1000 + 5 * MINUTE - 1)).toBeNull()
-  expect(coldOf(warm, 1000 + 5 * MINUTE)).toEqual({ tokens: 261_000 })
-  expect(coldOf({ ...warm, tokens: null }, 10 * HOUR)).toEqual({ tokens: null })
+  expect(coldOf(cache, 1000 + 5 * MINUTE - 1)).toBeNull()
+  expect(coldOf(cache, 1000 + 5 * MINUTE)).toEqual({ tokens: 261_000 })
+  expect(coldOf({ ...cache, tokens: null }, 10 * HOUR)).toEqual({ tokens: null })
 })
 
-test('a miss is put down to the lifetime that lapsed, else to the model that changed, else to nothing known', () => {
-  const warm = { at: 0, tokens: 100, ttl: '1h' as const, model: 'a' }
-
-  expect(missCause(null, HOUR, 'a')).toBeNull()
-  expect(missCause(warm, HOUR, 'b')).toBe('ttl_expired_1h')
-  expect(missCause({ ...warm, ttl: '5m' }, 5 * MINUTE, 'a')).toBe('ttl_expired_5m')
-  expect(missCause(warm, HOUR - 1, 'b')).toBe('model_changed')
-  expect(missCause(warm, HOUR - 1, 'a')).toBeNull()
-  expect(missCause({ at: 0, tokens: 100, ttl: '1h' }, HOUR - 1, 'b')).toBeNull()
-})
-
-test('a response that read or wrote the cache left in it all its input', () => {
-  expect(cachedTokens({ input_tokens: 5, cache_read_input_tokens: 100 })).toBe(105)
-  expect(cachedTokens({ input_tokens: 3, cache_creation_input_tokens: 50 })).toBe(53)
-  expect(cachedTokens({ input_tokens: 3, cache_read_input_tokens: 10, cache_creation_input_tokens: 20 })).toBe(33)
-})
-
-test('a response that touched no cache left none', () => {
-  expect(cachedTokens({})).toBeNull()
-  expect(cachedTokens({ input_tokens: 900, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 })).toBeNull()
+test('a cache whose end is not known is never cold', () => {
+  expect(coldOf({ expiresAt: null, tokens: 261_000 }, 10 * HOUR)).toBeNull()
 })
 
 test('a request that wrote again and read back less than half of the cache is a miss', () => {
-  const before = { at: 0, tokens: 1000, ttl: '1h' as const }
+  const before = { expiresAt: 0, tokens: 1000 }
 
   expect(isMiss(before, { cache_creation_input_tokens: 600, cache_read_input_tokens: 499 })).toBe(true)
   expect(isMiss(before, { cache_creation_input_tokens: 600, cache_read_input_tokens: 500 })).toBe(false)
@@ -140,21 +99,10 @@ test('there is no miss to speak of without a cache whose size is known', () => {
   const usage = { cache_creation_input_tokens: 600, cache_read_input_tokens: 0 }
 
   expect(isMiss(null, usage)).toBe(false)
-  expect(isMiss({ at: 0, tokens: null, ttl: '1h' }, usage)).toBe(false)
+  expect(isMiss({ expiresAt: 0, tokens: null }, usage)).toBe(false)
 })
 
 test('a session that resumes or forks takes up a conversation that went before', () => {
   expect(['resume', 'fork'].every(isResume)).toBe(true)
   expect(['startup', 'clear', 'compact', ''].some(isResume)).toBe(false)
-})
-
-test('a cache told of a change takes it, and keeps the rest', () => {
-  const left = { at: 1000, tokens: 5000, ttl: '5m', model: 'claude-opus-5-5' } as const
-
-  expect(rewarmed(left, { at: 2000 })).toEqual({ ...left, at: 2000 })
-  expect(rewarmed(left, { ttl: '1h' })).toEqual({ ...left, ttl: '1h' })
-})
-
-test('there is no cache to tell of a change where there was none', () => {
-  expect(rewarmed(null, { at: 2000 })).toBeNull()
 })

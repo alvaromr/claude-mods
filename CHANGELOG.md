@@ -6,6 +6,18 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Changed
+
+- `bar-context`: the prompt cache's time left, its lapse and the last miss are the ones Claude Code tells, no longer
+  worked out from the plan, the settings and each response, and a miss names every likely cause Claude Code gives,
+  «⚠ miss model_changed, effort_changed». A resumed conversation, whose cache Claude Code tells nothing of until its
+  first response, takes it from what Claude Code says as it resumes, and shows «Cache ?» while its time left cannot
+  be known. Needs Claude Code 2.1.333 or later.
+
+### Removed
+
+- `bar-context`: the choice of the cache's lifetime in the settings pane, as Claude Code now tells it.
+
 ## [pet 0.3.2] - 2026-11-26
 
 ### Fixed

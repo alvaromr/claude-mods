@@ -37,12 +37,6 @@
   },
   {
     "file": "hooks/preferences.ts",
-    "from": "cacheTtl: 'auto',",
-    "to": "cacheTtl: '5m',",
-    "why": "the cache's lifetime is worked out unless the pane picks one"
-  },
-  {
-    "file": "hooks/preferences.ts",
     "from": "contextLabel: 'Context',",
     "to": "contextLabel: 'Ctx',",
     "why": "the window's label is Context"
@@ -158,206 +152,74 @@
   {
     "file": "hooks/preferences.ts",
     "from": ".some(field => now[field] !== saved[field])",
-    "to": ".some(field => field !== 'cacheTtl' && now[field] !== saved[field])",
+    "to": ".some(field => field !== 'cacheLabel' && now[field] !== saved[field])",
     "why": "any field that differs from the save is unsaved"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "'5m': 300_000,",
-    "to": "'5m': 600_000,",
-    "why": "a 5 minute cache lives 5 minutes"
+    "from": "  told === undefined\n    ? kept",
+    "to": "  told === undefined\n    ? null",
+    "why": "while the engine tells nothing yet, the cache kept stays"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "'1h': 3_600_000",
-    "to": "'1h': 7_200_000",
-    "why": "a 1 hour cache lives an hour"
+    "from": "told.expiresAt === undefined\n      ? null",
+    "to": "told.expiresAt === undefined\n      ? kept",
+    "why": "a cache the engine says holds nothing is none"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "const isOn = (value: string | undefined) => /^(?:1|true|yes|on)$/i.test(value ?? '')",
-    "to": "const isOn = (value: string | undefined) => /^(?:1|true|yes|on)$/.test(value ?? '')",
-    "why": "a switch variable in capitals is on"
+    "from": "tokens: told.recacheTokens ?? null",
+    "to": "tokens: kept?.tokens ?? null",
+    "why": "the tokens to write again are the ones the engine tells"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "const isOn = (value: string | undefined) => /^(?:1|true|yes|on)$/i.test(value ?? '')",
-    "to": "const isOn = (value: string | undefined) => /(?:1|true|yes|on)/i.test(value ?? '')",
-    "why": "a switch variable is on only for its whole value"
+    "from": "  if (secondsAgo === undefined) {\n    return null\n  }",
+    "to": "  if (secondsAgo === undefined) {\n    return { expiresAt: null, tokens }\n  }",
+    "why": "nothing is known of a cache Claude Code tells no time of"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "const isOn = (value: string | undefined) => /^(?:1|true|yes|on)$/i.test(value ?? '')",
-    "to": "const isOn = (value: string | undefined) => /^(?:1|true|on)$/i.test(value ?? '')",
-    "why": "yes turns a switch variable on"
+    "from": "  return isExpired\n    ? { expiresAt: now, tokens }",
+    "to": "  return false\n    ? { expiresAt: now, tokens }",
+    "why": "a resumed cache Claude Code says has lapsed is cold"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "export const isTtl = (value: unknown): value is Ttl => value === '5m' || value === '1h'",
-    "to": "export const isTtl = (value: unknown): value is Ttl => value === '5m'",
-    "why": "an hour is a lifetime"
+    "from": "secondsAgo > FIVE_MINUTES_S",
+    "to": "secondsAgo >= FIVE_MINUTES_S",
+    "why": "five minutes on, the lifetime may still be five minutes"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "export const isTtl = (value: unknown): value is Ttl => value === '5m' || value === '1h'",
-    "to": "export const isTtl = (value: unknown): value is Ttl => value === '1h'",
-    "why": "5 minutes is a lifetime"
+    "from": "const FIVE_MINUTES_S = 300",
+    "to": "const FIVE_MINUTES_S = 600",
+    "why": "five minutes are 300 seconds"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "ephemeral_1h_input_tokens > 0 ? '1h' : ephemeral_5m_input_tokens > 0 ? '5m' : undefined",
-    "to": "ephemeral_5m_input_tokens > 0 ? '5m' : ephemeral_1h_input_tokens > 0 ? '1h' : undefined",
-    "why": "a write of both lifetimes is an hour's"
+    "from": "{ expiresAt: now + (HOUR_S - secondsAgo) * 1000, tokens }",
+    "to": "{ expiresAt: now + HOUR_S * 1000, tokens }",
+    "why": "a resumed cache has the hour less the time since its last response"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "ephemeral_1h_input_tokens > 0 ? '1h' :",
-    "to": "ephemeral_1h_input_tokens >= 0 ? '1h' :",
-    "why": "a write of no hour tokens is not an hour's"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "ephemeral_5m_input_tokens > 0 ? '5m' : undefined",
-    "to": "ephemeral_5m_input_tokens >= 0 ? '5m' : undefined",
-    "why": "a write of no 5 minute tokens is not a 5 minute one"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "[isOn(said.force5m) && '5m', said.ttlVariable, said.setting, isOn(said.force1h) && '1h'].find(isTtl)",
-    "to": "[said.ttlVariable, said.setting, isOn(said.force1h) && '1h', isOn(said.force5m) && '5m'].find(isTtl)",
-    "why": "forcing 5 minutes comes before the rest"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "[isOn(said.force5m) && '5m', said.ttlVariable, said.setting, isOn(said.force1h) && '1h'].find(isTtl)",
-    "to": "[isOn(said.force5m) && '5m', said.setting, said.ttlVariable, isOn(said.force1h) && '1h'].find(isTtl)",
-    "why": "the lifetime variable comes before the setting"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "[isOn(said.force5m) && '5m', said.ttlVariable, said.setting, isOn(said.force1h) && '1h'].find(isTtl)",
-    "to": "[isOn(said.force5m) && '5m', said.ttlVariable, isOn(said.force1h) && '1h', said.setting].find(isTtl)",
-    "why": "the setting comes before forcing an hour"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "[isOn(said.force5m) && '5m', said.ttlVariable, said.setting, isOn(said.force1h) && '1h'].find(isTtl)",
-    "to": "[isOn(said.force5m) && '5m', said.ttlVariable, said.setting].find(isTtl)",
-    "why": "forcing an hour gives an hour"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "const plan = limits.filter(({ kind }) => kind === 'five_hour' || kind === 'seven_day')",
-    "to": "const plan = limits.filter(({ kind }) => kind === 'five_hour')",
-    "why": "the weekly window is a plan window"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "const plan = limits.filter(({ kind }) => kind === 'five_hour' || kind === 'seven_day')",
-    "to": "const plan = limits.filter(({ kind }) => kind === 'seven_day')",
-    "why": "the five hour window is a plan window"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "const plan = limits.filter(({ kind }) => kind === 'five_hour' || kind === 'seven_day')",
-    "to": "const plan = limits",
-    "why": "a limit that is no plan window does not count"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "return plan.length > 0 && plan.every(({ percentUsed }) => percentUsed < 100) ? '1h' : '5m'",
-    "to": "return plan.every(({ percentUsed }) => percentUsed < 100) ? '1h' : '5m'",
-    "why": "an account with no plan windows gets 5 minutes"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "return plan.length > 0 && plan.every(({ percentUsed }) => percentUsed < 100) ? '1h' : '5m'",
-    "to": "return plan.length > 0 && plan.some(({ percentUsed }) => percentUsed < 100) ? '1h' : '5m'",
-    "why": "a plan window that is full gives 5 minutes"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "return plan.length > 0 && plan.every(({ percentUsed }) => percentUsed < 100) ? '1h' : '5m'",
-    "to": "return plan.length > 0 && plan.every(({ percentUsed }) => percentUsed <= 100) ? '1h' : '5m'",
-    "why": "a plan window at 100% gives 5 minutes"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "isExpired ? now - TTL_MS['1h'] : now - (secondsAgo ?? 0) * 1000",
-    "to": "isExpired ? now : now - (secondsAgo ?? 0) * 1000",
-    "why": "a cache Claude Code says has lapsed is past any lifetime"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "isExpired ? now - TTL_MS['1h'] : now - (secondsAgo ?? 0) * 1000",
-    "to": "now - (secondsAgo ?? 0) * 1000",
-    "why": "a cache Claude Code says has lapsed counts before the sum"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "isExpired ? now - TTL_MS['1h'] : now - (secondsAgo ?? 0) * 1000",
-    "to": "isExpired ? now - TTL_MS['1h'] : now - (secondsAgo ?? 0)",
-    "why": "the seconds since the response are seconds"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "Math.floor((warm.at + TTL_MS[warm.ttl] - now) / 1000)",
-    "to": "Math.ceil((warm.at + TTL_MS[warm.ttl] - now) / 1000)",
+    "from": "Math.floor((cache.expiresAt - now) / 1000)",
+    "to": "Math.ceil((cache.expiresAt - now) / 1000)",
     "why": "the seconds left are whole seconds, rounded down"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "const isLapsed = (warm: Warm, now: number) => warm.at + TTL_MS[warm.ttl] <= now",
-    "to": "const isLapsed = (warm: Warm, now: number) => warm.at + TTL_MS[warm.ttl] < now",
-    "why": "a cache is lapsed at the very end of its lifetime"
+    "from": "cache.expiresAt <= now ? { tokens: cache.tokens } : null",
+    "to": "cache.expiresAt < now ? { tokens: cache.tokens } : null",
+    "why": "a cache is lapsed at the very moment it expires"
   },
   {
     "file": "hooks/prompt-cache.ts",
-    "from": "warm !== null && isLapsed(warm, now) ? { tokens: warm.tokens } : null",
-    "to": "warm !== null && !isLapsed(warm, now) ? { tokens: warm.tokens } : null",
-    "why": "the warning shows once the cache has lapsed, not while it lives"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "warm !== null && isLapsed(warm, now) ? { tokens: warm.tokens } : null",
-    "to": "isLapsed(warm as Warm, now) ? { tokens: (warm as Warm).tokens } : null",
-    "why": "no warning before a cache has been met"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "      ? `ttl_expired_${before.ttl}`",
-    "to": "      ? 'ttl_expired'",
-    "why": "a miss after a lapse names the lifetime that lapsed"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "before.model !== undefined && before.model !== model",
-    "to": "before.model !== model",
-    "why": "a cache with no model told is not a model change"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "before.model !== undefined && before.model !== model",
-    "to": "before.model !== undefined",
-    "why": "the same model is not a model change"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "    : isLapsed(before, sentAt)\n      ? `ttl_expired_${before.ttl}`",
-    "to": "    : false\n      ? `ttl_expired_${before.ttl}`",
-    "why": "a lapse is a cause of a miss"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "cache_read_input_tokens + cache_creation_input_tokens > 0\n    ? input_tokens + cache_read_input_tokens + cache_creation_input_tokens",
-    "to": "cache_read_input_tokens + cache_creation_input_tokens > 0\n    ? cache_read_input_tokens + cache_creation_input_tokens",
-    "why": "the cached tokens hold all the response's input"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "cache_read_input_tokens + cache_creation_input_tokens > 0\n    ?",
-    "to": "cache_read_input_tokens + cache_creation_input_tokens >= 0\n    ?",
-    "why": "a response that read or wrote no cache leaves none"
+    "from": "cache?.expiresAt != null && cache.expiresAt <= now",
+    "to": "cache !== null && (cache.expiresAt ?? 0) <= now",
+    "why": "a cache whose end is not known is never cold"
   },
   {
     "file": "hooks/prompt-cache.ts",
@@ -505,9 +367,15 @@
   },
   {
     "file": "hooks/readout.ts",
-    "from": "remaining > 0\n          ?",
-    "to": "remaining >= 0\n          ?",
+    "from": "remaining > 0\n            ?",
+    "to": "remaining >= 0\n            ?",
     "why": "a cache with no time left shows cold"
+  },
+  {
+    "file": "hooks/readout.ts",
+    "from": "remaining === null\n          ? { color: s.cacheColor, text: TEXT.cacheUnknown(s.cacheLabel) }",
+    "to": "remaining === undefined\n          ? { color: s.cacheColor, text: TEXT.cacheUnknown(s.cacheLabel) }",
+    "why": "a cache whose time left is not known says so"
   },
   {
     "file": "hooks/readout.ts",
@@ -523,9 +391,15 @@
   },
   {
     "file": "hooks/readout.ts",
-    "from": "...(missed.cause === null ? [] : [{ color: s.mutedColor, text: ` ${missed.cause}` }]),",
+    "from": "...(missed.causes.length === 0 ? [] : [{ color: s.mutedColor, text: ` ${missed.causes.join(', ')}` }]),",
     "to": "",
-    "why": "a miss tells its cause"
+    "why": "a miss tells its causes"
+  },
+  {
+    "file": "hooks/readout.ts",
+    "from": "${missed.causes.join(', ')}",
+    "to": "${missed.causes[0]}",
+    "why": "a miss tells every cause the engine gives"
   },
   {
     "file": "hooks/readout.ts",
@@ -865,48 +739,6 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "  if (isTtl(cacheTtl)) {\n    return cacheTtl\n  }",
-    "to": "",
-    "why": "the pane's lifetime counts before what the API said"
-  },
-  {
-    "file": "hooks/register.tsx",
-    "from": "return known ?? ruled($)",
-    "to": "return ruled($)",
-    "why": "the lifetime the API said it wrote counts before the rules"
-  },
-  {
-    "file": "hooks/register.tsx",
-    "from": "    force5m: await $.env.get('FORCE_PROMPT_CACHING_5M'),",
-    "to": "    force5m: undefined,",
-    "why": "FORCE_PROMPT_CACHING_5M forces 5 minutes"
-  },
-  {
-    "file": "hooks/register.tsx",
-    "from": "    ttlVariable: await $.env.get('CLAUDE_CODE_PROMPT_CACHE_TTL'),",
-    "to": "    ttlVariable: undefined,",
-    "why": "CLAUDE_CODE_PROMPT_CACHE_TTL names the lifetime"
-  },
-  {
-    "file": "hooks/register.tsx",
-    "from": "    setting: claudeSettings.promptCacheTtl,",
-    "to": "    setting: undefined,",
-    "why": "Claude Code's promptCacheTtl setting names the lifetime"
-  },
-  {
-    "file": "hooks/register.tsx",
-    "from": "    force1h: await $.env.get('ENABLE_PROMPT_CACHING_1H'),",
-    "to": "    force1h: undefined,",
-    "why": "ENABLE_PROMPT_CACHING_1H forces an hour"
-  },
-  {
-    "file": "hooks/register.tsx",
-    "from": "return ttlOfPlan(usage?.rateLimits ?? [])",
-    "to": "return '5m'",
-    "why": "a subscription within its plan gets an hour"
-  },
-  {
-    "file": "hooks/register.tsx",
     "from": "const known = id ?? (await $.session.model().catch(orElse($, \"reading the session's model\", null)))",
     "to": "const known = await $.session.model().catch(orElse($, \"reading the session's model\", null))",
     "why": "the model switched to is the one shown"
@@ -1159,9 +991,15 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "ago === undefined ? null : { at, tokens: e.context_tokens ?? null, ttl: await lifetime($) }",
-    "to": "{ at, tokens: e.context_tokens ?? null, ttl: await lifetime($) }",
-    "why": "a conversation with no response has no cache"
+    "from": "    const left = isResumed\n      ? resumed(",
+    "to": "    const left = true\n      ? resumed(",
+    "why": "a conversation that starts has no cache to take up"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "isExpired: e.prompt_cache_likely_expired === true,",
+    "to": "isExpired: false,",
+    "why": "a resumed cache Claude Code says has lapsed is cold"
   },
   {
     "file": "hooks/register.tsx",
@@ -1207,24 +1045,6 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "await update($, warm, left => rewarmed(left, { at: sentAt }))",
-    "to": "",
-    "why": "a request sent starts the cache's lifetime over"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "left === null ? null : { ...left, ...patch }",
-    "to": "{ ...(left as Warm), ...patch }",
-    "why": "a request sent with no cache to read starts none"
-  },
-  {
-    "file": "hooks/prompt-cache.ts",
-    "from": "left === null ? null : { ...left, ...patch }",
-    "to": "left === null ? null : { ...patch } as Warm",
-    "why": "a cache told of a change keeps the rest of what it was"
-  },
-  {
-    "file": "hooks/register.tsx",
     "from": "const output_tokens = response.usage?.output_tokens ?? 0",
     "to": "const output_tokens = 0",
     "why": "the output over the time a response took is the speed"
@@ -1243,18 +1063,6 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "const ttl = await lifetime($, writtenTtl(usage) ?? (await read($, warm))?.ttl)",
-    "to": "const ttl = await lifetime($, writtenTtl(usage))",
-    "why": "a request keeps the lifetime the cache already has"
-  },
-  {
-    "file": "hooks/register.tsx",
-    "from": "const ttl = await lifetime($, writtenTtl(usage) ?? (await read($, warm))?.ttl)",
-    "to": "const ttl = await lifetime($, (await read($, warm))?.ttl)",
-    "why": "a response's own word on the lifetime it wrote counts before the one the cache has"
-  },
-  {
-    "file": "hooks/register.tsx",
     "from": "await update($, cost, () => e.cost?.usd ?? null)",
     "to": "await update($, cost, () => null)",
     "why": "a measurement carries the session's cost"
@@ -1267,20 +1075,32 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "await update($, warm, () => ({ at: answeredAt, tokens, ttl, model: e.model }))",
-    "to": "await update($, warm, () => ({ at: answeredAt, tokens, ttl }))",
-    "why": "a cache written for a model remembers which"
+    "from": "    await update($, promptCache, kept => cacheTold(told, kept))\n",
+    "to": "",
+    "why": "a response leaves the cache as the engine tells it"
   },
   {
     "file": "hooks/register.tsx",
-    "from": "await update($, warm, () => ({ at: answeredAt, tokens, ttl, model: e.model }))",
-    "to": "await update($, warm, () => ({ at: sentAt, tokens, ttl, model: e.model }))",
-    "why": "a response ending starts the cache's lifetime over"
+    "from": "    await update($, promptCache, kept => cacheTold(e.promptCache, kept))\n",
+    "to": "",
+    "why": "a measurement moves the cache as the engine tells it"
   },
   {
     "file": "hooks/register.tsx",
-    "from": "    if (isMiss(before, usage)) {\n      await update($, miss, () => ({ at: answeredAt, cause }))\n    }",
-    "to": "    await update($, miss, () => ({ at: answeredAt, cause }))",
+    "from": "    await update($, promptCache, kept => cacheTold(usage.promptCache, kept))\n",
+    "to": "",
+    "why": "a mod loaded into a running session takes the cache the engine tells"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "causes: told?.lastMissCauses ?? []",
+    "to": "causes: []",
+    "why": "a miss takes the causes the engine gives"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "    if (isMiss(before, usage)) {\n      await update($, miss, () => ({ at: answeredAt, causes: told?.lastMissCauses ?? [] }))\n    }",
+    "to": "    await update($, miss, () => ({ at: answeredAt, causes: told?.lastMissCauses ?? [] }))",
     "why": "only a request that missed the cache is a miss"
   },
   {
@@ -1432,11 +1252,5 @@
     "from": "<Text color={s[key]}>■</Text>",
     "to": "<Text>■</Text>",
     "why": "each color shows a swatch"
-  },
-  {
-    "file": "hooks/register.tsx",
-    "from": "pill(`cacheTtl-${value}`, label, value === s.cacheTtl, () => void change($, { cacheTtl: value })),",
-    "to": "pill(`cacheTtl-${value}`, label, value === s.cacheTtl, () => undefined),",
-    "why": "the lifetime options pick the cache's lifetime"
   }
 ]

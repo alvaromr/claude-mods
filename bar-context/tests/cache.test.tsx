@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import type { On, SessionRateLimit, TurnUsage } from 'claude-code'
+import type { On, SessionPromptCache, TurnUsage } from 'claude-code'
 
 const SURFACES = ['terminal', 'desktop'] as const
 const PROPS = {
@@ -13,15 +13,14 @@ const PROPS = {
   view: {},
 }
 
-/** What a response that read and wrote the cache cost, its input so many tokens in all. */
-const cached = (tokens = 470_259): TurnUsage => ({
+/** What a response that read and wrote the cache cost. */
+const CACHED: TurnUsage = {
   model: 'm',
   input_tokens: 9,
   output_tokens: 5_000,
-  cache_read_input_tokens: tokens - 259,
+  cache_read_input_tokens: 470_000,
   cache_creation_input_tokens: 250,
-})
-const UNCACHED: TurnUsage = { ...cached(), cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+}
 
 // What every classic event says of the session.
 const SESSION = { session_id: 'abc', cwd: '/repo', transcript_path: '/home/me/.claude/projects/repo/abc.jsonl' }
@@ -32,49 +31,34 @@ const HOUR_MS = 3_600_000
 const WARNING = '⚠ Caché caducada'
 const COLD = [`${WARNING} · el próximo prompt vuelve a cachear 470k tokens`, 'engine']
 
-// The plan windows a subscription reports, with room left or spent.
-const WITHIN_PLAN: readonly SessionRateLimit[] = [
-  { kind: 'five_hour', percentUsed: 40 },
-  { kind: 'seven_day', percentUsed: 12.5 },
-]
-const ON_CREDITS: readonly SessionRateLimit[] = [
-  { kind: 'five_hour', percentUsed: 100 },
-  { kind: 'seven_day', percentUsed: 12.5 },
-]
-
-/** A response that wrote the cache, the API telling how much of the write lives an hour and how much five minutes. */
-const wrote = (parts: { hour?: number; fiveMinutes?: number }): TurnUsage => ({
-  ...cached(),
-  ephemeral_1h_input_tokens: parts.hour ?? 0,
-  ephemeral_5m_input_tokens: parts.fiveMinutes ?? 0,
-})
-
-// A session as the mod reads it (an account on a subscription within its plan,
-// so by the rules the cache lives an hour; no response yet) and the band
-// above the prompt with what the engine draws there. The model, the speed and
-// the cache's part of the row are hidden, so the desktop app's band, which holds the mod's
-// row too, draws the warning alone; `cacheTtl` is the pane's choice of lifetime.
+// A session as the mod reads it, with no response yet, and the band above the
+// prompt with what the engine draws there. The model, the speed and the cache's
+// part of the row are hidden, so the desktop app's band, which holds the mod's
+// row too, draws the warning alone. Each response of the main conversation
+// leaves the cache as the engine tells it: lapsing `lifetimeMs` after the
+// response, with `tokens` to write again, or holding nothing.
 const stage = (
   $: Engine,
   on: On,
   surface: (typeof SURFACES)[number] = 'terminal',
-  env: Readonly<Record<string, string>> = {},
-  cacheTtl = 'auto',
   /** Settings over those that hide the row's parts. */
   more: Readonly<Record<string, unknown>> = {},
 ) => {
-  mock.env(on, env)
   mock.store(on, {
-    settings: { showModel: false, showSpeed: false, showCache: false, showMiss: false, cacheTtl, ...more },
+    settings: { showModel: false, showSpeed: false, showCache: false, showMiss: false, ...more },
   })
 
   const it = {
     clock: mock.clock(on, { now: NOW }),
-    usage: cached() as TurnUsage | null,
     /** How long a request takes to be answered. */
     answeredInMs: 0,
-    rateLimits: WITHIN_PLAN,
-    settings: {} as Record<string, unknown>,
+    /** How long the cache a response leaves lives, and the tokens a next request writes again once it has lapsed. */
+    lifetimeMs: HOUR_MS,
+    tokens: 470_259 as number | undefined,
+    /** Whether a response leaves anything in the cache. */
+    isCaching: true,
+    /** The main conversation's cache as the engine tells it; nothing before its first response. */
+    told: undefined as SessionPromptCache | undefined,
     start: () => $.session.start({ cwd: '/repo', surface, isInteractive: true }),
     /** A request of the main conversation, or of that subagent, read to its end. */
     step: async (agentId?: string) => {
@@ -103,15 +87,32 @@ const stage = (
   }
 
   on('session.usage', () => ({
-    value: { startedAt: 0, context: { window: 1_000_000 }, rateLimits: [...it.rateLimits] },
+    value: {
+      startedAt: 0,
+      context: { window: 1_000_000 },
+      rateLimits: [],
+      ...(it.told === undefined ? {} : { promptCache: it.told }),
+    },
   }))
-  on('settings.read', () => ({ value: it.settings }))
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  on('settings.read', () => ({ value: {} }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('classic.SessionStart', () => ({}))
   on('turn.step', async function* (_, e) {
     await it.clock.advance(it.answeredInMs)
 
-    return { turnId: e.turnId, index: e.index, answer: 'Done.', toolUses: [], stopReason: 'end_turn', usage: it.usage }
+    if (e.agentId === undefined) {
+      it.told = it.isCaching
+        ? {
+            isWarm: true,
+            expiresAt: it.clock.now() + it.lifetimeMs,
+            ttl: it.lifetimeMs === HOUR_MS ? '1h' : '5m',
+            ...(it.tokens === undefined ? {} : { recacheTokens: it.tokens }),
+          }
+        : { isWarm: false, ttl: '1h' }
+    }
+
+    return { turnId: e.turnId, index: e.index, answer: 'Done.', toolUses: [], stopReason: 'end_turn', usage: CACHED }
   })
   on('ui.render', { component: 'AbovePrompt' }, (engine, e) => {
     const { Text } = engine.ui.resolve(e)
@@ -123,14 +124,13 @@ const stage = (
 }
 
 for (const surface of SURFACES) {
-  test(`${surface}: warns above the prompt once a lifetime has passed since the last response`, async ($, on) => {
+  test(`${surface}: warns above the prompt once the cache the engine tells of has lapsed`, async ($, on) => {
     const it = stage($, on, surface)
 
     await it.start()
     await it.clock.advance(2 * HOUR_MS)
-    expect(await it.drawn(), 'before any request').toEqual(['engine'])
+    expect(await it.drawn(), 'before any response').toEqual(['engine'])
 
-    // The lifetime runs from the response's end, not from the request.
     it.answeredInMs = 2 * EVERY_MS
     await it.step()
     await it.clock.advance(HOUR_MS - EVERY_MS)
@@ -140,7 +140,7 @@ for (const surface of SURFACES) {
     await it.clock.advance(EVERY_MS)
     expect(await it.drawn()).toEqual(COLD)
 
-    // The next request warms it again, at once.
+    // The next response warms it again, at once.
     await it.step()
     expect(await it.drawn()).toEqual(['engine'])
     await it.clock.advance(HOUR_MS - EVERY_MS)
@@ -159,7 +159,7 @@ test('a request that lands while the warning is up takes it down in the drawing 
   const texts = async () => (await band.findAll({ type: 'Text' })).map(found => found.text)
 
   expect(await texts()).toEqual(COLD)
-  // Worked out as it is drawn from the last request: no stale check can bring it back.
+  // Worked out as it is drawn from what the engine last told: no stale check can bring it back.
   await it.step()
   expect(await texts()).toEqual(['engine'])
   await it.clock.advance(EVERY_MS)
@@ -167,7 +167,7 @@ test('a request that lands while the warning is up takes it down in the drawing 
   await band.unmount()
 })
 
-test('says how much the next prompt caches again: all the input of the last response', async ($, on) => {
+test('says how much the next prompt caches again, as the engine tells it', async ($, on) => {
   const it = stage($, on)
   const CASES: readonly (readonly [tokens: number, said: string])[] = [
     [999, '999'],
@@ -178,7 +178,7 @@ test('says how much the next prompt caches again: all the input of the last resp
   await it.start()
 
   for (const [tokens, said] of CASES) {
-    it.usage = cached(tokens)
+    it.tokens = tokens
     await it.step()
     await it.clock.advance(HOUR_MS)
     expect(await it.drawn(), `${tokens}`).toEqual([
@@ -186,6 +186,16 @@ test('says how much the next prompt caches again: all the input of the last resp
       'engine',
     ])
   }
+})
+
+test('a warning says no tokens while the engine tells none', async ($, on) => {
+  const it = stage($, on)
+
+  it.tokens = undefined
+  await it.start()
+  await it.step()
+  await it.clock.advance(HOUR_MS)
+  expect(await it.drawn()).toEqual([WARNING, 'engine'])
 })
 
 test('keeps quiet while a turn runs or a survey is up', async ($, on) => {
@@ -200,7 +210,7 @@ test('keeps quiet while a turn runs or a survey is up', async ($, on) => {
 })
 
 test('the warning is in the color set', async ($, on) => {
-  const colored = stage($, on, 'terminal', {}, 'auto', { warningColor: '#ff00ff' })
+  const colored = stage($, on, 'terminal', { warningColor: '#ff00ff' })
 
   await colored.start()
   await colored.step()
@@ -213,7 +223,7 @@ test('the warning is in the color set', async ($, on) => {
 })
 
 test('the warning is left out when hidden', async ($, on) => {
-  const it = stage($, on, 'terminal', {}, 'auto', { showCacheWarning: false })
+  const it = stage($, on, 'terminal', { showCacheWarning: false })
 
   await it.start()
   await it.step()
@@ -242,184 +252,101 @@ test('in the desktop app a survey up keeps the band free of the row, and in the 
   expect(await row('terminal')).toBe(false)
 })
 
-test('only a request of the main conversation that meets the cache starts its lifetime over', async ($, on) => {
+for (const [lifetime, lifetimeMs] of [
+  ['five minutes', FIVE_MINUTES_MS],
+  ['an hour', HOUR_MS],
+] as const) {
+  test(`the cache lives as long as the engine says: ${lifetime}`, async ($, on) => {
+    const it = stage($, on)
+
+    it.lifetimeMs = lifetimeMs
+    await it.start()
+    await it.step()
+    await it.clock.advance(lifetimeMs - EVERY_MS)
+    expect(await it.drawn()).toEqual(['engine'])
+    await it.clock.advance(EVERY_MS)
+    expect(await it.drawn()).toEqual(COLD)
+  })
+}
+
+test('a subagent’s request leaves the conversation’s cache as the engine last told it', async ($, on) => {
   const it = stage($, on)
 
   await it.start()
-
-  // A session that never cached has nothing to lose.
-  it.usage = UNCACHED
-  await it.step()
-  it.usage = null
-  await it.step()
-  await it.clock.advance(2 * HOUR_MS)
-  expect(await it.drawn()).toEqual(['engine'])
-
-  // A subagent's cache is its own.
-  it.usage = cached()
   await it.step()
   await it.clock.advance(HOUR_MS - EVERY_MS)
   await it.step('a1')
   await it.clock.advance(EVERY_MS)
   expect(await it.drawn()).toEqual(COLD)
-
-  // A request sent reads the cache, though no response comes back to say so.
-  await it.step()
-  await it.clock.advance(HOUR_MS - EVERY_MS)
-  it.usage = null
-  await it.step()
-  await it.clock.advance(HOUR_MS - EVERY_MS)
-  expect(await it.drawn()).toEqual(['engine'])
-  await it.clock.advance(EVERY_MS)
-  expect(await it.drawn()).toEqual(COLD)
 })
 
-type Setup = {
-  ttl?: string
-  env?: Record<string, string>
-  settings?: Record<string, unknown>
-  rateLimits?: readonly SessionRateLimit[]
-}
-
-// What settles the cache's lifetime while no response names it, each over the
-// ones before it.
-const LIFETIMES: readonly (readonly [said: string, setup: Setup, lifetimeMs: number])[] = [
-  ['a subscription within its plan', {}, HOUR_MS],
-  ['a subscription on usage credits', { rateLimits: ON_CREDITS }, FIVE_MINUTES_MS],
-  ['an account with no plan', { rateLimits: [] }, FIVE_MINUTES_MS],
-  ['ENABLE_PROMPT_CACHING_1H', { rateLimits: [], env: { ENABLE_PROMPT_CACHING_1H: '1' } }, HOUR_MS],
-  [
-    'the promptCacheTtl setting',
-    { rateLimits: [], env: { ENABLE_PROMPT_CACHING_1H: '1' }, settings: { promptCacheTtl: '5m' } },
-    FIVE_MINUTES_MS,
-  ],
-  [
-    'CLAUDE_CODE_PROMPT_CACHE_TTL',
-    { env: { CLAUDE_CODE_PROMPT_CACHE_TTL: '5m' }, settings: { promptCacheTtl: '1h' } },
-    FIVE_MINUTES_MS,
-  ],
-  [
-    'a value that is no lifetime',
-    { env: { CLAUDE_CODE_PROMPT_CACHE_TTL: '2h' }, settings: { promptCacheTtl: 7 } },
-    HOUR_MS,
-  ],
-  [
-    'FORCE_PROMPT_CACHING_5M',
-    { env: { FORCE_PROMPT_CACHING_5M: '1', CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' } },
-    FIVE_MINUTES_MS,
-  ],
-  ['the pane’s choice', { ttl: '1h', env: { FORCE_PROMPT_CACHING_5M: '1' } }, HOUR_MS],
-  ['the choice left on auto', { ttl: 'auto', rateLimits: [] }, FIVE_MINUTES_MS],
-]
-
-for (const [said, setup, lifetimeMs] of LIFETIMES) {
-  test(`the cache lives as long as Claude Code asks for: ${said}`, async ($, on) => {
-    const it = stage($, on, 'terminal', setup.env, setup.ttl)
-
-    it.settings = setup.settings ?? {}
-    it.rateLimits = setup.rateLimits ?? WITHIN_PLAN
-
-    await it.start()
-    await it.step()
-    await it.clock.advance(lifetimeMs - EVERY_MS)
-    expect(await it.drawn()).toEqual(['engine'])
-    await it.clock.advance(EVERY_MS)
-    expect(await it.drawn()).toEqual(COLD)
-  })
-}
-
-// What the API says of a response's cache write counts before the rules, wherever
-// they would put the lifetime.
-const WRITTEN: readonly (readonly [
-  said: string,
-  usage: TurnUsage,
-  rateLimits: readonly SessionRateLimit[],
-  ms: number,
-])[] = [
-  ['five minutes on a subscription within its plan', wrote({ fiveMinutes: 250 }), WITHIN_PLAN, FIVE_MINUTES_MS],
-  ['an hour on usage credits', wrote({ hour: 250 }), ON_CREDITS, HOUR_MS],
-  ['an hour when it wrote for both', wrote({ hour: 1, fiveMinutes: 249 }), ON_CREDITS, HOUR_MS],
-]
-
-for (const [said, usage, rateLimits, lifetimeMs] of WRITTEN) {
-  test(`the lifetime is the one the API said it wrote: ${said}`, async ($, on) => {
-    const it = stage($, on)
-
-    it.rateLimits = rateLimits
-    it.usage = usage
-    await it.start()
-    await it.step()
-    await it.clock.advance(lifetimeMs - EVERY_MS)
-    expect(await it.drawn()).toEqual(['engine'])
-    await it.clock.advance(EVERY_MS)
-    expect(await it.drawn()).toEqual(COLD)
-  })
-}
-
-test('a response that wrote nothing keeps the lifetime the cache has, and one that writes another changes it', async ($, on) => {
+test('a measurement that moves the cache, between responses, is the one drawn', async ($, on) => {
   const it = stage($, on)
 
   await it.start()
-  it.usage = wrote({ fiveMinutes: 250 })
   await it.step()
-  // A response that only read the cache, or told no lifetime, says nothing new.
-  it.usage = wrote({})
+  await it.clock.advance(HOUR_MS)
+  expect(await it.drawn()).toEqual(COLD)
+
+  it.told = { isWarm: true, expiresAt: it.clock.now() + HOUR_MS, ttl: '1h', recacheTokens: 470_259 }
+  await $.session.measure({
+    context: { window: 1_000_000 },
+    rateLimits: [],
+    promptCache: it.told,
+    changed: ['promptCache'],
+  })
+  expect(await it.drawn()).toEqual(['engine'])
+})
+
+test('a cache the engine says holds nothing raises no warning', async ($, on) => {
+  const it = stage($, on)
+
+  it.isCaching = false
+  await it.start()
   await it.step()
-  it.usage = cached()
-  await it.step()
+  await it.clock.advance(2 * HOUR_MS)
+  expect(await it.drawn()).toEqual(['engine'])
+})
+
+test('a mod loaded into a running session takes the cache the engine tells', async ($, on) => {
+  const it = stage($, on)
+
+  it.told = { isWarm: true, expiresAt: NOW + FIVE_MINUTES_MS, ttl: '5m', recacheTokens: 470_259 }
+  await it.start()
   await it.clock.advance(FIVE_MINUTES_MS - EVERY_MS)
   expect(await it.drawn()).toEqual(['engine'])
   await it.clock.advance(EVERY_MS)
   expect(await it.drawn()).toEqual(COLD)
-
-  it.usage = wrote({ hour: 250 })
-  await it.step()
-  await it.clock.advance(HOUR_MS - EVERY_MS)
-  expect(await it.drawn()).toEqual(['engine'])
 })
 
-test('a subagent’s write does not name the conversation’s lifetime', async ($, on) => {
+test('a resumed conversation has the cache its last response left, until the engine tells it', async ($, on) => {
   const it = stage($, on)
+  // A resumed conversation, which the engine tells nothing of until its first response.
+  const begin = (fields: object) => {
+    it.told = undefined
 
-  await it.start()
-  await it.step()
-  it.usage = wrote({ fiveMinutes: 250 })
-  await it.step('a1')
-  await it.clock.advance(HOUR_MS - EVERY_MS)
-  expect(await it.drawn()).toEqual(['engine'])
-})
-
-test('the pane’s choice counts before what the API said', async ($, on) => {
-  const it = stage($, on, 'terminal', {}, '1h')
-
-  await it.start()
-  it.usage = wrote({ fiveMinutes: 250 })
-  await it.step()
-  await it.clock.advance(HOUR_MS - EVERY_MS)
-  expect(await it.drawn()).toEqual(['engine'])
-})
-
-test('a resumed conversation has the cache its last response left', async ($, on) => {
-  const it = stage($, on)
-  const begin = (fields: object) => $.classic.SessionStart({ ...SESSION, source: 'resume', ...fields })
+    return $.classic.SessionStart({ ...SESSION, source: 'resume', ...fields })
+  }
   const LEFT = [`${WARNING} · el próximo prompt vuelve a cachear 287k tokens`, 'engine']
 
   await it.start()
 
-  // Fifty minutes into its hour.
+  // Not lapsed fifty minutes on: in its hour, with ten minutes left.
   await begin({ seconds_since_last_response: 3000, context_tokens: 287_974 })
   expect(await it.drawn()).toEqual(['engine'])
   await it.clock.advance(10 * 60_000)
   expect(await it.drawn()).toEqual(LEFT)
 
-  // The next response tells what it wrote the cache for, which counts from then on.
-  await begin({ seconds_since_last_response: 360 })
-  it.usage = wrote({ fiveMinutes: 250 })
+  // Not lapsed two minutes on: its time left is not known, so nothing warns, until a response tells it.
+  await begin({ seconds_since_last_response: 120, context_tokens: 287_974 })
+  await it.clock.advance(2 * HOUR_MS)
+  expect(await it.drawn()).toEqual(['engine'])
+  it.lifetimeMs = FIVE_MINUTES_MS
   await it.step()
   await it.clock.advance(FIVE_MINUTES_MS)
   expect(await it.drawn()).toEqual(COLD)
 
-  // Claude Code's own word that it has lapsed counts before the sum.
+  // Claude Code's own word that it has lapsed.
   await begin({
     source: 'fork',
     seconds_since_last_response: 400,

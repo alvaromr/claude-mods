@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { On, PromptCacheMissCause, SessionPromptCache } from 'claude-code'
 
 const PANE = {
   plugin: 'bar-context',
@@ -40,8 +40,19 @@ const stage = (
     /** What went to the debug log. */
     logged: [] as string[],
     start: () => $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true }),
-    /** How long the next request takes to be answered, its output tokens, and what it reads from and writes to the cache. */
-    answer: { ms: 0, tokens: 0, read: 0, write: 0 },
+    /**
+     * How long the next request takes to be answered, its output tokens, what it reads from and writes to the cache,
+     * and the likely causes of the last miss, as the engine tells them after it.
+     */
+    answer: { ms: 0, tokens: 0, read: 0, write: 0 } as {
+      ms: number
+      tokens: number
+      read: number
+      write: number
+      causes?: PromptCacheMissCause[]
+    },
+    /** The main conversation's cache as the engine tells it, for an hour after each response; nothing before the first. */
+    told: undefined as SessionPromptCache | undefined,
     /** The window's fill as the engine has it; none before a response of this session. */
     fill: { tokens: 38_000, window: 200_000, percent: 19 } as { tokens?: number; window: number; percent?: number },
     /** What the session has cost in dollars; none where the engine keeps no ledger. */
@@ -73,7 +84,6 @@ const stage = (
     on('store.delete', (_, e) => (Reflect.deleteProperty(saved, e.key), { value: undefined }))
   }
 
-  mock.env(on, {})
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('classic.SessionStart', () => ({}))
   on('classic.PostModelSwitch', () => ({}))
@@ -89,10 +99,22 @@ const stage = (
         { kind: 'seven_day', percentUsed: 10 },
       ],
       ...(it.cost === undefined ? {} : { cost: { usd: it.cost } }),
+      ...(it.told === undefined ? {} : { promptCache: it.told }),
     },
   }))
   on('turn.step', async function* (_, e) {
     await it.clock.advance(it.answer.ms)
+    // A response that read and wrote no cache leaves nothing in it.
+    it.told =
+      it.answer.read + it.answer.write === 0
+        ? { isWarm: false, ttl: '1h' }
+        : {
+            isWarm: true,
+            expiresAt: it.clock.now() + 60 * 60_000,
+            ttl: '1h',
+            recacheTokens: 10 + it.answer.read + it.answer.write,
+            ...(it.answer.causes === undefined ? {} : { lastMissCauses: it.answer.causes }),
+          }
 
     return {
       turnId: e.turnId,
@@ -223,13 +245,13 @@ test('the model shown is the one switched to, before the session has it, and the
   await footer.unmount()
 })
 
-test('the cache counts down, turns red near its end and cold after, and a miss tells its cause', async ($, on) => {
+test('the cache counts down, turns red near its end and cold after, and a miss tells the causes the engine gives', async ($, on) => {
   const it = stage($, on)
   const cachePart = async (footer: Parameters<typeof texts>[0]) => (await texts(footer))[1]?.split(' · ')[2]
 
   await it.start()
 
-  // An hour on a subscription within its plan, by the rules; 261k tokens in it.
+  // An hour, as the engine tells it; 261k tokens in it.
   it.answer = { ms: 0, tokens: 0, read: 250_990, write: 10_000 }
   await it.step()
 
@@ -241,21 +263,27 @@ test('the cache counts down, turns red near its end and cold after, and a miss t
   await it.clock.advance(5 * 60_000)
   expect(await cachePart(footer)).toBe('Cache fría (261k)')
 
-  // The next request writes it all again: lapsed by the clock.
-  it.answer = { ms: 0, tokens: 0, read: 0, write: 261_000 }
+  // The next request writes it all again, which the engine puts down to the hour that lapsed.
+  it.answer = { ms: 0, tokens: 0, read: 0, write: 261_000, causes: ['ttl_expired_1h'] }
   await it.step()
   expect(await cachePart(footer)).toBe('Cache 1h0m (261k) ⚠ miss ttl_expired_1h')
 
-  // A request that reads it back is no miss; the last one stays ten minutes.
-  it.answer = { ms: 0, tokens: 0, read: 260_000, write: 1000 }
+  // A request that reads it back is no miss, though the engine still names the last; that one stays ten minutes.
+  it.answer = { ms: 0, tokens: 0, read: 260_000, write: 1000, causes: ['ttl_expired_1h'] }
   await it.step()
   await it.clock.advance(10 * 60_000)
   expect(await cachePart(footer)).toBe('Cache 50m (261k)')
 
-  // Another model has no cache of its own.
-  it.answer = { ms: 0, tokens: 0, read: 0, write: 261_000 }
+  // A miss with more than one likely cause names them all.
+  it.answer = { ms: 0, tokens: 0, read: 0, write: 261_000, causes: ['model_changed', 'effort_changed'] }
   await it.step('claude-sonnet-5-5')
-  expect(await cachePart(footer)).toBe('Cache 1h0m (261k) ⚠ miss model_changed')
+  expect(await cachePart(footer)).toBe('Cache 1h0m (261k) ⚠ miss model_changed, effort_changed')
+
+  // One the engine could not examine shows alone.
+  await it.clock.advance(60 * 60_000)
+  it.answer = { ms: 0, tokens: 0, read: 0, write: 261_000 }
+  await it.step()
+  expect(await cachePart(footer)).toBe('Cache 1h0m (261k) ⚠ miss')
   await footer.unmount()
 })
 
@@ -276,7 +304,8 @@ test('a resumed session drawn before session.start reached the mod: the row fill
 
   await it.clock.settle()
   await it.start()
-  expect((await texts(footer))[1]).toBe('Opus 5.5 high · Context ▰▰▱▱▱▱▱▱▱▱ 25% · Cache 59m (50k)')
+  // A minute on, its cache lives for a time not known until a response tells it.
+  expect((await texts(footer))[1]).toBe('Opus 5.5 high · Context ▰▰▱▱▱▱▱▱▱▱ 25% · Cache ? (50k)')
 
   // A response of this session reports the window again.
   it.fill = { tokens: 52_000, window: 200_000, percent: 26 }
@@ -853,22 +882,6 @@ test('a session that starts with its cost on shows what the engine has spent so 
   const footer = await $.ui.mount({ ...FOOTER, surface: 'terminal' })
 
   expect((await texts(footer))[1]).toBe('Opus 5.5 high · Context ▰▱▱▱▱▱▱▱▱▱ 19% · $1.50')
-  await footer.unmount()
-})
-
-test('a click on the lifetime in the pane sets the one the cache is given', async ($, on) => {
-  const it = stage($, on)
-
-  await it.start()
-
-  const footer = await $.ui.mount({ ...FOOTER, surface: 'terminal' })
-  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
-
-  await pane.press({ key: 'cacheTtl-5m' })
-  it.answer = { ms: 0, tokens: 0, read: 0, write: 10_000 }
-  await it.step()
-  expect((await texts(footer))[1]).toContain('Cache 5m (10k)')
-  await pane.unmount()
   await footer.unmount()
 })
 

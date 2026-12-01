@@ -37,7 +37,6 @@ export const DEFAULTS: Preferences = {
   cacheSoonMinutes: 5,
   compactFrom: 65,
   missShownMinutes: 10,
-  cacheTtl: 'auto',
 }
 
 export type Flag = { [K in keyof Preferences]: Preferences[K] extends boolean ? K : never }[keyof Preferences]
@@ -87,11 +86,6 @@ export const COUNTS: [Count, string, number, number][] = [
   ['cacheSoonMinutes', TEXT.cacheSoonMinutes, 0, 60],
   ['missShownMinutes', TEXT.missShownMinutes, 0, 1440],
   ['compactFrom', TEXT.compactFrom, 0, 100],
-]
-export const TTLS = [
-  { value: 'auto', label: TEXT.ttlAuto },
-  { value: '5m', label: TEXT.ttl5m },
-  { value: '1h', label: TEXT.ttl1h },
 ]
 
 // A hex color, a color's name or a theme key (warning, claude…), as Text paints them.

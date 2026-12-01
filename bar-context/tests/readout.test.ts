@@ -6,7 +6,7 @@ import { compactShare, runsOf, short, warningShown } from '../hooks/readout'
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const MUTED = '#8a8a8a'
-const NO_CACHE = { warm: null, miss: null, now: 0 }
+const NO_CACHE = { cache: null, miss: null, now: 0 }
 const NO_SPEED = { last: null, tokens: 0, ms: 0 }
 
 test('tokens are written in thousands and millions, rounded down', () => {
@@ -79,25 +79,31 @@ test('a window with no fill yet, or hidden, leaves its part out', () => {
 })
 
 test('the cache shows its time left with the tokens a next request would write again', () => {
-  const cache = { warm: { at: 0, tokens: 261_000, ttl: '1h' as const }, miss: null, now: MINUTE }
+  const cache = { cache: { expiresAt: HOUR, tokens: 261_000 }, miss: null, now: MINUTE }
 
   expect(runsOf(DEFAULTS, null, cache, NO_SPEED)).toEqual([[{ color: MUTED, text: 'Cache 59m (261k)' }]])
 })
 
+test('a cache whose time left is not known shows a question mark in its place', () => {
+  const cache = { cache: { expiresAt: null, tokens: 50_000 }, miss: null, now: MINUTE }
+
+  expect(runsOf(DEFAULTS, null, cache, NO_SPEED)).toEqual([[{ color: MUTED, text: 'Cache ? (50k)' }]])
+})
+
 test('the cache time left reads in hours and minutes from an hour on', () => {
-  const warm = { at: 0, tokens: null, ttl: '1h' as const }
-  const left = (now: number) => runsOf(DEFAULTS, null, { warm, miss: null, now }, NO_SPEED)[0]?.[0]?.text
+  const cache = { expiresAt: HOUR, tokens: null }
+  const left = (now: number) => runsOf(DEFAULTS, null, { cache, miss: null, now }, NO_SPEED)[0]?.[0]?.text
 
   expect(left(0)).toBe('Cache 1h0m')
   expect(left(7 * MINUTE)).toBe('Cache 53m')
 })
 
-test('a cache written ahead of the clock reads in days from a day on', () => {
+test('a cache that lapses a day or more ahead reads in days', () => {
   const left = (secondsAhead: number) =>
     runsOf(
       DEFAULTS,
       null,
-      { warm: { at: secondsAhead * 1000 - HOUR, tokens: null, ttl: '1h' }, miss: null, now: 0 },
+      { cache: { expiresAt: secondsAhead * 1000, tokens: null }, miss: null, now: 0 },
       NO_SPEED,
     )[0]?.[0]?.text
 
@@ -107,8 +113,8 @@ test('a cache written ahead of the clock reads in days from a day on', () => {
 })
 
 test('the cache turns to the warning color for the last minutes and shows cold once it lapses', () => {
-  const warm = { at: 0, tokens: null, ttl: '1h' as const }
-  const left = (now: number) => runsOf(DEFAULTS, null, { warm, miss: null, now }, NO_SPEED)[0]?.[0]
+  const cache = { expiresAt: HOUR, tokens: null }
+  const left = (now: number) => runsOf(DEFAULTS, null, { cache, miss: null, now }, NO_SPEED)[0]?.[0]
 
   expect(left(HOUR - 301_000)).toEqual({ color: MUTED, text: 'Cache 5m' })
   expect(left(HOUR - 300_000)).toEqual({ color: 'red', text: 'Cache 5m' })
@@ -119,37 +125,37 @@ test('the cache turns to the warning color for the last minutes and shows cold o
 })
 
 test('the warning color starts at the minutes set', () => {
-  const warm = { at: 0, tokens: null, ttl: '1h' as const }
+  const cache = { expiresAt: HOUR, tokens: null }
   const settings = { ...DEFAULTS, cacheSoonMinutes: 10 }
-  const left = (now: number) => runsOf(settings, null, { warm, miss: null, now }, NO_SPEED)[0]?.[0]?.color
+  const left = (now: number) => runsOf(settings, null, { cache, miss: null, now }, NO_SPEED)[0]?.[0]?.color
 
   expect(left(HOUR - 601_000)).toBe(MUTED)
   expect(left(HOUR - 600_000)).toBe('red')
 })
 
 test('the cache part is left out until a request has met the cache, or when hidden', () => {
-  const warm = { at: 0, tokens: 10_000, ttl: '1h' as const }
+  const cache = { expiresAt: HOUR, tokens: 10_000 }
 
   expect(runsOf(DEFAULTS, null, NO_CACHE, NO_SPEED)).toEqual([])
-  expect(runsOf({ ...DEFAULTS, showCache: false }, null, { warm, miss: null, now: 0 }, NO_SPEED)).toEqual([])
+  expect(runsOf({ ...DEFAULTS, showCache: false }, null, { cache, miss: null, now: 0 }, NO_SPEED)).toEqual([])
 })
 
 test('the cache tokens are left out when hidden or unknown', () => {
-  const warm = { at: 0, tokens: 10_000, ttl: '1h' as const }
-  const cache = { warm, miss: null, now: MINUTE }
+  const told = { expiresAt: HOUR, tokens: 10_000 }
+  const cache = { cache: told, miss: null, now: MINUTE }
 
   expect(runsOf({ ...DEFAULTS, showCacheTokens: false }, null, cache, NO_SPEED)).toEqual([
     [{ color: MUTED, text: 'Cache 59m' }],
   ])
-  expect(runsOf(DEFAULTS, null, { ...cache, warm: { ...warm, tokens: null } }, NO_SPEED)).toEqual([
+  expect(runsOf(DEFAULTS, null, { ...cache, cache: { ...told, tokens: null } }, NO_SPEED)).toEqual([
     [{ color: MUTED, text: 'Cache 59m' }],
   ])
 })
 
-test('a recent miss shows after the cache with its cause', () => {
+test('a recent miss shows after the cache with its likely causes', () => {
   const cache = {
-    warm: { at: 0, tokens: 261_000, ttl: '1h' as const },
-    miss: { at: 0, cause: 'ttl_expired_1h' },
+    cache: { expiresAt: HOUR, tokens: 261_000 },
+    miss: { at: 0, causes: ['model_changed', 'effort_changed'] },
     now: MINUTE,
   }
 
@@ -157,21 +163,21 @@ test('a recent miss shows after the cache with its cause', () => {
     [
       { color: MUTED, text: 'Cache 59m (261k)' },
       { color: 'red', text: ' ⚠ miss' },
-      { color: MUTED, text: ' ttl_expired_1h' },
+      { color: MUTED, text: ' model_changed, effort_changed' },
     ],
   ])
 })
 
 test('a miss with no known cause shows alone, with no leading space, where the cache is hidden', () => {
-  const cache = { warm: { at: 0, tokens: null, ttl: '1h' as const }, miss: { at: 0, cause: null }, now: MINUTE }
+  const cache = { cache: { expiresAt: HOUR, tokens: null }, miss: { at: 0, causes: [] }, now: MINUTE }
 
   expect(runsOf({ ...DEFAULTS, showCache: false }, null, cache, NO_SPEED)).toEqual([[{ color: 'red', text: '⚠ miss' }]])
 })
 
 test('a miss goes from the row after the minutes it is set to stay, or when hidden', () => {
-  const warm = { at: 0, tokens: null, ttl: '1h' as const }
+  const cache = { expiresAt: HOUR, tokens: null }
   const at = (now: number, settings = DEFAULTS) =>
-    runsOf(settings, null, { warm, miss: { at: 0, cause: null }, now }, NO_SPEED)[0]?.map(run => run.text)
+    runsOf(settings, null, { cache, miss: { at: 0, causes: [] }, now }, NO_SPEED)[0]?.map(run => run.text)
 
   expect(at(10 * MINUTE - 1)).toEqual(['Cache 50m', ' ⚠ miss'])
   expect(at(10 * MINUTE)).toEqual(['Cache 50m'])
@@ -221,7 +227,7 @@ test('the parts come in the order window, cache, speed, cost, each a row of its 
   const runs = runsOf(
     { ...DEFAULTS, showCost: true },
     { percent: 90, window: 200_000 },
-    { warm: { at: 0, tokens: null, ttl: '1h' }, miss: null, now: MINUTE },
+    { cache: { expiresAt: HOUR, tokens: null }, miss: null, now: MINUTE },
     { last: 5, tokens: 5, ms: 1000 },
     3,
   )
@@ -233,7 +239,7 @@ test('the labels are the ones set', () => {
   const runs = runsOf(
     { ...DEFAULTS, contextLabel: 'Ctx', cacheLabel: 'Prompt', showBar: false, showPercent: false },
     { percent: 10, window: 100 },
-    { warm: { at: 0, tokens: null, ttl: '1h' }, miss: null, now: MINUTE },
+    { cache: { expiresAt: HOUR, tokens: null }, miss: null, now: MINUTE },
     NO_SPEED,
   )
 

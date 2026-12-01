@@ -1,29 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { Preferences, Ttl } from '../types'
+import type { Preferences } from '../types'
 import { reasonOf } from './failure'
 import { EFFORTS, MODELS, aliasOf, clickable, toggled } from './picker'
-import {
-  cachedTokens,
-  coldOf,
-  isMiss,
-  isResume,
-  isTtl,
-  missCause,
-  resumedAt,
-  rewarmed,
-  ttlOfPlan,
-  ttlSaid,
-  writtenTtl,
-} from './prompt-cache'
+import { cacheTold, coldOf, isMiss, isResume, resumed } from './prompt-cache'
 import {
   COLORS,
   COUNTS,
   DEFAULTS,
   LABELS,
   PARTS,
-  TTLS,
   colorProblem,
   countOf,
   differs,
@@ -43,12 +30,11 @@ import { effortStarted, fillAfter, fillAtStart, isTimed, modelAsked, modelNamed,
 const PANE = 'bar-context'
 const EVERY_MS = 15_000
 
-// Claude Code tells a mod nothing of the prompt cache, so its state is worked
-// out here as Claude Code works it out for the status line: the cache lives one
-// lifetime from the main conversation's last request, sent or answered. `warm`
-// is that request; the band draws the cache as cold once the lifetime has
-// passed, worked out as it is drawn from `warm` and the clock.
-const warm = atom({ plugin: 'bar-context', key: 'warm' } as const, null)
+// The main conversation's prompt cache as the engine tells it after each
+// response, and before a resumed conversation's first one, which the engine
+// tells nothing of, as Claude Code says it was left. The band draws it as cold
+// once it has lapsed, worked out as it is drawn from it and the clock.
+const promptCache = atom({ plugin: 'bar-context', key: 'promptCache' } as const, null)
 const miss = atom({ plugin: 'bar-context', key: 'miss' } as const, null)
 const fill = atom({ plugin: 'bar-context', key: 'fill' } as const, null)
 const speed = atom({ plugin: 'bar-context', key: 'speed' } as const, { last: null, tokens: 0, ms: 0 })
@@ -157,54 +143,22 @@ const forgetProject = async ($: EngineInterface) => {
   await loadSettings($)
 }
 
-// The lifetime Claude Code asks for by its own rules, then the account's.
-const ruled = async ($: EngineInterface): Promise<Ttl> => {
-  const claudeSettings = await $.settings
-    .read()
-    .catch(orElse($, "reading Claude Code's settings", { promptCacheTtl: undefined }))
-  const said = ttlSaid({
-    force5m: await $.env.get('FORCE_PROMPT_CACHING_5M'),
-    ttlVariable: await $.env.get('CLAUDE_CODE_PROMPT_CACHE_TTL'),
-    setting: claudeSettings.promptCacheTtl,
-    force1h: await $.env.get('ENABLE_PROMPT_CACHING_1H'),
-  })
-
-  if (said !== undefined) {
-    return said
-  }
-
-  const usage = await $.session.usage().catch(orElse($, "reading the session's usage", undefined))
-
-  return ttlOfPlan(usage?.rateLimits ?? [])
-}
-
-// How long the cache lives: the pane's choice, else what the API said it
-// wrote (`known`, where a response told), else what the rules give.
-const lifetime = async ($: EngineInterface, known?: Ttl): Promise<Ttl> => {
-  const { cacheTtl } = await read($, settings)
-
-  if (isTtl(cacheTtl)) {
-    return cacheTtl
-  }
-
-  return known ?? ruled($)
-}
-
 const nameModel = async ($: EngineInterface, id?: string) => {
   const known = id ?? (await $.session.model().catch(orElse($, "reading the session's model", null)))
   await update($, model, current => modelNamed(current, known))
 }
 
-// The window as the engine has it now, and what the session has cost. Until
-// the first response of a resumed session the window has no fill, and at the
-// start the one the resume told is kept; after a compaction none is right, and
-// the call drops it.
+// The window and the prompt cache as the engine has them now, and what the
+// session has cost. Until the first response of a resumed session the window
+// has no fill, and at the start the one the resume told is kept; after a
+// compaction none is right, and the call drops it.
 const measure = async ($: EngineInterface, moment: 'start' | 'compaction') => {
   const usage = await $.session.usage().catch(orElse($, "reading the session's usage", undefined))
 
   if (usage !== undefined) {
     await update($, fill, current => fillAfter(current, usage.context, moment === 'start'))
     await update($, cost, () => usage.cost?.usd ?? null)
+    await update($, promptCache, kept => cacheTold(usage.promptCache, kept))
   }
 }
 
@@ -290,8 +244,8 @@ const switchTo = async ($: EngineInterface, what: 'model' | 'effort', value: str
 const drawn = async ($: EngineInterface, { Box, Button, Text }: Pick<Elements, 'Box' | 'Button' | 'Text'>) => {
   const s = await read($, settings)
   const window = await read($, fill)
-  const cache = { warm: await read($, warm), miss: await read($, miss), now: await $.clock.now() }
-  const parts = runsOf(s, window, cache, await read($, speed), await read($, cost))
+  const cacheNow = { cache: await read($, promptCache), miss: await read($, miss), now: await $.clock.now() }
+  const parts = runsOf(s, window, cacheNow, await read($, speed), await read($, cost))
   const full = compactShare(s, window)
   const shown = await read($, model)
   const choosing = await read($, picker)
@@ -387,10 +341,12 @@ export const register: Register = on => {
 
   // A measurement with no fill keeps the one a resume told until a response
   // reports one: what starts a conversation over drops it (classic.SessionStart).
-  // The cost is the ledger's total, which the measurement carries as it grows.
+  // The cost is the ledger's total, which the measurement carries as it grows,
+  // and the prompt cache moves with each request.
   on('session.measure', async ($, e, next) => {
     await update($, fill, current => fillAfter(current, e.context, true))
     await update($, cost, () => e.cost?.usd ?? null)
+    await update($, promptCache, kept => cacheTold(e.promptCache, kept))
 
     return next(e)
   })
@@ -407,12 +363,15 @@ export const register: Register = on => {
   // resumed has the cache its last response left, which Claude Code tells of.
   on('classic.SessionStart', async ($, e, next) => {
     const isResumed = isResume(e.source)
-    const ago = isResumed ? e.seconds_since_last_response : undefined
-    const now = await $.clock.now()
-    const at = resumedAt(now, ago, e.prompt_cache_likely_expired === true)
-    const left = ago === undefined ? null : { at, tokens: e.context_tokens ?? null, ttl: await lifetime($) }
+    const left = isResumed
+      ? resumed(await $.clock.now(), {
+          secondsAgo: e.seconds_since_last_response,
+          isExpired: e.prompt_cache_likely_expired === true,
+          tokens: e.context_tokens ?? null,
+        })
+      : null
 
-    await update($, warm, () => left)
+    await update($, promptCache, () => left)
     // A miss of the conversation before is no news of this one.
     await update($, miss, () => null)
 
@@ -429,24 +388,19 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  // Each request of the main conversation starts the cache's lifetime over: as
-  // it is sent, where there is a cache for it to read, and as its response ends
-  // having read or written one, with all its input in it. A subagent's cache is
-  // its own. Its output over the time it took is the speed, and its model and
-  // effort the ones shown.
+  // After each request of the main conversation the engine tells the cache as
+  // the response left it, and the likely causes of its last miss; a subagent's
+  // cache is its own. The request's output over the time it took is the
+  // speed, and its model and effort the ones shown.
   on('turn.step', async function* ($, e, next) {
     if (e.agentId !== undefined) {
       return yield* next(e)
     }
 
     const sentAt = await $.clock.now()
-    // What a miss of this request would be down to, told before the request
-    // starts the lifetime over: the cache lapsed, or written for another model.
-    const before = await read($, warm)
-    const cause = missCause(before, sentAt, e.model)
+    const before = await read($, promptCache)
 
     await update($, model, current => modelAsked(current, e.model, e.effort))
-    await update($, warm, left => rewarmed(left, { at: sentAt }))
 
     const response = yield* next(e)
     const answeredAt = await $.clock.now()
@@ -458,17 +412,12 @@ export const register: Register = on => {
       await update($, speed, sum => speedAfter(sum, output_tokens, ms))
     }
 
-    const tokens = cachedTokens(usage)
+    const told = (await $.session.usage().catch(orElse($, "reading the session's usage", undefined)))?.promptCache
 
-    if (tokens !== null) {
-      // What this response says it wrote, else the lifetime the cache already has.
-      const ttl = await lifetime($, writtenTtl(usage) ?? (await read($, warm))?.ttl)
-
-      await update($, warm, () => ({ at: answeredAt, tokens, ttl, model: e.model }))
-    }
+    await update($, promptCache, kept => cacheTold(told, kept))
 
     if (isMiss(before, usage)) {
-      await update($, miss, () => ({ at: answeredAt, cause }))
+      await update($, miss, () => ({ at: answeredAt, causes: told?.lastMissCauses ?? [] }))
     }
 
     return response
@@ -486,7 +435,7 @@ export const register: Register = on => {
   // what does not fit: there the row is in the band too.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const beneath = await next(e)
-    const cold = coldOf(await read($, warm), await $.clock.now())
+    const cold = coldOf(await read($, promptCache), await $.clock.now())
     const s = await read($, settings)
     const found = warningShown(e.props, cold, s)
     const { Box, Text } = $.ui.resolve(e)
@@ -510,15 +459,8 @@ export const register: Register = on => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const s = await read($, settings)
     const o = await read($, origin)
-    // No surface draws a native checkbox or radio. As in the companion's pane:
-    // the option picked a pill, the others dim to press; a switch on a full
-    // square, one off an empty square, dim.
-    const pill = (key: string, label: string, isPicked: boolean, pick: () => void) =>
-      isPicked ? (
-        <Text weight="semibold" inverse>{` ${label} `}</Text>
-      ) : (
-        <Button key={key} plain dimColor label={label} onPress={pick} />
-      )
+    // No surface draws a native checkbox. As in the companion's pane: a switch
+    // on a full square, one off an empty square, dim.
     const check = (key: string, label: string, isChecked: boolean, toggle: () => void) => (
       <Button key={key} plain dimColor={!isChecked} onPress={toggle}>
         {isChecked ? '■' : '□'} {label}
@@ -605,16 +547,6 @@ export const register: Register = on => {
         <Box flexDirection="column">
           {heading(TEXT.thresholds)}
           {COUNTS.map(count)}
-        </Box>
-        <Box flexDirection="column">
-          {heading(TEXT.cache)}
-          {/* Options a click picks, not a Select, which only the keyboard drives. */}
-          <Box flexDirection="row" gap={2}>
-            {TTLS.map(({ value, label }) =>
-              pill(`cacheTtl-${value}`, label, value === s.cacheTtl, () => void change($, { cacheTtl: value })),
-            )}
-          </Box>
-          <Text dimColor>{TEXT.cacheNote}</Text>
         </Box>
         <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
           <Button
