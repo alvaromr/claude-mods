@@ -1,3 +1,5 @@
+import type { PluginState } from 'claude-code'
+
 import type { Mod } from '../types'
 import { TEXT } from './text'
 
@@ -10,40 +12,46 @@ export const keyOf = ({ id, scope }: Mod) => (scope === undefined ? id : `${id}:
 /** The scopes `claude plugin enable|disable` takes; a session's own (`--plugin-dir`) has none to name. */
 export const SCOPES = ['user', 'project', 'local']
 
+/** The plugins as the engine says the session last loaded them; `undefined` where it says none. */
+export type EnginePlugins = PluginState['engine']['plugins']
+
 /**
- * The mods built into Claude Code, as the table "Mods built into Claude Code"
- * at https://code.claude.com/docs/en/plugins/mods/overview lists them: `claude
- * plugin list` leaves them out, and settings switch them as `<name>@builtin`.
- * Each is on until its switch says otherwise, but `cc-plugin-you-should-know`;
- * `cc-plugin-sec-default` has no switch, its order being the organization's.
+ * The built-in mods with no switch, which the engine does not say: the
+ * security one's order is the organization's, as the table "Mods built into
+ * Claude Code" at https://code.claude.com/docs/en/plugins/mods/overview says.
  */
-const BUILTINS: readonly { name: keyof typeof TEXT.builtins; isOnByDefault: boolean; isLocked?: true }[] = [
-  { name: 'cc-plugin-agents-md', isOnByDefault: true },
-  { name: 'cc-plugin-diff', isOnByDefault: true },
-  { name: 'cc-plugin-plugin-authoring', isOnByDefault: true },
-  { name: 'cc-plugin-sec-default', isOnByDefault: true, isLocked: true },
-  { name: 'cc-plugin-telemetry', isOnByDefault: true },
-  { name: 'cc-plugin-you-should-know', isOnByDefault: false },
-]
+const LOCKED = ['cc-plugin-sec-default']
 
-/** The built-in mods, each on or off as the `enabledPlugins` settings (`switches`) say, else by default. */
-export const builtinMods = (switches: unknown): Mod[] => {
-  const isOn = (id: string) =>
-    typeof switches === 'object' && switches !== null ? (switches as Record<string, unknown>)[id] : undefined
+/**
+ * The mods built into Claude Code, as the engine lists the plugins the session
+ * loaded (`plugins`): `claude plugin list` leaves them out, and the CLI
+ * switches them as `<name>@builtin`. The engine's value is what the session
+ * runs, so each is drawn as it says, the other way round if its key is in
+ * `pending`: switched since the last reload; and as it was switched to if a
+ * reload is applying it (`applying`), till the engine says what the reload
+ * loaded. `failed` is on, with an error. One this mod has no description for
+ * shows its name and says so.
+ */
+export const builtinMods = (
+  plugins: EnginePlugins,
+  pending: readonly string[],
+  applying: Readonly<Record<string, boolean>> = {},
+): Mod[] =>
+  (plugins ?? [])
+    .filter(({ scope }) => scope === 'builtin')
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(({ name, state }) => {
+      const id = `${name}@builtin`
+      const isLocked = LOCKED.includes(name)
 
-  return BUILTINS.map(({ name, isOnByDefault, isLocked }) => {
-    const id = `${name}@builtin`
-    const set = isOn(id)
-
-    return {
-      id,
-      isEnabled: isLocked === true || (typeof set === 'boolean' ? set : isOnByDefault),
-      description: TEXT.builtins[name],
-      author: TEXT.builtinAuthor,
-      ...(isLocked === true ? { isLocked } : {}),
-    }
-  })
-}
+      return {
+        id,
+        isEnabled: isLocked ? state !== 'disabled' : (applying[id] ?? (state !== 'disabled') !== pending.includes(id)),
+        description: TEXT.builtins[name] ?? TEXT.noDescription,
+        author: TEXT.builtinAuthor,
+        ...(isLocked ? { isLocked: true as const } : {}),
+      }
+    })
 
 /** Whether a plugin is a mod: its hooks.json names a hooks module; plain hook commands, skills or MCP servers alone are not. */
 export const isMod = (hooks: Record<string, unknown> | undefined) => Array.isArray(hooks?.modules)
@@ -63,9 +71,26 @@ export const modOf = ({ id, enabled, scope }: Installed, manifest: Record<string
   }
 }
 
+/**
+ * The built-in mods a reload applies: those switched since the last one, each
+ * with the state it is drawn switched to, by id. An installed mod's switch is
+ * read back from the CLI, so it needs none.
+ */
+export const applyingOf = (listed: readonly Mod[], pending: readonly string[]): Record<string, boolean> =>
+  Object.fromEntries(
+    listed
+      .filter(each => each.id.endsWith('@builtin') && pending.includes(keyOf(each)))
+      .map(each => [each.id, each.isEnabled]),
+  )
+
 /** The mods the pane lists: the installed ones by id and scope, then the built-in ones, which are Claude Code's own. */
-export const listedMods = (installed: readonly Mod[], switches: unknown): Mod[] => {
+export const listedMods = (
+  installed: readonly Mod[],
+  plugins: EnginePlugins,
+  pending: readonly string[],
+  applying: Readonly<Record<string, boolean>> = {},
+): Mod[] => {
   const sorted = [...installed].sort((a, b) => a.id.localeCompare(b.id) || (a.scope ?? '').localeCompare(b.scope ?? ''))
 
-  return [...sorted, ...builtinMods(switches)]
+  return [...sorted, ...builtinMods(plugins, pending, applying)]
 }

@@ -1,10 +1,10 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderSurface } from 'claude-code'
+import type { EngineInterface, PluginState, Register, RenderSurface } from 'claude-code'
 
 import type { Mod } from '../types'
 import { failureOf, messageOf, switchArgs } from './cli'
 import type { RowsProps } from './list'
-import { isMod, keyOf, listedMods, modOf } from './mods'
+import { applyingOf, isMod, keyOf, listedMods, modOf } from './mods'
 import type { Installed } from './mods'
 import { activeOf, BOXES, groupsOf, hoverBgOf } from './pane'
 import { slotted } from './slots'
@@ -16,9 +16,16 @@ const PANE = 'mods'
 const mods = atom({ plugin: 'ui-mods', key: 'mods' } as const, [])
 const shown = atom({ plugin: 'ui-mods', key: 'shown' } as const, [])
 const pending = atom({ plugin: 'ui-mods', key: 'pending' } as const, [])
+const applying = atom({ plugin: 'ui-mods', key: 'applying' } as const, {})
 const error = atom({ plugin: 'ui-mods', key: 'error' } as const, null)
+// The plugins the session runs, as the engine last said: `null` before it has, `UNKNOWN` if it says it has no list.
+// Kept here, for a read of the engine's value while the pane draws would not draw it again when it changes.
+const plugins = atom({ plugin: 'ui-mods', key: 'plugins' } as const, null)
+const UNKNOWN = 'unknown'
+// Where the engine says them: read each time the list is, and followed through its `state.set`.
+const enginePlugins = { plugin: 'engine', key: 'plugins' } as const
 
-type Engine = Pick<EngineInterface, 'command' | 'fs' | 'process' | 'prompt' | 'settings' | 'state' | 'ui'>
+type Engine = Pick<EngineInterface, 'command' | 'fs' | 'process' | 'prompt' | 'state' | 'ui'>
 
 // The CLI keeps the installed plugins and their switch in settings, whatever
 // marketplace or scope they come from.
@@ -63,16 +70,17 @@ const refused: string[] = []
 // pressed meanwhile: what is drawn is never a read older than a switch.
 const refresh = async ($: Engine) => {
   try {
+    await hold($, (await $.state.get(enginePlugins)).value)
+
     for (;;) {
       await line
 
       const before = switched
       const installed = JSON.parse(await claude($, ['list', '--json'])) as Installed[]
       const listed = (await Promise.all(installed.map(plugin => asMod($, plugin)))).flat()
-      const all = listedMods(listed, await $.settings.read({ key: 'enabledPlugins' }))
 
       if (switched === before && running === 0) {
-        await update($, mods, () => all)
+        await update($, mods, () => listed)
         await update($, error, () => null)
 
         return
@@ -82,6 +90,21 @@ const refresh = async ($: Engine) => {
     await update($, error, () => messageOf(failure))
   }
 }
+
+// The mods the pane lists: the installed ones the CLI gave, and the built-in ones as the engine says the session runs them.
+const allMods = async ($: Engine) => {
+  const held = await read($, plugins)
+
+  return listedMods(
+    await read($, mods),
+    Array.isArray(held) ? held : undefined,
+    await read($, pending),
+    await read($, applying),
+  )
+}
+
+// Keeps what the engine says the session runs, from a read or from its `state.set`.
+const hold = ($: Engine, value: PluginState['engine']['plugins']) => update($, plugins, () => value ?? UNKNOWN)
 
 // Drawn switched at once: the CLI takes about half a second. The switches run
 // one after another, and once the last has, the list is read back: what is
@@ -168,7 +191,9 @@ export const register: Register = on => {
     })
 
     // A reload runs this again with the panel still up: the read the old
-    // module started died with it.
+    // module started died with it, and the engine now says what it loaded.
+    await update($, applying, () => ({}))
+
     if ((await $.ui.panes()).some(pane => pane.id === PANE)) {
       void refresh($)
     }
@@ -181,8 +206,13 @@ export const register: Register = on => {
   // or removed since. A reload in another session applies nothing here.
   on('command.run', { command: 'reload-plugins' }, async ($, e, next) => {
     // Cleared before the reload, not after: one that reloads this mod too may
-    // not return to do it. A reload that fails puts the switches back.
+    // not return to do it. A reload that fails puts the switches back. The
+    // built-in ones stay drawn as switched while it runs, the engine telling
+    // what it loaded only after it.
     const unapplied = await read($, pending)
+    const switchedTo = applyingOf(await allMods($), unapplied)
+
+    await update($, applying, () => switchedTo)
     await update($, pending, () => [])
 
     try {
@@ -193,6 +223,10 @@ export const register: Register = on => {
       throw failure
     } finally {
       void refresh($)
+        .then(() => update($, applying, () => ({})))
+        .catch((failure: unknown) => {
+          $.ui.log(`dropping the switches the reload applied failed: ${messageOf(failure)}`, { to: 'debug' })
+        })
     }
   }).catch(($, e, next) => next(e))
 
@@ -212,6 +246,14 @@ export const register: Register = on => {
     return e.surface !== 'desktop' || e.props.hasSurvey ? beneath : slotted(beneath, drawn($, $.ui.resolve(e)))
   })
 
+  // The session loaded its plugins again: a reload, or a mod switched by other means.
+  // No test raises the engine's `state.set` (docs/decisions/engine-state-hooks.md), so this hook only hands it on.
+  on('state.set', { plugin: 'engine', key: 'plugins' }, async ($, e, next) => {
+    await hold($, e.value)
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   // The rows' presses: the checkbox switches its mod, the rest of the row unfolds it.
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== PANE || e.element !== 'rows') {
@@ -219,7 +261,7 @@ export const register: Register = on => {
     }
 
     const { toggle: key, fold } = pressOf(e.data)
-    const mod = switchable(await read($, mods), key)
+    const mod = switchable(await allMods($), key)
 
     if (mod !== undefined) {
       void toggle($, mod)
@@ -235,7 +277,8 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const elements = $.ui.resolve(e)
     const { Box, Button, Text } = elements
-    const listed = await read($, mods)
+    const listed = await allMods($)
+    const isUnlisted = (await read($, plugins)) === UNKNOWN
     const unfolded = await read($, shown)
     const changed = await read($, pending)
     const failed = await read($, error)
@@ -270,7 +313,8 @@ export const register: Register = on => {
           </Box>
         </Box>
         {failed !== null && <Text color="error">{failed}</Text>}
-        {listed.length === 0 && failed === null && <Text dimColor>{TEXT.searching}</Text>}
+        {isUnlisted && <Text dimColor>{TEXT.noBuiltins}</Text>}
+        {listed.length === 0 && failed === null && !isUnlisted && <Text dimColor>{TEXT.searching}</Text>}
         {/* The rows' surface module runs where a Client is drawn: the terminal and the desktop app. */}
         {'Client' in elements ? (
           <elements.Client key="rows" module="./rows.tsx" props={rows} />

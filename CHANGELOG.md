@@ -19,6 +19,11 @@ entry names its mod.
 - `ui-companion`: a resumed or forked conversation has its notes and kept texts back, with what was included in the
   conversation marked as sent, and a rewind puts them back as they were; the pane's view, switches, settings and
   edited prompts stay the session's own. Needs Claude Code 2.1.333 or later.
+- `ui-mods`: the built-in mods in the pane are the ones Claude Code says the session has loaded, each on or off as it
+  says, so those added since the list was copied from the docs, such as easel and the spinner words, show, and one
+  the session does not load is not listed; one with no
+  description of its own says «Sin descripción.», and `cc-plugin-sec-default` still has no switch. Needs Claude Code
+  2.1.333 or later.
 
 ### Removed
 

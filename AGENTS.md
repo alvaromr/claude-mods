@@ -66,6 +66,8 @@ who decided and what was rejected. The rules they leave for contributors:
 - Mods share no code; a helper two mods need is written in each ([shared-code](docs/decisions/shared-code.md)).
 - No coverage threshold, as the owner decided: `claude plugin test` cannot measure it
   ([coverage](docs/decisions/coverage.md)).
+- A hook on the engine's own `state.set` has no test, as no test can raise it, so it only hands the event to a
+  function a test reaches ([engine-state-hooks](docs/decisions/engine-state-hooks.md)).
 - TypeScript stays on 6 until typescript-eslint supports 7 ([typescript-6](docs/decisions/typescript-6.md)).
 - The pet app shows the Claude mark; listing icons never do ([claude-mark](docs/decisions/claude-mark.md)).
 

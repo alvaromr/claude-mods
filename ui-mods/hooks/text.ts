@@ -23,7 +23,9 @@ export const TEXT = {
   searching: 'Buscando mods…',
   noList: 'La lista se ve en la terminal y en la app de escritorio.',
   builtinAuthor: 'Claude Code',
-  // What each mod built into Claude Code does, as its docs say it.
+  noBuiltins: 'Claude Code no da la lista de sus mods integrados.',
+  // What each mod built into Claude Code does, as its docs say it; the engine gives no description of its own, so
+  // one not here is listed as «Sin descripción».
   builtins: {
     'cc-plugin-agents-md': 'Carga AGENTS.md como instrucciones del proyecto.',
     'cc-plugin-diff': 'Se encarga de /diff y dibuja su panel; apagado, /diff sigue con la versión de serie.',
@@ -32,5 +34,5 @@ export const TEXT = {
       'Protege lo que gestiona tu organización de los mods que instalas. No se puede apagar: lo ordena un administrador.',
     'cc-plugin-telemetry': 'Envía los registros de analítica de Claude Code y de sus mods integrados.',
     'cc-plugin-you-should-know': 'Un agente aparte avisa encima del prompt de lo que quizá se te haya pasado.',
-  },
+  } as Record<string, string>,
 }

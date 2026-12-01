@@ -61,8 +61,8 @@
   },
   {
     "file": "hooks/mods.ts",
-    "from": "[...sorted, ...builtinMods(switches)]",
-    "to": "[...builtinMods(switches), ...sorted]",
+    "from": "[...sorted, ...builtinMods(plugins, pending, applying)]",
+    "to": "[...builtinMods(plugins, pending, applying), ...sorted]",
     "why": "the installed mods come before the built-in ones"
   },
   {
@@ -73,43 +73,79 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "listedMods(listed, await $.settings.read({ key: 'enabledPlugins' }))",
-    "to": "listedMods(listed, undefined)",
-    "why": "the built-in mods are switched as settings say"
+    "from": "    Array.isArray(held) ? held : undefined,\n",
+    "to": "    undefined,\n",
+    "why": "the built-in mods are the ones the engine lists"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "await hold($, (await $.state.get(enginePlugins)).value)",
+    "to": "",
+    "why": "the list reads the plugins the session runs from the engine"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "update($, plugins, () => value ?? UNKNOWN)",
+    "to": "update($, plugins, () => value ?? [])",
+    "why": "a pane the engine gives no plugin list says so"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "{isUnlisted && <Text dimColor>{TEXT.noBuiltins}</Text>}",
+    "to": "",
+    "why": "a pane the engine gives no plugin list says so"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "failed === null && !isUnlisted &&",
+    "to": "failed === null &&",
+    "why": "a pane the engine gives no plugin list does not say it is still searching"
   },
   {
     "file": "hooks/mods.ts",
-    "from": "{ name: 'cc-plugin-you-should-know', isOnByDefault: false },",
-    "to": "{ name: 'cc-plugin-you-should-know', isOnByDefault: true },",
-    "why": "you-should-know is off until settings turn it on"
+    "from": ".filter(({ scope }) => scope === 'builtin')",
+    "to": ".filter(() => true)",
+    "why": "only the engine's plugins of the builtin scope are the built-in mods"
   },
   {
     "file": "hooks/mods.ts",
-    "from": "{ name: 'cc-plugin-diff', isOnByDefault: true },",
-    "to": "{ name: 'cc-plugin-diff', isOnByDefault: false },",
-    "why": "a built-in mod is on until settings turn it off"
+    "from": ".sort((a, b) => a.name.localeCompare(b.name))",
+    "to": ".sort(() => 0)",
+    "why": "the built-in mods are listed by name"
   },
   {
     "file": "hooks/mods.ts",
-    "from": "isEnabled: isLocked === true || (typeof set === 'boolean' ? set : isOnByDefault),",
-    "to": "isEnabled: typeof set === 'boolean' ? set : isOnByDefault,",
-    "why": "the locked built-in mod is on whatever settings say"
+    "from": "isEnabled: isLocked ? state !== 'disabled' : (applying[id] ?? (state !== 'disabled') !== pending.includes(id)),",
+    "to": "isEnabled: (applying[id] ?? (state !== 'disabled') !== pending.includes(id)),",
+    "why": "the locked built-in mod is drawn as the engine says, whatever is pending"
   },
   {
     "file": "hooks/mods.ts",
-    "from": "isEnabled: isLocked === true || (typeof set === 'boolean' ? set : isOnByDefault),",
-    "to": "isEnabled: isLocked === true || (set !== undefined ? Boolean(set) : isOnByDefault),",
-    "why": "a built-in switch in settings that is no boolean is ignored"
+    "from": "isEnabled: isLocked ? state !== 'disabled' : (applying[id] ?? (state !== 'disabled') !== pending.includes(id)),",
+    "to": "isEnabled: isLocked ? state !== 'disabled' : (applying[id] ?? state !== 'disabled'),",
+    "why": "a built-in mod switched and not applied yet is drawn the other way round"
   },
   {
     "file": "hooks/mods.ts",
-    "from": "typeof switches === 'object' && switches !== null ? (switches as Record<string, unknown>)[id] : undefined",
-    "to": "(switches as Record<string, unknown>)[id]",
-    "why": "settings with no switches leave the built-in mods at their defaults"
+    "from": "isEnabled: isLocked ? state !== 'disabled' : (applying[id] ?? (state !== 'disabled') !== pending.includes(id)),",
+    "to": "isEnabled: isLocked ? state === 'enabled' : (applying[id] ?? (state === 'enabled') !== pending.includes(id)),",
+    "why": "a built-in mod the engine reports failed is on, with an error"
   },
   {
     "file": "hooks/mods.ts",
-    "from": "...(isLocked === true ? { isLocked } : {}),",
+    "from": "description: TEXT.builtins[name] ?? TEXT.noDescription,",
+    "to": "description: TEXT.builtins[name] as string,",
+    "why": "a built-in mod the engine lists and this mod has no description for says so"
+  },
+  {
+    "file": "hooks/mods.ts",
+    "from": "const LOCKED = ['cc-plugin-sec-default']",
+    "to": "const LOCKED: string[] = []",
+    "why": "the built-in mod whose switch the organization holds is locked"
+  },
+  {
+    "file": "hooks/mods.ts",
+    "from": "...(isLocked ? { isLocked: true as const } : {}),",
     "to": "",
     "why": "the built-in mod whose switch the organization holds is locked"
   },
@@ -283,8 +319,8 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "    const unapplied = await read($, pending)\n    await update($, pending, () => [])",
-    "to": "    const unapplied = await read($, pending)",
+    "from": "    await update($, applying, () => switchedTo)\n    await update($, pending, () => [])",
+    "to": "    await update($, applying, () => switchedTo)",
     "why": "the switches are no longer pending once a reload runs"
   },
   {
@@ -349,7 +385,7 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "const mod = switchable(await read($, mods), key)",
+    "from": "const mod = switchable(await allMods($), key)",
     "to": "const mod = switchable([], key)",
     "why": "a press on a checkbox switches its mod"
   },
@@ -445,13 +481,13 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "{listed.length === 0 && failed === null && <Text dimColor>{TEXT.searching}</Text>}",
-    "to": "{listed.length === 0 && <Text dimColor>{TEXT.searching}</Text>}",
+    "from": "{listed.length === 0 && failed === null && !isUnlisted && <Text dimColor>{TEXT.searching}</Text>}",
+    "to": "{listed.length === 0 && !isUnlisted && <Text dimColor>{TEXT.searching}</Text>}",
     "why": "a failed read says why, not that it is still searching"
   },
   {
     "file": "hooks/register.tsx",
-    "from": "{listed.length === 0 && failed === null && <Text dimColor>{TEXT.searching}</Text>}",
+    "from": "{listed.length === 0 && failed === null && !isUnlisted && <Text dimColor>{TEXT.searching}</Text>}",
     "to": "{false && <Text dimColor>{TEXT.searching}</Text>}",
     "why": "the pane says it is searching until the list arrives"
   },
@@ -676,5 +712,35 @@
     "from": "{row.isPending && <Text color=\"warning\"> •</Text>}",
     "to": "",
     "why": "a pending row carries a mark"
+  },
+  {
+    "file": "hooks/mods.ts",
+    "from": "(applying[id] ?? (state !== 'disabled') !== pending.includes(id))",
+    "to": "((state !== 'disabled') !== pending.includes(id))",
+    "why": "a built-in mod a reload is applying is drawn as it was switched to"
+  },
+  {
+    "file": "hooks/mods.ts",
+    "from": ".filter(each => each.id.endsWith('@builtin') && pending.includes(keyOf(each)))",
+    "to": ".filter(each => pending.includes(keyOf(each)))",
+    "why": "a reload applies through the engine the built-in mods alone"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "    await update($, applying, () => switchedTo)\n",
+    "to": "",
+    "why": "a built-in mod switched stays drawn switched while the reload runs"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "        .then(() => update($, applying, () => ({})))\n",
+    "to": "",
+    "why": "once the reload is done, the built-in mods are drawn as the engine says"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "    await update($, applying, () => ({}))\n\n    if ((await $.ui.panes())",
+    "to": "    if ((await $.ui.panes())",
+    "why": "a reload that starts this mod again draws the engine's word"
   }
 ]

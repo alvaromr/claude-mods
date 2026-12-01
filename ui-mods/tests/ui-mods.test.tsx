@@ -2,6 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import type { EnginePlugins } from '../hooks/mods'
+
 // /mods as the person types it in the composer.
 const MODS = {
   command: 'mods',
@@ -39,12 +41,33 @@ const PANE = {
   },
 } as const
 
+const builtinPlugin = (name: string, state: 'enabled' | 'disabled' | 'failed' = 'enabled') => ({
+  name,
+  scope: 'builtin',
+  state,
+})
+
+// The plugins the engine says the session runs: the built-in ones Claude Code
+// shipped when the pane listed them by hand, `you-should-know` off, and an
+// installed one, which is no built-in.
+const SESSION_PLUGINS: EnginePlugins = [
+  { name: 'pet', scope: 'user', state: 'enabled' },
+  builtinPlugin('cc-plugin-agents-md'),
+  builtinPlugin('cc-plugin-diff'),
+  builtinPlugin('cc-plugin-plugin-authoring'),
+  builtinPlugin('cc-plugin-sec-default'),
+  builtinPlugin('cc-plugin-telemetry'),
+  builtinPlugin('cc-plugin-you-should-know', 'disabled'),
+]
+
 // Two installed plugins, one of them a mod, the CLI switching them; the panes
 // open, and the commands run, recorded. `author`: what the mod's plugin.json
-// says of who wrote it, nothing when not given; `enabledPlugins`: the switches
-// settings hold, which no built-in mod's is in unless given; `isInTwoScopes`:
-// the mod installed in the project too, as a second plugin of the same id.
-const stage = (on: On, author?: unknown, enabledPlugins: unknown = {}, isInTwoScopes = false) => {
+// says of who wrote it, nothing when not given; `plugins`: what the engine says
+// the session runs, which the test may replace through the `session` it gets
+// back; `isInTwoScopes`: the mod installed in the project too, as a second
+// plugin of the same id.
+const stage = (on: On, author?: unknown, plugins: EnginePlugins = SESSION_PLUGINS, isInTwoScopes = false) => {
+  const session: { plugins: EnginePlugins } = { plugins }
   const installed = [
     { id: 'pet@market', scope: 'user', enabled: true, installPath: '/cache/pet' },
     ...(isInTwoScopes ? [{ id: 'pet@market', scope: 'project', enabled: true, installPath: '/cache/pet' }] : []),
@@ -127,7 +150,7 @@ const stage = (on: On, author?: unknown, enabledPlugins: unknown = {}, isInTwoSc
 
     return { deny: 'missing' }
   })
-  on('settings.read', () => ({ value: { enabledPlugins } }))
+  on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({ value: { value: session.plugins, version: 1 } }))
   on('command.register', (_, e) => (registered.push(e.name), { value: { command: 'mods' } }))
   on('ui.press', { plugin: '*' }, (_, e, next) => asked(async () => next(e)))
   on('ui.open', ($, e) =>
@@ -151,7 +174,7 @@ const stage = (on: On, author?: unknown, enabledPlugins: unknown = {}, isInTwoSc
   on('prompt.fill', ($, e) => (filled.push(e.text), { isFilled: meta.isFilled, text: e.text, cursor: e.text.length }))
   on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
 
-  return { runs, filled, switched, scopes, open, list, cli, installed, meta, toasts, registered }
+  return { runs, filled, switched, scopes, open, list, cli, installed, meta, toasts, registered, session }
 }
 
 test('/mods opens the pane with the mods alone, switches one and reloads, then closes it', async ($, on) => {
@@ -347,11 +370,17 @@ test('a reload with the pane up reads the list again', async ($, on) => {
   await ui.unmount()
 })
 
-test('the built-in mods follow the installed ones, switched as settings hold, sec-default with no switch', async ($, on) => {
-  const { switched } = stage(on, undefined, {
-    'cc-plugin-diff@builtin': false,
-    'cc-plugin-you-should-know@builtin': true,
-  })
+test('the built-in mods follow the installed ones, as the engine lists them, sec-default with no switch', async ($, on) => {
+  const { switched } = stage(on, undefined, [
+    { name: 'pet', scope: 'user', state: 'enabled' },
+    builtinPlugin('cc-plugin-agents-md'),
+    builtinPlugin('cc-plugin-diff', 'disabled'),
+    builtinPlugin('cc-plugin-easel'),
+    builtinPlugin('cc-plugin-plugin-authoring'),
+    builtinPlugin('cc-plugin-sec-default'),
+    builtinPlugin('cc-plugin-telemetry'),
+    builtinPlugin('cc-plugin-you-should-know'),
+  ])
   await command($, MODS)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -359,31 +388,96 @@ test('the built-in mods follow the installed ones, switched as settings hold, se
     (await ui.findAll({ type: 'Text', in: 'rows' })).map(text => text.text).filter(text => /^(pet|cc-)/.test(text))
   const boxes = async () => (await ui.findAll({ type: 'Text', text: /^[■□] $/, in: 'rows' })).map(box => box.text)
   // The lines: the installed marketplace's heading, its author, its mod, a
-  // gap, then the built-in heading, its author and its six mods.
+  // gap, then the built-in heading, its author and its seven mods.
   const press = (y: number) => ui.pointer({ type: 'down', x: 1, y, button: 'left', in: 'rows' })
   await ui.resize({ columns: 60, rows: 20, in: 'rows' })
 
   expect((await ui.find({ type: 'Text', text: /BUILTIN/, in: 'rows' }))?.text).toBe('BUILTIN')
   expect((await ui.find({ type: 'Text', text: /Claude Code/, in: 'rows' }))?.text).toBe('Claude Code')
+  // The engine's plugins of the builtin scope, by name; the installed one it lists too is no built-in.
   expect(await names()).toEqual([
     'pet',
     'cc-plugin-agents-md',
     'cc-plugin-diff',
+    'cc-plugin-easel',
     'cc-plugin-plugin-authoring',
     'cc-plugin-sec-default',
     'cc-plugin-telemetry',
     'cc-plugin-you-should-know',
   ])
-  // On unless settings say otherwise, but you-should-know, off unless they do.
-  expect(await boxes()).toEqual(['■ ', '■ ', '□ ', '■ ', '■ ', '■ ', '■ '])
+  expect(await boxes()).toEqual(['■ ', '■ ', '□ ', '■ ', '■ ', '■ ', '■ ', '■ '])
 
   await press(7)
   expect(switched).toEqual([['enable', 'cc-plugin-diff@builtin']])
 
+  // The engine gives no description: one this mod has none for says so.
+  await ui.pointer({ type: 'down', x: 12, y: 8, button: 'left', in: 'rows' })
+  expect((await ui.find({ type: 'Text', text: /Sin descripción/, in: 'rows' }))?.text).toBe('Sin descripción.')
+
   // Its checkbox switches nothing: the press unfolds why.
-  await press(9)
+  await press(11)
   expect(switched).toEqual([['enable', 'cc-plugin-diff@builtin']])
   expect((await ui.find({ type: 'Text', text: /No se puede/, in: 'rows' }))?.text).toMatch(/No se puede apagar/)
+  await ui.unmount()
+})
+
+test('a built-in mod is switched through the CLI, drawn switched at once, and follows the engine once reloaded', async ($, on) => {
+  const { switched, session } = stage(on)
+  await command($, MODS)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const boxes = async () => (await ui.findAll({ type: 'Text', text: /^[■□] $/, in: 'rows' })).map(box => box.text)
+  const press = (y: number) => ui.pointer({ type: 'down', x: 1, y, button: 'left', in: 'rows' })
+  await ui.resize({ columns: 60, rows: 20, in: 'rows' })
+
+  // The engine does not change until the reload applies the switch: the pane says it is pending.
+  await press(7)
+  await settle()
+  expect(switched).toEqual([['disable', 'cc-plugin-diff@builtin']])
+  expect(await boxes()).toEqual(['■ ', '■ ', '□ ', '■ ', '■ ', '■ ', '□ '])
+  expect((await ui.find({ type: 'Text', text: /sin aplicar/ }))?.text).toBe('5 de 7 activos · 1 sin aplicar')
+
+  // Switched twice is back to what the session runs.
+  await press(7)
+  await settle()
+  expect(await boxes()).toEqual(['■ ', '■ ', '■ ', '■ ', '■ ', '■ ', '□ '])
+  expect(await ui.find({ type: 'Text', text: /sin aplicar/ })).toBeUndefined()
+
+  // The engine says another plugin is on once the reload has run: the pane reads it again.
+  session.plugins = [...SESSION_PLUGINS, builtinPlugin('cc-plugin-easel')]
+  await command($, { ...MODS, command: 'reload-plugins' })
+  await settle()
+  expect(await boxes()).toEqual(['■ ', '■ ', '■ ', '■ ', '■ ', '■ ', '■ ', '□ '])
+  await ui.unmount()
+})
+
+test('a built-in mod the engine reports failed is drawn on, and no note says the list is missing', async ($, on) => {
+  stage(on, undefined, [builtinPlugin('cc-plugin-telemetry', 'failed')])
+  await command($, MODS)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  expect((await ui.findAll({ type: 'Text', text: /^[■□] $/, in: 'rows' })).map(box => box.text)).toEqual(['■ ', '■ '])
+  expect(await ui.find({ type: 'Text', text: /integrados/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('where the engine gives no plugin list, the pane says so, and does not say it is still searching', async ($, on) => {
+  const { session, installed } = stage(on)
+  installed.length = 0
+  await command($, MODS)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  expect(await ui.find({ type: 'Text', text: /integrados/ })).toBeUndefined()
+
+  session.plugins = undefined
+  await command($, { ...MODS, command: 'reload-plugins' })
+  await settle()
+  expect((await ui.find({ type: 'Text', text: /integrados/ }))?.text).toBe(
+    'Claude Code no da la lista de sus mods integrados.',
+  )
+  expect(await ui.find({ type: 'Text', text: /Buscando/ })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -463,7 +557,7 @@ test('a list read while a switch was pressed is read again, not left as it was',
 })
 
 test('a plugin installed in two scopes is two rows, each switched in its own scope', async ($, on) => {
-  const { switched, scopes } = stage(on, undefined, {}, true)
+  const { switched, scopes } = stage(on, undefined, undefined, true)
   await command($, MODS)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -485,6 +579,61 @@ test('a plugin installed in two scopes is two rows, each switched in its own sco
   expect(await ui.findAll({ type: 'Text', text: /•/, in: 'rows' })).toHaveLength(1)
   await ui.pointer({ type: 'down', x: 12, y: 3, button: 'left', in: 'rows' })
   expect(await ui.findAll({ type: 'Text', text: /A pet beside/, in: 'rows' })).toHaveLength(1)
+  await ui.unmount()
+})
+
+for (const isApplied of [true, false]) {
+  test(`a built-in mod switched stays drawn switched while the reload runs, then as the engine says: ${isApplied ? 'applied' : 'not applied'}`, async ($, on) => {
+    const { cli, session } = stage(on)
+    await command($, MODS)
+
+    const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+    const boxes = async () => (await ui.findAll({ type: 'Text', text: /^[■□] $/, in: 'rows' })).map(box => box.text)
+    const SWITCHED = ['■ ', '■ ', '□ ', '■ ', '■ ', '■ ', '□ ']
+    let during: string[] = []
+    await ui.resize({ columns: 60, rows: 20, in: 'rows' })
+
+    // cc-plugin-diff switched off; the engine runs it switched only once the reload has, if it does.
+    await ui.pointer({ type: 'down', x: 1, y: 7, button: 'left', in: 'rows' })
+    await settle()
+    cli.during = async () => {
+      during = await boxes()
+
+      if (isApplied) {
+        session.plugins = SESSION_PLUGINS.map(each =>
+          each.name === 'cc-plugin-diff' ? { ...each, state: 'disabled' } : each,
+        )
+      }
+    }
+    await command($, { ...MODS, command: 'reload-plugins' })
+    await settle()
+    expect(during).toEqual(SWITCHED)
+    expect(await boxes()).toEqual(isApplied ? SWITCHED : ['■ ', '■ ', '■ ', '■ ', '■ ', '■ ', '□ '])
+    expect(await ui.find({ type: 'Text', text: /sin aplicar/ })).toBeUndefined()
+    await ui.unmount()
+  })
+}
+
+test('a reload that starts this mod again draws the built-in mods as the engine says it loaded them', async ($, on) => {
+  const { cli } = stage(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await command($, MODS)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const boxes = async () => (await ui.findAll({ type: 'Text', text: /^[■□] $/, in: 'rows' })).map(box => box.text)
+  let started: string[] = []
+  await ui.resize({ columns: 60, rows: 20, in: 'rows' })
+
+  // cc-plugin-diff switched off, which the reload does not apply; the mod starts again inside it.
+  await ui.pointer({ type: 'down', x: 1, y: 7, button: 'left', in: 'rows' })
+  await settle()
+  cli.during = async () => {
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+    await settle()
+    started = await boxes()
+  }
+  await command($, { ...MODS, command: 'reload-plugins' })
+  expect(started).toEqual(['■ ', '■ ', '■ ', '■ ', '■ ', '■ ', '□ '])
   await ui.unmount()
 })
 
@@ -544,36 +693,6 @@ test('the installed mods are listed by their id, not as they were installed', as
 
   expect(names).toEqual(['extra', 'pet'])
   await ui.unmount()
-})
-
-// The checkboxes of the built-in mods, as the pane draws them when settings hold `enabledPlugins`.
-const builtinBoxes = async ($: Engine, on: On, enabledPlugins: unknown) => {
-  stage(on, undefined, enabledPlugins)
-  await command($, MODS)
-
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  const boxes = (await ui.findAll({ type: 'Text', text: /^[■□] $/, in: 'rows' })).map(box => box.text)
-
-  await ui.unmount()
-
-  return boxes
-}
-
-// The built-in mods on their defaults: pet, then the six, `you-should-know` off.
-const DEFAULT_BOXES = ['■ ', '■ ', '■ ', '■ ', '■ ', '■ ', '□ ']
-
-test('the built-in mod nothing can switch off is on whatever settings say', async ($, on) => {
-  expect(await builtinBoxes($, on, { 'cc-plugin-sec-default@builtin': false })).toEqual(DEFAULT_BOXES)
-})
-
-test('a built-in mod’s setting that is no boolean leaves it on its default', async ($, on) => {
-  expect(
-    await builtinBoxes($, on, { 'cc-plugin-diff@builtin': 0, 'cc-plugin-you-should-know@builtin': 'yes' }),
-  ).toEqual(DEFAULT_BOXES)
-})
-
-test('settings that hold no switches leave the built-in mods on their defaults', async ($, on) => {
-  expect(await builtinBoxes($, on, null)).toEqual(DEFAULT_BOXES)
 })
 
 test('a switch the CLI refuses says what it printed, whichever stream it was, or that it failed', async ($, on) => {
@@ -643,6 +762,21 @@ test('a list that cannot be read says why, and a good read takes it away', async
   await ui.unmount()
 })
 
+test('a list that cannot be read, with no built-in mod to show, says why and not that it is still searching', async ($, on) => {
+  const clock = mock.clock(on)
+  const { list } = stage(on, undefined, [])
+  list.fails = 'not logged in'
+  await command($, MODS)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  await clock.settle()
+  await ui.redraw()
+  expect((await ui.find({ type: 'Text', text: /logged in/ }))?.text).toBe('not logged in')
+  expect(await ui.find({ type: 'Text', text: /Buscando/ })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('the pane says it is searching until the list arrives', async ($, on) => {
   const { list } = stage(on)
   let release = () => {}
@@ -675,7 +809,7 @@ test('a plugin of a scope the CLI does not take is switched with no scope', asyn
 })
 
 test('a switch is drawn at once, in its own scope’s row alone, before the CLI answers', async ($, on) => {
-  const { cli } = stage(on, undefined, {}, true)
+  const { cli } = stage(on, undefined, undefined, true)
   await command($, MODS)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
