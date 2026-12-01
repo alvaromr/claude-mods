@@ -1,4 +1,9 @@
 minimumReleaseAge: 5760
+# cross-spawn 7.1.2 fixes GHSA-ghv9-86vm-4v8m (critical, in eslint's tree) before its release age: reviewed on
+# 2026-12-01 (same sole publisher as every release, same dependencies and imports, no install script, only the
+# Windows cmd.exe escaping changes); remove once the age has passed, on 2026-12-03.
+minimumReleaseAgeExclude:
+  - cross-spawn@7.1.2
 trustPolicy: no-downgrade
 verifyDepsBeforeRun: error
 allowBuilds: {}
