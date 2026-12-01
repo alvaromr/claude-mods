@@ -27,7 +27,7 @@
         "source": "git-subdir",
         "url": "https://github.com/alvaromr/claude-mods.git",
         "path": "ui-linkify",
-        "ref": "ui-linkify--v0.7.0"
+        "ref": "ui-linkify--v0.7.1"
       }
     },
     {

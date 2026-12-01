@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [ui-linkify 0.7.1] - 2026-12-01
+
 ### Fixed
 
 - `ui-linkify`: a command run with ▷ no longer leaves the screen black while it prints nothing, nor its output
