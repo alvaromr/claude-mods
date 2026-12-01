@@ -15,9 +15,6 @@ entry names its mod.
 
 ### Changed
 
-- `ui-companion`: a resumed or forked conversation has its notes and kept texts back, with what was included in the
-  conversation marked as sent, and a rewind puts them back as they were; the pane's view, switches, settings and
-  edited prompts stay the session's own. Needs Claude Code 2.1.333 or later.
 - `ui-linkify`: pictures a terminal dropped are sent again when Claude Code says the window got the focus back,
   which replaces the hidden surface module that read it; where Claude Code does not know the focus, the first key
   typed after a pause is still the sign. Needs Claude Code 2.1.333 or later.
@@ -26,6 +23,14 @@ entry names its mod.
   the session does not load is not listed; one with no
   description of its own says «Sin descripción.», and `cc-plugin-sec-default` still has no switch. Needs Claude Code
   2.1.333 or later.
+
+## [ui-companion 0.4.0] - 2026-12-01
+
+### Changed
+
+- `ui-companion`: a resumed or forked conversation has its notes and kept texts back, with what was included in the
+  conversation marked as sent, and a rewind puts them back as they were; the pane's view, switches, settings and
+  edited prompts stay the session's own. Needs Claude Code 2.1.333 or later.
 
 ## [session-title 0.4.0] - 2026-12-01
 

@@ -54,7 +54,7 @@
         "source": "git-subdir",
         "url": "https://github.com/alvaromr/claude-mods.git",
         "path": "ui-companion",
-        "ref": "ui-companion--v0.3.1"
+        "ref": "ui-companion--v0.4.0"
       }
     },
     {
