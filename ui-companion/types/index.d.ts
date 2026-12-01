@@ -68,8 +68,12 @@ declare module 'claude-code' {
       mode: Mode
       /** Each mode's own switch (the modes on all comment after each turn), alert, model and effort. */
       setups: Record<Mode, Setup>
+      /**
+       * What the modes of notes wrote. Kept with the conversation (`lasts: 'transcript'`), as `digests`
+       * is: a resume or a fork brings it back, and a rewind puts back what it was.
+       */
       notes: Note[]
-      /** The text of each mode that keeps one, absent until it is first made. */
+      /** The text of each mode that keeps one, absent until it is first made; kept with the conversation as `notes` is. */
       digests: Partial<Record<Mode, Digest>>
       isThinking: boolean
       /** What last went wrong with each mode, as the pane says it; its next success clears it. */

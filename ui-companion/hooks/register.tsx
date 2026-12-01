@@ -51,6 +51,9 @@ const LABEL = 10
 
 const view = atom({ plugin: 'ui-companion', key: 'view' } as const, 'off')
 const mode = atom({ plugin: 'ui-companion', key: 'mode' } as const, 'vigilante')
+// Each write of the notes and the kept texts spells `lasts: 'transcript'` (types/index.d.ts says why
+// they last): the last write decides, and the engine reads the option only as a literal at the call.
+// The rest is the pane's or the person's settings, and starts over with each session.
 const notes = atom({ plugin: 'ui-companion', key: 'notes' } as const, [])
 const digests = atom({ plugin: 'ui-companion', key: 'digests' } as const, {})
 const isThinking = atom({ plugin: 'ui-companion', key: 'isThinking' } as const, false)
@@ -121,7 +124,9 @@ const advise = async ($: Engine, chosen: Mode, ask: Ask) => {
   const keep = keeping(chosen, isQuiet, ask)
 
   if (keep === 'text') {
-    await update($, digests, all => ({ ...all, [chosen]: { text, covered: messages.length } }))
+    await update($, digests, all => ({ ...all, [chosen]: { text, covered: messages.length } }), {
+      lasts: 'transcript',
+    })
     await warn($, { mode: chosen, title: titleOf(chosen), text })
   }
 
@@ -131,13 +136,18 @@ const advise = async ($: Engine, chosen: Mode, ask: Ask) => {
 
   // Set by the callback below, which the compiler does not follow: typed wide.
   let isGone = false as boolean
-  const note = await update($, notes, list => {
-    const written = withNote(list, { mode: chosen, text, target })
+  const note = await update(
+    $,
+    notes,
+    list => {
+      const written = withNote(list, { mode: chosen, text, target })
 
-    isGone = written.isGone
+      isGone = written.isGone
 
-    return written.list
-  }).then(list => list.findLast(kept => kept.mode === chosen))
+      return written.list
+    },
+    { lasts: 'transcript' },
+  ).then(list => list.findLast(kept => kept.mode === chosen))
 
   if (!isGone && !isQuiet && note !== undefined) {
     await warn($, { mode: chosen, title: TEXT.note(note.n), text, n: note.n })
@@ -243,8 +253,8 @@ const share = async ($: Engine, chosen: Mode, part: string, n?: number) => {
 
   await update($, errors, all => ({ ...all, [chosen]: undefined }))
   await (n === undefined
-    ? update($, digests, all => sentDigest(all, chosen, text, part))
-    : update($, notes, list => sentNote(list, chosen, n, text, part)))
+    ? update($, digests, all => sentDigest(all, chosen, text, part), { lasts: 'transcript' })
+    : update($, notes, list => sentNote(list, chosen, n, text, part), { lasts: 'transcript' }))
   // The row sent is one the person does not see: the transcript shows them
   // what went, a line of it to a row.
   for (const line of sentLines(chosen, n, part)) {
@@ -260,11 +270,12 @@ const share = async ($: Engine, chosen: Mode, part: string, n?: number) => {
  */
 const discard = ($: Engine, chosen: Mode, n?: number) =>
   n === undefined
-    ? update($, digests, all => ({ ...all, [chosen]: undefined }))
-    : update($, notes, list => withoutNote(list, chosen, n))
+    ? update($, digests, all => ({ ...all, [chosen]: undefined }), { lasts: 'transcript' })
+    : update($, notes, list => withoutNote(list, chosen, n), { lasts: 'transcript' })
 
 /** Drops every note of the mode. */
-const discardAll = ($: Engine, chosen: Mode) => update($, notes, list => withoutNotes(list, chosen))
+const discardAll = ($: Engine, chosen: Mode) =>
+  update($, notes, list => withoutNotes(list, chosen), { lasts: 'transcript' })
 
 /**
  * The person's prompt for a mode, for this session until saved; one left
@@ -537,7 +548,7 @@ export const register: Register = on => {
     const done = await next(e)
 
     if (isCompaction(e.trigger, e.agentId, done.skip)) {
-      await update($, digests, afterCompaction)
+      await update($, digests, afterCompaction, { lasts: 'transcript' })
     }
 
     return done

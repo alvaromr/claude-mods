@@ -58,9 +58,14 @@ const ANSWER: SessionMessage = { role: 'assistant', text: 'Hecho.', toolUses: []
  * answers, each a field the test sets, and what the mod asked of it.
  *
  * `isUp` starts with the pane up, which is the mod on; `stored` is what the
- * store holds from an earlier session, by key.
+ * store holds from an earlier session, by key; `kept` is what a conversation
+ * kept with it, by key, which a resume or a fork brings back.
  */
-const stage = ($: Engine, on: On, given: { isUp?: boolean; stored?: Record<string, unknown> } = {}) => {
+const stage = (
+  $: Engine,
+  on: On,
+  given: { isUp?: boolean; stored?: Record<string, unknown>; kept?: Record<string, unknown> } = {},
+) => {
   const clock = mock.clock(on)
   const asked: ModelCompleteInput[] = []
   const opened: string[] = []
@@ -70,8 +75,23 @@ const stage = ($: Engine, on: On, given: { isUp?: boolean; stored?: Record<strin
   const notices: string[] = []
   // The lines for the debug log alone, which no one sees on screen.
   const debugged: string[] = []
+  // The values the mod wrote, and whether each write kept the value with the conversation.
+  const writes: { key: string; value: unknown; lasts: string | undefined }[] = []
+  const unwritten = new Map(Object.entries(given.kept ?? {}))
   const world = {
     clock,
+    writes,
+    /** What the conversation keeps now: what came back and was not written since, and each value whose last write kept it. */
+    kept: () => ({
+      ...Object.fromEntries(unwritten),
+      ...Object.fromEntries(
+        [...new Set(writes.map(write => write.key))].flatMap(key => {
+          const last = writes.findLast(write => write.key === key)
+
+          return last?.lasts === 'transcript' ? [[key, last.value]] : []
+        }),
+      ),
+    }),
     asked,
     opened,
     closed,
@@ -100,6 +120,18 @@ const stage = ($: Engine, on: On, given: { isUp?: boolean; stored?: Record<strin
     },
   }
 
+  on('state.set', (_, e, next) => {
+    writes.push({ key: e.key, value: e.value, lasts: e.lasts })
+    unwritten.delete(e.key)
+
+    return next(e)
+  })
+  // The test engine has no transcript to resume from: what a resume brings back is read until the mod writes it.
+  on('state.get', async (_, e, next) => {
+    const restored = unwritten.get(e.key)
+
+    return restored === undefined ? next(e) : { value: { value: restored, version: 0 } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('store.get', (_, e) => ({ value: stored[e.key] }))
@@ -209,8 +241,8 @@ test('the button goes second in the first slot row, before another mod laid bene
 })
 
 /** The mod on with its pane up, as most of what it does needs it. */
-const opened = async ($: Engine, on: On, stored?: Record<string, unknown>) => {
-  const world = stage($, on, { isUp: true, stored })
+const opened = async ($: Engine, on: On, stored?: Record<string, unknown>, kept?: Record<string, unknown>) => {
+  const world = stage($, on, { isUp: true, stored, kept })
 
   await world.start()
   await world.clock.settle()
@@ -1528,6 +1560,101 @@ test('the notes before the newest are drawn dim', async ($, on) => {
   const cards = (await pane.findAll({ type: 'Box' })).filter(box => box.props.borderStyle === 'round')
 
   expect(cards.map(card => card.props.borderDimColor)).toEqual([false, true])
+
+  await pane.unmount()
+})
+
+test('the notes and the kept texts are kept with the conversation by every write of them, and nothing else is', async ($, on) => {
+  const it = await opened($, on, { choice: { mode: 'asesor' } })
+  const { world, pane } = it
+
+  // A note written, sent and discarded; all of a mode's notes discarded.
+  await world.turn()
+  await pane.press({ key: 'send-1-1' })
+  await pane.press({ key: 'discard-1' })
+  await world.turn()
+  await pane.press({ key: 'discard-all' })
+
+  // A kept text written, sent, dropped by a compaction, and discarded.
+  world.reply = '- Se arregla el parser.'
+  await turnOn(it, 'resumen')
+  await pane.press({ key: 'send-1' })
+  world.compaction = () => ({ messages: world.conversation })
+  await $.session.compact({ trigger: 'manual', messages: world.conversation })
+  expect(world.kept().digests).toEqual({
+    resumen: { text: '- Se arregla el parser.', covered: 0, sent: ['- Se arregla el parser.'] },
+  })
+  await pane.press({ key: 'discard' })
+
+  // The pane's own and the person's settings change, and none is kept.
+  await pane.press({ key: 'model-haiku' })
+  await pane.press({ key: 'prompts' })
+
+  const kept = (key: string) => key === 'notes' || key === 'digests'
+
+  expect(new Set(world.writes.filter(write => write.lasts === 'transcript').map(write => write.key))).toEqual(
+    new Set(['notes', 'digests']),
+  )
+  expect(world.writes.filter(write => kept(write.key) !== (write.lasts === 'transcript'))).toEqual([])
+  expect(new Set(world.writes.map(write => write.key)).size).toBeGreaterThan(2)
+
+  await pane.unmount()
+})
+
+test('a conversation resumed or forked has its notes and kept texts back, and goes on from them', async ($, on) => {
+  const { world, pane } = await opened(
+    $,
+    on,
+    { choice: { mode: 'asesor' } },
+    {
+      notes: [{ n: 1, text: '- Falta un test para el caso vacío.', mode: 'asesor' }],
+      digests: { resumen: { text: '- Se arregla el parser.', covered: 2 } },
+    },
+  )
+
+  // Nothing is asked of the model at the start: what the texts cover is all the conversation has.
+  expect(world.asked).toHaveLength(0)
+  expect(await pane.find({ type: 'Text', text: 'nota 1' })).toBeDefined()
+
+  // The next note is the second, written knowing the first and the summary.
+  world.reply = '- Otra cosa.'
+  await world.turn()
+  expect(world.asked.at(-1)?.prompt).toContain('RESUMEN DE LO ANTERIOR, SOLO COMO CONTEXTO:\n- Se arregla el parser.')
+  expect(world.asked.at(-1)?.prompt).toContain('TUS NOTAS ANTERIORES:\n- Falta un test para el caso vacío.')
+  expect(await pane.find({ type: 'Text', text: 'nota 2' })).toBeDefined()
+  expect(world.kept().notes).toEqual([
+    { n: 1, text: '- Falta un test para el caso vacío.', mode: 'asesor' },
+    { n: 2, text: '- Otra cosa.', mode: 'asesor' },
+  ])
+
+  await pane.unmount()
+})
+
+test('notes too many or too long to keep with the conversation are said in the pane, not lost without a word', async ($, on) => {
+  const { world, pane } = await opened($, on, { choice: { mode: 'asesor' } })
+
+  // The engine keeps at most 100,000 characters of a value: past them the write is refused.
+  world.reply = `- ${'a'.repeat(100_000)}`
+  await world.turn()
+  expect(world.kept().notes).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /^✗ Sin comentario: / })).toBeDefined()
+
+  await pane.unmount()
+})
+
+test('a resumed conversation whose kept text lacks its end is brought up to date from what it lacks alone', async ($, on) => {
+  const { world, pane } = await opened(
+    $,
+    on,
+    { choice: { mode: 'resumen' } },
+    { digests: { resumen: { text: '- Se arregla el parser.', covered: 1 } } },
+  )
+
+  // One message covered, two in the conversation: the text catches up with what it lacks alone.
+  expect(world.asked).toHaveLength(1)
+  expect(world.asked[0]?.prompt).toContain('LO QUE TENÍAS ESCRITO:\n- Se arregla el parser.')
+  expect(world.asked[0]?.prompt).toContain('ASISTENTE: Hecho.')
+  expect(world.asked[0]?.prompt).not.toContain('PERSONA: arregla el parser')
 
   await pane.unmount()
 })

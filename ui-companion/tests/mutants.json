@@ -739,8 +739,8 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "update($, notes, list => withoutNote(list, chosen, n))",
-    "to": "update($, notes, list => list)",
+    "from": "update($, notes, list => withoutNote(list, chosen, n), { lasts: 'transcript' })",
+    "to": "update($, notes, list => list, { lasts: 'transcript' })",
     "why": "a card's discard drops its note"
   },
   {
@@ -751,8 +751,8 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "update($, notes, list => withoutNotes(list, chosen))",
-    "to": "update($, notes, list => list)",
+    "from": "update($, notes, list => withoutNotes(list, chosen), { lasts: 'transcript' })",
+    "to": "update($, notes, list => list, { lasts: 'transcript' })",
     "why": "the delete all button drops the mode's notes"
   },
   {
@@ -1234,5 +1234,59 @@
     "from": "projectKeyOf(await $.session.root().catch(orElse($, 'reading the project root', null)))",
     "to": "projectKeyOf(null)",
     "why": "a project's settings are kept under its root folder"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "}), {\n      lasts: 'transcript',\n    })",
+    "to": "}))",
+    "why": "a resumed or forked conversation has back the kept text a turn wrote"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "    { lasts: 'transcript' },\n  ).then(",
+    "to": "  ).then(",
+    "why": "a resumed or forked conversation has back the note a turn wrote"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "update($, digests, all => sentDigest(all, chosen, text, part), { lasts: 'transcript' })",
+    "to": "update($, digests, all => sentDigest(all, chosen, text, part))",
+    "why": "a resumed or forked conversation has back what of a kept text was included in the conversation"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "update($, notes, list => sentNote(list, chosen, n, text, part), { lasts: 'transcript' })",
+    "to": "update($, notes, list => sentNote(list, chosen, n, text, part))",
+    "why": "a resumed or forked conversation has back what of a note was included in the conversation"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "update($, digests, all => ({ ...all, [chosen]: undefined }), { lasts: 'transcript' })",
+    "to": "update($, digests, all => ({ ...all, [chosen]: undefined }))",
+    "why": "a kept text discarded does not come back with a resumed or forked conversation"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "update($, notes, list => withoutNote(list, chosen, n), { lasts: 'transcript' })",
+    "to": "update($, notes, list => withoutNote(list, chosen, n))",
+    "why": "a note discarded does not come back with a resumed or forked conversation"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "update($, notes, list => withoutNotes(list, chosen), { lasts: 'transcript' })",
+    "to": "update($, notes, list => withoutNotes(list, chosen))",
+    "why": "the notes of a mode discarded all at once do not come back with a resumed or forked conversation"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "update($, digests, afterCompaction, { lasts: 'transcript' })",
+    "to": "update($, digests, afterCompaction)",
+    "why": "a resumed conversation does not take a kept text to cover what a compaction replaced"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "await update($, setups, all => ({ ...all, ...altered }))",
+    "to": "await update($, setups, all => ({ ...all, ...altered }), { lasts: 'transcript' })",
+    "why": "the modes' settings are the session's and the person's, not the conversation's"
   }
 ]
