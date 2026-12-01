@@ -6,6 +6,14 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ui-declutter`: a compaction no longer unfolds the calls and edits made just before it. Those rows left the
+  conversation but stay on screen, and the next call drew them again half as Claude Code does: the edit's line
+  still folded and its whole diff beneath it, the commands as «Ran 1 shell command». They keep their span and their
+  results now; only a row the mod never read, as one from before a restart or a `/resume`, is drawn as Claude Code
+  draws it.
+
 ## [ui-linkify 0.7.1] - 2026-12-01
 
 ### Fixed

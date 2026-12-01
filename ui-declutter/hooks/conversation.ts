@@ -64,12 +64,44 @@ export const unread = (): Scanned => ({
 })
 
 /**
- * Whether a finished row is gone from the conversation: it left it in a
- * compaction (or past its newest 4096 messages). A row not finished may not be
- * in it yet, and one that could not be read left nothing gone.
+ * Whether a finished row is gone: neither this scan nor one before it in the
+ * conversation held it, as a row the session had before a restart or a
+ * `/resume`, which a compaction took out (or left past the newest 4096
+ * messages). A row not finished may not be in it yet, and one that could not be
+ * read left nothing gone.
  */
 export const isGoneFrom = ({ isRead, spans }: Scanned, id: string, isRunning: boolean) =>
   isRead && !isRunning && !spans.has(id)
+
+/**
+ * A new scan with what the scans before it read and it no longer holds: a
+ * compaction takes rows out of the conversation that stay on screen, and each
+ * keeps its result and its span, less the calls the new scan holds, which
+ * are in a span of the new scan's.
+ */
+export const withKnown = (known: Scanned, now: Scanned): Scanned => {
+  const spans = new Map<string, Span>()
+
+  for (const span of new Set(known.spans.values())) {
+    const items = span.items.filter(item => !now.spans.has(idOf(item)))
+    const [first] = items
+
+    if (first !== undefined) {
+      const kept = items.length === span.items.length ? span : { first: idOf(first), items }
+
+      items.forEach(item => spans.set(idOf(item), kept))
+    }
+  }
+
+  now.spans.forEach((span, id) => spans.set(id, span))
+
+  return {
+    ...now,
+    spans,
+    outputs: new Map([...known.outputs, ...now.outputs]),
+    pictures: new Map([...known.pictures, ...now.pictures]),
+  }
+}
 
 /** What a new message brings: the ids of the results it holds, and whether it may start a span, join one or bring a result (a task's end notice too). */
 export const arrivalOf = (content: string | readonly { type: string; tool_use_id?: unknown }[], originKind: string) => {

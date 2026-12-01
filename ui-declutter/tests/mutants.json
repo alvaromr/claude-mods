@@ -1659,7 +1659,7 @@
     "file": "hooks/register.tsx",
     "from": "      e.surface !== 'terminal' ||\n      !(await read($, isOn)) ||\n      (await isGone($, id, e.props.isRunning))",
     "to": "      e.surface !== 'terminal' ||\n      !(await read($, isOn))",
-    "why": "a row the conversation no longer holds is the engine's"
+    "why": "a row never read in the conversation is the engine's"
   },
   {
     "file": "hooks/conversation.ts",
@@ -1819,9 +1819,51 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "    forgetScan()\n    unfolded.clear()",
+    "from": "    forgetConversation()\n    unfolded.clear()",
     "to": "    unfolded.clear()",
     "why": "a new conversation forgets the last one's scan"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "  forgetScan()\n  known = unread()",
+    "to": "  forgetScan()",
+    "why": "a new conversation forgets the rows the last one read"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "      known = conversation\n",
+    "to": "\n",
+    "why": "a row a compaction took out keeps the span it was read in"
+  },
+  {
+    "file": "hooks/conversation.ts",
+    "from": "span.items.filter(item => !now.spans.has(idOf(item)))",
+    "to": "span.items",
+    "why": "a row a compaction left in the conversation is in the new scan's span alone"
+  },
+  {
+    "file": "hooks/conversation.ts",
+    "from": "items.length === span.items.length ? span : { first: idOf(first), items }",
+    "to": "span",
+    "why": "a span the compaction cut keeps only the rows it took out"
+  },
+  {
+    "file": "hooks/conversation.ts",
+    "from": "outputs: new Map([...known.outputs, ...now.outputs])",
+    "to": "outputs: now.outputs",
+    "why": "a row a compaction took out keeps its result"
+  },
+  {
+    "file": "hooks/conversation.ts",
+    "from": "new Map([...known.outputs, ...now.outputs])",
+    "to": "new Map([...now.outputs, ...known.outputs])",
+    "why": "a result the new scan reads wins over the one read before"
+  },
+  {
+    "file": "hooks/conversation.ts",
+    "from": "pictures: new Map([...known.pictures, ...now.pictures])",
+    "to": "pictures: now.pictures",
+    "why": "a read of a picture a compaction took out keeps what it took in"
   },
   {
     "file": "hooks/register.tsx",

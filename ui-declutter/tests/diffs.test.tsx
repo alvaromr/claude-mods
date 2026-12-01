@@ -343,15 +343,55 @@ test('a result that cannot be read even off the drawing stays unknown, and why i
   })
 })
 
-test("a row a compaction took out of the conversation is the engine's; one still running is not in it yet", async ($, on) => {
+test("a row a compaction took out stays in its span, its result hidden; one never read is the engine's, one still running not in it yet", async ($, on) => {
+  const use = (id: string) => ({ type: 'tool_use', id, name: 'Edit', input: { file_path: '/repo/a.ts' } })
+  // Before the compaction, two edits; after it, its summary alone.
+  let messages: unknown[] = [
+    { role: 'user' as const, content: [{ type: 'text', text: 'cámbialo' }] },
+    { role: 'assistant' as const, content: [use('e1'), use('e2')] },
+    {
+      role: 'user' as const,
+      content: ['e1', 'e2'].map(id => ({ type: 'tool_result', tool_use_id: id, content: 'ok' })),
+    },
+  ]
+
+  mock.clock(on)
+  mock.store(on)
   stage(on, false)
   engineRows(on)
   on('session.cwd', () => ({ value: '/repo' }))
-  // After the compaction, its summary alone.
-  on('session.messages', () => ({ value: [{ role: 'user' as const, content: [{ type: 'text', text: 'resumen' }] }] }))
+  on('session.root', () => ({ value: '/repo' }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.messages', () => ({ value: messages as never }))
+  transcript(on, () => e2)
 
+  const first = await editRow($, 'e1')
+
+  expect((await first.find({ key: 'view' }))?.text).toBe('2 cambios · a.ts +6 −2 ▸')
+  messages = [{ role: 'user' as const, content: [{ type: 'text', text: 'resumen' }] }]
+  // A new call reads the conversation again and redraws the rows.
+  await $.session.append({
+    door: 'response',
+    origin: { kind: 'model', model: 'm' },
+    uuid: 'u-n1',
+    message: { type: 'assistant', content: [use('n1')] },
+  })
+  expect((await first.find({ key: 'view' }))?.text).toBe('2 cambios · a.ts +6 −2 ▸')
+  expect(await (await editRow($, 'e2')).find({ type: 'Text' })).toBeUndefined()
+
+  const hidden = await $.ui.mount({
+    plugin: 'ui-declutter',
+    surface: 'terminal',
+    component: 'ToolResult',
+    props: { tool_use_id: 'e2', tool: 'Edit', output: EDIT, isErrored: false },
+  })
+
+  expect(await hidden.find({ type: 'Text' })).toBeUndefined()
   expect((await (await editRow($, 'o1')).find({ type: 'Text' }))?.text).toBe('Edit(o1)')
   expect(await (await editRow($, 'n1', true)).find({ key: 'view' })).toBeDefined()
+  // A new conversation forgets the rows the last one read.
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  expect((await (await editRow($, 'e1')).find({ type: 'Text' }))?.text).toBe('Edit(e1)')
 })
 
 test('a result read cut short is read again off the drawing, and the span drawn again', async ($, on) => {

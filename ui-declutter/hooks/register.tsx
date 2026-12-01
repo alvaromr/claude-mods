@@ -3,7 +3,7 @@ import type { EngineInterface, Register, StateDollar, ToolGroupCall } from 'clau
 
 import type { Level, Preferences, Timing } from '../types'
 import { isEnding, kindOf, levelKeyOf, noticeCall, noticeId, toolOf } from './calls'
-import { arrivalOf, isGoneFrom, scan, unread } from './conversation'
+import { arrivalOf, isGoneFrom, scan, unread, withKnown } from './conversation'
 import type { Scanned, Span } from './conversation'
 import { slotted } from './footer'
 import {
@@ -268,11 +268,19 @@ const resultsOf = async ($: EngineInterface, ids: readonly string[]) => {
 // --- The conversation's spans ---
 
 let scanned: Promise<Scanned> | undefined
+// What every scan of this conversation read, for the rows a compaction takes out of it.
+let known = unread()
 
 // The scan's only writers: `scanOf` reads the conversation once and keeps it,
-// `forgetScan` drops it when the conversation changes.
+// `forgetScan` drops it when the conversation changes, and `forgetConversation`
+// what was read of it, for a new one.
 const forgetScan = () => {
   scanned = undefined
+}
+
+const forgetConversation = () => {
+  forgetScan()
+  known = unread()
 }
 
 const scanOf = ($: EngineInterface) => {
@@ -280,8 +288,9 @@ const scanOf = ($: EngineInterface) => {
   scanned ??= $.session
     .messages({ as: 'api' })
     .then(messages => {
-      const conversation = scan(messages)
+      const conversation = withKnown(known, scan(messages))
 
+      known = conversation
       conversation.webFetches.forEach(id => fetches.add(id))
 
       return conversation
@@ -295,7 +304,7 @@ const scanOf = ($: EngineInterface) => {
   return scanned
 }
 
-// A row gone from the conversation is the engine's, as without the mod.
+// A row the mod never read in the conversation is the engine's, as without the mod.
 const isGone = async ($: EngineInterface, id: string, isRunning: boolean) => isGoneFrom(await scanOf($), id, isRunning)
 
 const shownOf = async ($: EngineInterface): Promise<Shown> =>
@@ -636,7 +645,7 @@ const togglePane = async ($: EngineInterface) => {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // A new conversation (/clear, /resume) in the same process: nothing read of the last one holds.
-    forgetScan()
+    forgetConversation()
     unfolded.clear()
     unfoldedHere.clear()
     fetches.clear()

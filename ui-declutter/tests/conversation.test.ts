@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { arrivalOf, idOf, isGoneFrom, reasonOf, scan, unread } from '../hooks/conversation'
+import { arrivalOf, idOf, isGoneFrom, reasonOf, scan, unread, withKnown } from '../hooks/conversation'
 import type { Span } from '../hooks/conversation'
 import { TEXT } from '../hooks/text'
 
@@ -216,6 +216,30 @@ test('a finished row the conversation holds no longer is gone, but only if it wa
   expect(isGoneFrom(read, 'lost', false)).toBe(true)
   expect(isGoneFrom(read, 'lost', true)).toBe(false)
   expect(isGoneFrom(unread(), 'lost', false)).toBe(false)
+})
+
+test('a row a compaction took out keeps its result and its span, less the calls the new scan holds', () => {
+  const picture = [{ type: 'image' }]
+  const before = scan([
+    user(said('go')),
+    assistant(use('a', 'Read'), use('b', 'Edit', { file_path: '/x.ts' }), use('c', 'Bash')),
+    user(result('a', picture), result('b'), result('c', 'old')),
+    assistant(said('next'), use('d', 'Grep')),
+    user(result('d')),
+  ])
+  // The compaction kept c on, its result read again.
+  const after = withKnown(before, scan([user(said('summary')), assistant(use('c', 'Bash')), user(result('c', 'new'))]))
+
+  expect(idsOf(after.spans.get('a'))).toEqual(['a', 'b'])
+  expect(after.spans.get('b')).toBe(after.spans.get('a'))
+  expect(idsOf(after.spans.get('c'))).toEqual(['c'])
+  // A span the new scan holds none of is kept whole.
+  expect(after.spans.get('d')).toBe(before.spans.get('d'))
+  expect([after.outputs.get('a'), after.outputs.get('c'), after.pictures.get('a')]).toEqual(['', 'new', 'image'])
+  expect(isGoneFrom(after, 'b', false)).toBe(false)
+  expect(isGoneFrom(after, 'never', false)).toBe(true)
+  // Nothing known before: the new scan as it is.
+  expect([...withKnown(unread(), after).spans.keys()]).toEqual([...after.spans.keys()])
 })
 
 test('a new message brings the ids of the results it holds, and tells if it may start or join a span', () => {
