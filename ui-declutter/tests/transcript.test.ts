@@ -9,6 +9,7 @@ import {
   resultsIn,
   resultsOfRow,
   retriable,
+  startsOfRow,
   unknownOf,
 } from '../hooks/transcript'
 
@@ -155,6 +156,50 @@ test('a last row not written whole is left out, even one longer than a chunk, an
 
   expect([...(await resultsIn(read, bytes.length, new Set(['u1', 'u2']), 64))]).toEqual([['u1', { n: 1 }]])
   expect([...(await resultsIn(read, bytes.length, new Set(['u1', 'u2'])))]).toEqual([['u1', { n: 1 }]])
+})
+
+// An assistant's row that makes the calls of these ids.
+const call = (...ids: string[]) =>
+  JSON.stringify({
+    type: 'assistant',
+    message: { content: ids.map(id => ({ type: 'tool_use', id, name: 'Bash', input: {} })) },
+  })
+
+test('an assistant row gives each wanted id it makes a call of, and no other row does', () => {
+  const wanted = new Set(['u1', 'u2'])
+
+  expect(startsOfRow(call('u2', 'u9', 'u1'), wanted)).toEqual(['u2', 'u1'])
+  expect(startsOfRow(call('u9'), wanted)).toEqual([])
+  expect(startsOfRow(row('u1', {}, { message: { content: [{ type: 'tool_use', id: 'u1' }] } }), wanted)).toEqual([])
+  expect(startsOfRow(JSON.stringify({ type: 'assistant', message: { content: '"tool_use" u1' } }), wanted)).toEqual([])
+  expect(
+    startsOfRow(
+      JSON.stringify({
+        type: 'assistant',
+        message: {
+          content: [
+            { type: 'text', id: 'u1' },
+            { type: 'tool_use', id: 'u9' },
+          ],
+        },
+      }),
+      wanted,
+    ),
+  ).toEqual([])
+  expect(startsOfRow(JSON.stringify({ type: 'assistant', text: '"tool_use" u1' }), wanted)).toEqual([])
+})
+
+test('a call not answered yet is read back to the row that made it, not through the whole file', async () => {
+  const old = Array.from({ length: 200 }, (_, n) => row(`old${n}`, { n }))
+  const text = lines(...old, row('u1', { n: 1 }), call('u2', 'u3'), row('u2', { n: 2 }))
+  const { bytes, reads, read } = file(text)
+  const chunk = 256
+  const found = await resultsIn(read, bytes.length, new Set(['u2', 'u3']), chunk)
+
+  expect([...found]).toEqual([['u2', { n: 2 }]])
+  expect(reads.length).toBeLessThan(4)
+  // An id whose call is not passed is still read for as far as the file goes.
+  expect((await resultsIn(read, bytes.length, new Set(['u3', 'u1']), chunk)).get('u1')).toEqual({ n: 1 })
 })
 
 test('an empty transcript, or no wanted id, reads nothing', async () => {

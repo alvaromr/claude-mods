@@ -394,6 +394,38 @@ test("a row a compaction took out stays in its span, its result hidden; one neve
   expect((await (await editRow($, 'e1')).find({ type: 'Text' }))?.text).toBe('Edit(e1)')
 })
 
+test('a large transcript does not hold back a command: running, nothing is read; done, only the end back to its call', async ($, on) => {
+  const use = { type: 'tool_use', id: 'b1', name: 'Bash', input: { command: 'pnpm gate' } }
+  // A session's past, three times what one read answers, then the call.
+  const past = resultRow('old', { text: 'x'.repeat(4 * 1024 * 1024) }).repeat(3)
+
+  mock.clock(on)
+  stage(on, false)
+  engineRows(on)
+  on('session.cwd', () => ({ value: '/repo' }))
+  on('session.messages', () => ({
+    value: [
+      { role: 'user' as const, content: [{ type: 'text', text: 'pásalo' }] },
+      { role: 'assistant' as const, content: [use] },
+    ],
+  }))
+
+  // Its result not written yet.
+  const file = transcript(on, () => `${past}${JSON.stringify({ type: 'assistant', message: { content: [use] } })}\n`)
+  const row = (isRunning: boolean) =>
+    $.ui.mount({
+      plugin: 'ui-declutter',
+      surface: 'terminal',
+      component: 'ToolUse',
+      props: { tool_use_id: 'b1', tool: 'Bash', input: use.input, isRunning, isErrored: false, isInterrupted: false },
+    })
+
+  expect((await (await row(true)).find({ key: 'view' }))?.text).toMatch(/^1 command/)
+  expect(file.reads).toHaveLength(0)
+  expect((await (await row(false)).find({ key: 'view' }))?.text).toMatch(/^1 command/)
+  expect(file.reads).toHaveLength(1)
+})
+
 test('a result read cut short is read again off the drawing, and the span drawn again', async ($, on) => {
   const clock = mock.clock(on)
   const use = (id: string) => ({ type: 'tool_use', id, name: 'Edit', input: { file_path: '/repo/a.ts' } })

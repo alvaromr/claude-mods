@@ -1585,6 +1585,48 @@
   },
   {
     "file": "hooks/transcript.ts",
+    "from": "while (end > 0 && settled.size < wanted.size)",
+    "to": "while (end > 0 && found.size < wanted.size)",
+    "why": "a call not answered yet is read back to its call, not through the whole file"
+  },
+  {
+    "file": "hooks/transcript.ts",
+    "from": "      startsOfRow(row, wanted).forEach(id => settled.add(id))\n",
+    "to": "\n",
+    "why": "the row that made a call ends the read for its result"
+  },
+  {
+    "file": "hooks/transcript.ts",
+    "from": "if (type !== 'assistant' || !Array.isArray(message?.content)) {",
+    "to": "if (!Array.isArray(message?.content)) {",
+    "why": "only an assistant's row makes a call"
+  },
+  {
+    "file": "hooks/transcript.ts",
+    "from": "kind === 'tool_use' && typeof id === 'string' && wanted.has(id) ? [id] : []",
+    "to": "typeof id === 'string' && wanted.has(id) ? [id] : []",
+    "why": "only a tool_use block makes a call"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "const unknown = unknownOf(ids, results).filter(id => !running.has(id))",
+    "to": "const unknown = unknownOf(ids, results)",
+    "why": "a call still running is not read for, as no file holds its result"
+  },
+  {
+    "file": "hooks/span.ts",
+    "from": "fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : undefined)",
+    "to": "item.kind === 'calls' ? item.call : undefined",
+    "why": "the drawing's own state of a call wins over the conversation's"
+  },
+  {
+    "file": "hooks/span.ts",
+    "from": "fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : undefined)",
+    "to": "fresh.find(own => own.tool_use_id === id)",
+    "why": "a call the drawing does not give runs as the conversation says"
+  },
+  {
+    "file": "hooks/transcript.ts",
     "from": "export const RETRIES = 2",
     "to": "export const RETRIES = 0",
     "why": "a result the transcript does not hold yet is read again"
@@ -2023,8 +2065,8 @@
   },
   {
     "file": "hooks/transcript.ts",
-    "from": "found.size < wanted.size",
-    "to": "true",
+    "from": "end > 0 && settled.size < wanted.size",
+    "to": "end > 0",
     "why": "the transcript is read no further back than the last result wanted"
   },
   {

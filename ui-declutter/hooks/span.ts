@@ -135,6 +135,21 @@ export const wantedOf = (
   ),
 ]
 
+/**
+ * The ids of a span's calls and edits still running, whose result no file holds
+ * yet: each as the drawing gives it where it does, else as the conversation has
+ * it, where an edit says nothing.
+ */
+export const runningOf = (span: Span, fresh: readonly ToolGroupCall[]) =>
+  new Set(
+    span.items.flatMap(item => {
+      const id = idOf(item)
+      const call = fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : undefined)
+
+      return call?.isRunning === true ? [id] : []
+    }),
+  )
+
 /** A span's edits and the files its commands changed, in order, each with the hunks its result gave. */
 export const editsOf = (
   span: Span,

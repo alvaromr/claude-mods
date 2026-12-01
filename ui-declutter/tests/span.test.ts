@@ -11,6 +11,7 @@ import {
   foldable,
   isEngineRow,
   itemOf,
+  runningOf,
   shownFor,
   splitEdits,
   treatmentOf,
@@ -112,6 +113,16 @@ test('the results the line needs are the edits that worked, the commands for the
   expect(wantedOf(some, everything, read, pictures, ['row:d'])).toEqual(['a', 'c', 'd'])
   expect(wantedOf(some, { ...everything, changes: false }, read, pictures, [])).toEqual(['a'])
   expect(wantedOf(some, nothing, read, pictures, [])).toEqual([])
+})
+
+test('the calls and edits still running are those the drawing says run, else those the conversation says do', () => {
+  const some = span(edits('a'), edits('b'), calls('c', 'Bash'), calls('d', 'Bash'), {
+    kind: 'calls',
+    call: call('e', 'Bash', true),
+  })
+
+  expect([...runningOf(some, [call('a', 'Edit', true), call('d', 'Bash', true)])]).toEqual(['a', 'd', 'e'])
+  expect([...runningOf(some, [call('e', 'Bash')])]).toEqual([])
 })
 
 test('only a read is asked for what it took in', () => {

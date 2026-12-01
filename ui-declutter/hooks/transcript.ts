@@ -11,7 +11,7 @@ const NEWLINE = 10
 export type ReadBytes = (offset: number, length: number) => Promise<Uint8Array>
 
 type Row = { type?: unknown; toolUseResult?: unknown; message?: { content?: unknown } }
-type Block = { type?: unknown; tool_use_id?: unknown }
+type Block = { type?: unknown; tool_use_id?: unknown; id?: unknown }
 
 /** The wanted ids' results one row of the transcript holds: those of a user's row whose result is an object. */
 export const resultsOfRow = (line: string, wanted: ReadonlySet<string>) => {
@@ -33,6 +33,24 @@ export const resultsOfRow = (line: string, wanted: ReadonlySet<string>) => {
   )
 }
 
+/** The wanted ids whose call one row of the transcript makes: an assistant's row with their tool_use blocks. */
+export const startsOfRow = (line: string, wanted: ReadonlySet<string>) => {
+  // Most rows make none of the calls: not worth parsing.
+  if (!line.includes('"tool_use"') || ![...wanted].some(id => line.includes(id))) {
+    return []
+  }
+
+  const { type, message } = JSON.parse(line) as Row
+
+  if (type !== 'assistant' || !Array.isArray(message?.content)) {
+    return []
+  }
+
+  return (message.content as Block[]).flatMap(({ type: kind, id }) =>
+    kind === 'tool_use' && typeof id === 'string' && wanted.has(id) ? [id] : [],
+  )
+}
+
 const joined = (head: Uint8Array, tail: Uint8Array) => {
   const bytes = new Uint8Array(head.length + tail.length)
 
@@ -44,14 +62,18 @@ const joined = (head: Uint8Array, tail: Uint8Array) => {
 
 /**
  * The wanted ids' results, read from the transcript's end backwards, a chunk at
- * a time, until all are found or the file's start is reached: the calls asked
- * about are mostly the latest. A row a chunk's edge cuts is joined with its
+ * a time, until each is found or the row that made its call is passed, as a
+ * result is written after its call, or the file's start is reached: the calls
+ * asked about are mostly the latest, and a call not answered yet costs no read
+ * of the whole file. A row a chunk's edge cuts is joined with its
  * other part, however many chunks it spans; where an id has more rows, the
  * latest wins. The file's last line is left out where it does not end in a
  * newline: a row not written whole yet.
  */
 export const resultsIn = async (read: ReadBytes, size: number, wanted: ReadonlySet<string>, chunk = CHUNK) => {
   const found = new Map<string, unknown>()
+  // The ids found, or whose call was passed: nothing before it holds their result.
+  const settled = new Set<string>()
   const decoder = new TextDecoder()
   // The beginning of the row that the chunk read last cut at its start: the end of that row is in it.
   let tail = new Uint8Array(0)
@@ -59,7 +81,7 @@ export const resultsIn = async (read: ReadBytes, size: number, wanted: ReadonlyS
   let isUnfinished = true
   let end = size
 
-  while (end > 0 && found.size < wanted.size) {
+  while (end > 0 && settled.size < wanted.size) {
     const start = Math.max(0, end - chunk)
     let bytes = joined(await read(start, end - start), tail)
 
@@ -86,8 +108,11 @@ export const resultsIn = async (read: ReadBytes, size: number, wanted: ReadonlyS
       for (const { id, output } of resultsOfRow(row, wanted)) {
         if (!found.has(id)) {
           found.set(id, output)
+          settled.add(id)
         }
       }
+
+      startsOfRow(row, wanted).forEach(id => settled.add(id))
     }
   }
 

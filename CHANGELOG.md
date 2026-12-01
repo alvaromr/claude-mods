@@ -13,6 +13,10 @@ entry names its mod.
   still folded and its whole diff beneath it, the commands as «Ran 1 shell command». They keep their span and their
   results now; only a row the mod never read, as one from before a restart or a `/resume`, is drawn as Claude Code
   draws it.
+- `ui-declutter`: in a long session a new command is folded at once, instead of showing for a few seconds as Claude
+  Code draws it («Running 1 shell command…» and the command). The mod looked for the result of a call still running
+  in the session's transcript, which did not hold it yet, and so read the whole file, 110 MB in a day-long session;
+  now it waits for the call to end, and reads back only to the row that made the call.
 
 ## [ui-linkify 0.7.1] - 2026-12-01
 

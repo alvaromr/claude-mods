@@ -41,6 +41,7 @@ import {
   foldable,
   isEngineRow,
   itemOf,
+  runningOf,
   shownFor,
   splitEdits,
   treatmentOf,
@@ -242,8 +243,10 @@ const lookup = async ($: EngineInterface) => {
   }
 }
 
-const resultsOf = async ($: EngineInterface, ids: readonly string[]) => {
-  const unknown = unknownOf(ids, results)
+// The results of `ids` known or read; one of a call still running is not read
+// for, as no file holds it yet and the read would go through the whole transcript.
+const resultsOf = async ($: EngineInterface, ids: readonly string[], running: ReadonlySet<string>) => {
+  const unknown = unknownOf(ids, results).filter(id => !running.has(id))
 
   if (unknown.length > 0) {
     unknown.forEach(id => pending.add(id))
@@ -346,7 +349,7 @@ const drawSpan = async (
   const { outputs, pictures } = await scanOf($)
 
   const wanted = wantedOf(span, shown, calls, pictures, open)
-  const found = await resultsOf($, wanted)
+  const found = await resultsOf($, wanted, runningOf(span, fresh))
   const outcomes = new Map(wanted.map((id, at) => [id, found[at]]))
   const edits = editsOf(span, shown, outcomes)
   const { done, failed } = splitEdits(edits)
