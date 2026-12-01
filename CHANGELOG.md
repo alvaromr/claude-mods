@@ -15,11 +15,6 @@ entry names its mod.
 
 ### Changed
 
-- `bar-context`: the prompt cache's time left, its lapse and the last miss are the ones Claude Code tells, no longer
-  worked out from the plan, the settings and each response, and a miss names every likely cause Claude Code gives,
-  «⚠ miss model_changed, effort_changed». A resumed conversation, whose cache Claude Code tells nothing of until its
-  first response, takes it from what Claude Code says as it resumes, and shows «Cache ?» while its time left cannot
-  be known. Needs Claude Code 2.1.333 or later.
 - `session-title`: a resumed or forked conversation keeps the prompts it has counted and the title it gave, so it
   titles again at the 3rd, 10th and 30th prompt as if it had never stopped, and a rewind puts them back; a `/clear`
   still starts a new conversation that carries the title. Needs Claude Code 2.1.333 or later.
@@ -34,6 +29,16 @@ entry names its mod.
   the session does not load is not listed; one with no
   description of its own says «Sin descripción.», and `cc-plugin-sec-default` still has no switch. Needs Claude Code
   2.1.333 or later.
+
+## [bar-context 0.5.0] - 2026-12-01
+
+### Changed
+
+- `bar-context`: the prompt cache's time left, its lapse and the last miss are the ones Claude Code tells, no longer
+  worked out from the plan, the settings and each response, and a miss names every likely cause Claude Code gives,
+  «⚠ miss model_changed, effort_changed». A resumed conversation, whose cache Claude Code tells nothing of until its
+  first response, takes it from what Claude Code says as it resumes, and shows «Cache ?» while its time left cannot
+  be known. Needs Claude Code 2.1.333 or later.
 
 ### Removed
 

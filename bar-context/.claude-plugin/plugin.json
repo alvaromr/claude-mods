@@ -1,6 +1,6 @@
 {
   "name": "bar-context",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "The model, its effort, the context window's fill, the prompt cache's time left and last miss with its likely causes, as Claude Code tells them, and the output speed, and on request the session's estimated cost, in a row of the prompt's footer, with a button that compacts once the window is filling up; a red line above the prompt while this session's prompt cache has expired; and a ⚙ button that opens a pane to choose what shows, the colors and the thresholds.",
   "author": { "name": "alvaro.martin" },
   "types": "./types/index.d.ts"

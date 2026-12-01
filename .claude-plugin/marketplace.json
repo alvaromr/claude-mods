@@ -117,7 +117,7 @@
         "source": "git-subdir",
         "url": "https://github.com/alvaromr/claude-mods.git",
         "path": "bar-context",
-        "ref": "bar-context--v0.4.0"
+        "ref": "bar-context--v0.5.0"
       }
     },
     {
