@@ -99,7 +99,7 @@
         "source": "git-subdir",
         "url": "https://github.com/alvaromr/claude-mods.git",
         "path": "ui-mods",
-        "ref": "ui-mods--v0.3.1"
+        "ref": "ui-mods--v0.4.0"
       }
     },
     {

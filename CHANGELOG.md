@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [ui-mods 0.4.0] - 2026-12-01
+
 ### Changed
 
 - `ui-mods`: the built-in mods in the pane are the ones Claude Code says the session has loaded, each on or off as it
