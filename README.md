@@ -42,13 +42,13 @@ Each mod's full description is in its `.claude-plugin/plugin.json`. How the mods
 
 Claude Code versions every mod has passed the full gate on (`pnpm check`, which prints the version it ran with):
 
-| Claude Code | Mods                           |
-| ----------- | ------------------------------ |
-| 2.1.329     | all, at their current versions |
-| 2.1.330     | all, at their current versions |
-| 2.1.331     | all, at their current versions |
-| 2.1.332     | all, at their current versions |
-| 2.1.333     | all, at their current versions |
+| Claude Code | Mods                                                                               |
+| ----------- | ---------------------------------------------------------------------------------- |
+| 2.1.329     | all but `bar-context`, `session-title`, `ui-companion`, `ui-linkify` and `ui-mods` |
+| 2.1.330     | all but `bar-context`, `session-title`, `ui-companion`, `ui-linkify` and `ui-mods` |
+| 2.1.331     | all but `bar-context`, `session-title`, `ui-companion`, `ui-linkify` and `ui-mods` |
+| 2.1.332     | all but `bar-context`, `session-title`, `ui-companion`, `ui-linkify` and `ui-mods` |
+| 2.1.333     | all, at their current versions                                                     |
 
 ## Install
 
