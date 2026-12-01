@@ -6,6 +6,16 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Changed
+
+- `ui-mods`: the built-in mods in the pane are the ones Claude Code says the session has loaded, each on or off as it
+  says, so those added since the list was copied from the docs, such as easel and the spinner words, show, and one
+  the session does not load is not listed; one with no
+  description of its own says «Sin descripción.», and `cc-plugin-sec-default` still has no switch. Needs Claude Code
+  2.1.333 or later.
+
+## [ui-linkify 0.7.0] - 2026-12-01
+
 ### Added
 
 - `ui-linkify`: each proposed `! command` has a ▷ between its ▶ and its ⧉ that runs it with the terminal handed to
@@ -18,11 +28,6 @@ entry names its mod.
 - `ui-linkify`: pictures a terminal dropped are sent again when Claude Code says the window got the focus back,
   which replaces the hidden surface module that read it; where Claude Code does not know the focus, the first key
   typed after a pause is still the sign. Needs Claude Code 2.1.333 or later.
-- `ui-mods`: the built-in mods in the pane are the ones Claude Code says the session has loaded, each on or off as it
-  says, so those added since the list was copied from the docs, such as easel and the spinner words, show, and one
-  the session does not load is not listed; one with no
-  description of its own says «Sin descripción.», and `cc-plugin-sec-default` still has no switch. Needs Claude Code
-  2.1.333 or later.
 
 ## [ui-companion 0.4.0] - 2026-12-01
 
