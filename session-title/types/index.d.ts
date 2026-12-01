@@ -3,6 +3,8 @@ export type Title = string
 
 declare module 'claude-code' {
   interface PluginState {
+    // All four belong to the conversation, kept with it (`lasts: 'transcript'`): a resume or a fork brings them
+    // back, a rewind puts back what they were, and a /clear starts without them.
     // prompts: the person's own prompts a title is made from, the first two and the last five.
     // counted: how many of their prompts the conversation has had, so far.
     // given: the title this mod last gave the session; null while it gave none.

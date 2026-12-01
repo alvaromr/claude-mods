@@ -343,7 +343,7 @@
   },
   {
     "file": "hooks/register.ts",
-    "from": "      await update($, isTitled, () => false)\n",
+    "from": "      await update($, isTitled, () => false, { lasts: 'transcript' })\n",
     "to": "",
     "why": "a new conversation is titled again"
   },
@@ -355,13 +355,13 @@
   },
   {
     "file": "hooks/register.ts",
-    "from": "    await update($, counted, () => count)\n",
+    "from": "    await update($, counted, () => count, { lasts: 'transcript' })\n",
     "to": "",
     "why": "the prompts said are counted"
   },
   {
     "file": "hooks/register.ts",
-    "from": "      await update($, counted, () => 0)\n",
+    "from": "      await update($, counted, () => 0, { lasts: 'transcript' })\n",
     "to": "",
     "why": "a new conversation counts its prompts from one"
   },
@@ -409,8 +409,56 @@
   },
   {
     "file": "hooks/register.ts",
-    "from": "    await update($, given, () => title)\n",
+    "from": "    await update($, given, () => title, { lasts: 'transcript' })\n",
     "to": "",
     "why": "the title given is remembered, to be replaced later"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "await update($, prompts, () => [], { lasts: 'transcript' })",
+    "to": "await update($, prompts, () => [])",
+    "why": "a conversation begun keeps its empty prompts, so a resume does not bring back an earlier one's"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "await update($, counted, () => 0, { lasts: 'transcript' })",
+    "to": "await update($, counted, () => 0)",
+    "why": "a conversation begun keeps its count from zero"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "await update($, isTitled, () => false, { lasts: 'transcript' })",
+    "to": "await update($, isTitled, () => false)",
+    "why": "a conversation begun keeps that it is not titled yet"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "await update($, given, () => crossed, { lasts: 'transcript' })",
+    "to": "await update($, given, () => crossed)",
+    "why": "the title that crossed a /clear is kept with the new conversation"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "await update($, prompts, () => said, { lasts: 'transcript' })",
+    "to": "await update($, prompts, () => said)",
+    "why": "a resumed or forked conversation keeps the prompts it said"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "await update($, counted, () => count, { lasts: 'transcript' })",
+    "to": "await update($, counted, () => count)",
+    "why": "a resumed or forked conversation keeps how many prompts it had"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "await update($, given, () => title, { lasts: 'transcript' })",
+    "to": "await update($, given, () => title)",
+    "why": "a resumed or forked conversation knows its title is the mod's own"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "await update($, isTitled, () => true, { lasts: 'transcript' })",
+    "to": "await update($, isTitled, () => true)",
+    "why": "a resumed or forked conversation keeps that it is titled"
   }
 ]

@@ -16,6 +16,9 @@ let carried: string | null = null
 // SDK is never titled. The process's own too, as a /clear starts no session.
 let isInteractive = false
 
+// Each write of the four values below spells `lasts: 'transcript'` (types/index.d.ts says
+// why they last): the last write decides, and the engine reads the option only as a
+// literal at the call, not from a shared constant.
 const prompts = atom({ plugin: 'session-title', key: 'prompts' } as const, [])
 const counted = atom({ plugin: 'session-title', key: 'counted' } as const, 0)
 const given = atom({ plugin: 'session-title', key: 'given' } as const, null)
@@ -113,10 +116,10 @@ export const register: Register = on => {
       const crossed = e.source === 'clear' ? carried : null
 
       carried = null
-      await update($, prompts, () => [])
-      await update($, counted, () => 0)
-      await update($, isTitled, () => false)
-      await update($, given, () => crossed)
+      await update($, prompts, () => [], { lasts: 'transcript' })
+      await update($, counted, () => 0, { lasts: 'transcript' })
+      await update($, isTitled, () => false, { lasts: 'transcript' })
+      await update($, given, () => crossed, { lasts: 'transcript' })
     }
 
     return next(e)
@@ -159,8 +162,8 @@ export const register: Register = on => {
 
     const said = kept(before, heard.text)
     const count = sofar + 1
-    await update($, prompts, () => said)
-    await update($, counted, () => count)
+    await update($, prompts, () => said, { lasts: 'transcript' })
+    await update($, counted, () => count, { lasts: 'transcript' })
 
     if (!isDue(count, await read($, isTitled))) {
       return answer
@@ -180,8 +183,8 @@ export const register: Register = on => {
       return answer
     }
 
-    await update($, given, () => title)
-    await update($, isTitled, () => true)
+    await update($, given, () => title, { lasts: 'transcript' })
+    await update($, isTitled, () => true, { lasts: 'transcript' })
 
     return { ...answer, sessionTitle: title }
   })

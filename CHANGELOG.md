@@ -13,6 +13,9 @@ entry names its mod.
   «⚠ miss model_changed, effort_changed». A resumed conversation, whose cache Claude Code tells nothing of until its
   first response, takes it from what Claude Code says as it resumes, and shows «Cache ?» while its time left cannot
   be known. Needs Claude Code 2.1.333 or later.
+- `session-title`: a resumed or forked conversation keeps the prompts it has counted and the title it gave, so it
+  titles again at the 3rd, 10th and 30th prompt as if it had never stopped, and a rewind puts them back; a `/clear`
+  still starts a new conversation that carries the title. Needs Claude Code 2.1.333 or later.
 
 ### Removed
 

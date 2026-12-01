@@ -525,3 +525,140 @@ test('a session never titled by its third prompt is not titled by a fourth', asy
   expect((await prompt('un cuarto prompt que ya no cambia nada')).sessionTitle).toBeUndefined()
   expect(it.asked).toHaveLength(3)
 })
+
+// The values a conversation's title is made of, by key, as the mod names them.
+const CONVERSATION = ['counted', 'given', 'isTitled', 'prompts']
+
+test('every write of what the conversation holds keeps it with the conversation', async ($, on) => {
+  const writes: { key: string; lasts: string | undefined }[] = []
+  on('state.set', (_, e, next) => {
+    writes.push({ key: e.key, lasts: e.lasts })
+
+    return next(e)
+  })
+  const it = await world($, on)
+  const prompt = (text: string) =>
+    $.classic.UserPromptSubmit({ prompt: text, source: 'user', session_id: 'abc', session_title: it.name })
+
+  await $.classic.SessionStart({ source: 'startup', session_id: 'abc' })
+  await prompt('compara estas dos facturas de la luz')
+  await $.classic.SessionEnd({ reason: 'clear', session_id: 'abc' })
+  await $.classic.SessionStart({ source: 'clear', session_id: 'abc' })
+
+  expect([...new Set(writes.map(write => write.key))].sort()).toEqual(CONVERSATION)
+  expect(writes.filter(write => write.lasts !== 'transcript')).toEqual([])
+})
+
+/**
+ * The mod's state held in memory, as a conversation's transcript would keep it. The test engine has no
+ * transcript to resume, fork or rewind from, so a test does what the engine does for one: `bringBack`
+ * starts a new process, or a rewound conversation, with the values a conversation kept.
+ */
+const keepState = (on: On) => {
+  let held = new Map<string, { value: unknown; version: number; isKept: boolean }>()
+
+  on('state.get', (_, e) => ({ value: { value: held.get(e.key)?.value, version: held.get(e.key)?.version ?? 0 } }))
+  on('state.set', (_, e) => {
+    const version = held.get(e.key)?.version ?? 0
+
+    if (e.ifVersion !== undefined && e.ifVersion !== version) {
+      return { value: { isSet: false as const, version } }
+    }
+
+    held.set(e.key, { value: e.value, version: version + 1, isKept: e.lasts === 'transcript' })
+
+    return { value: { isSet: true as const, version: version + 1 } }
+  })
+
+  return {
+    /** What the conversation keeps now: each value whose last write kept it. */
+    kept: () => Object.fromEntries([...held].filter(([, one]) => one.isKept).map(([key, one]) => [key, one.value])),
+    /** What a resume, a fork or a rewind brings back: only the values given, as a new write. */
+    bringBack: (values: Record<string, unknown>) => {
+      held = new Map(Object.entries(values).map(([key, value]) => [key, { value, version: 1, isKept: true }]))
+    },
+  }
+}
+
+// A titled conversation of two prompts, and what a resume, a fork or a rewind brings back of it.
+const conversation = async ($: Engine, on: On) => {
+  const state = keepState(on)
+  const it = await world($, on)
+  const prompt = async (text: string) => {
+    const title = (
+      await $.classic.UserPromptSubmit({ prompt: text, source: 'user', session_id: 'abc', session_title: it.name })
+    ).sessionTitle
+
+    if (title !== undefined) {
+      Object.assign(it, { name: title, nameSource: 'hook' })
+    }
+
+    return title
+  }
+
+  expect(await prompt('compara estas dos facturas de la luz')).toBe('Comparar facturas de luz')
+
+  const afterFirst = state.kept()
+
+  expect(await prompt('y ahora mira también la del gas')).toBeUndefined()
+
+  return { it, state, prompt, afterFirst }
+}
+
+const THIRD =
+  '1. compara estas dos facturas de la luz\n2. y ahora mira también la del gas\n3. dime cuál de las tarifas me conviene'
+
+for (const source of ['resume', 'fork'] as const) {
+  test(`a conversation in a new process after a ${source} goes on counting, and knows its title is its own`, async ($, on) => {
+    const { it, state, prompt } = await conversation($, on)
+
+    state.bringBack(state.kept())
+    await $.classic.SessionStart({ source, session_id: 'abc' })
+
+    // Its third prompt, which titles it again: the model is shown all three, and it
+    // replaces the name because the mod, which had given it, still knows so.
+    it.reply = 'Tarifas eléctricas: ¿cuál conviene?'
+    expect(await prompt('dime cuál de las tarifas me conviene')).toBe('Tarifas eléctricas: ¿cuál conviene?')
+    expect(it.asked.at(-1)).toBe(THIRD)
+  })
+}
+
+test('a conversation rewound goes on from the prompts it had then', async ($, on) => {
+  const { it, state, prompt, afterFirst } = await conversation($, on)
+
+  state.bringBack(afterFirst)
+  it.reply = 'Tarifas eléctricas: ¿cuál conviene?'
+
+  // The second prompt of the conversation now, which asks for nothing, and then its third.
+  expect(await prompt('otro segundo prompt, el de ahora')).toBeUndefined()
+  expect(await prompt('dime cuál de las tarifas me conviene')).toBe('Tarifas eléctricas: ¿cuál conviene?')
+  expect(it.asked.at(-1)).toBe(
+    '1. compara estas dos facturas de la luz\n2. otro segundo prompt, el de ahora\n3. dime cuál de las tarifas me conviene',
+  )
+})
+
+test('what a conversation keeps is its prompts, its count, its title and whether it is titled', async ($, on) => {
+  const { state } = await conversation($, on)
+
+  expect(state.kept()).toEqual({
+    prompts: ['compara estas dos facturas de la luz', 'y ahora mira también la del gas'],
+    counted: 2,
+    given: 'Comparar facturas de luz',
+    isTitled: true,
+  })
+})
+
+test('a /clear starts a conversation that has the title the last one gave, and keeps it', async ($, on) => {
+  const { it, state, prompt } = await conversation($, on)
+
+  await $.classic.SessionEnd({ reason: 'clear', session_id: 'abc' })
+  await $.classic.SessionStart({ source: 'clear', session_id: 'abc' })
+
+  expect(state.kept()).toEqual({ prompts: [], counted: 0, given: 'Comparar facturas de luz', isTitled: false })
+
+  // Resumed later, it still knows the name is its own, and titles the new conversation.
+  state.bringBack(state.kept())
+  await $.classic.SessionStart({ source: 'resume', session_id: 'abc' })
+  it.reply = 'Otro tema distinto'
+  expect(await prompt('empecemos con otra cosa distinta')).toBe('Otro tema distinto')
+})
