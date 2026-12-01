@@ -1,6 +1,15 @@
 import { expect, test } from 'claude-code/testing'
 
-import { DETACHED, copyFailure, finished, finishedOnTerminal, rowsOf, taken, terminalNote } from '../hooks/command-run'
+import {
+  DETACHED,
+  copyFailure,
+  finished,
+  finishedOnTerminal,
+  rowsOf,
+  taken,
+  terminalArgv,
+  terminalNote,
+} from '../hooks/command-run'
 
 const NONE = { stdout: '', stderr: '' }
 const NOT_CUT = { stdout: 0, stderr: 0 }
@@ -89,6 +98,17 @@ test('a command that printed nothing says so, and one that printed only an error
     '<bash-stdout></bash-stdout><bash-stderr>no\n</bash-stderr>',
   )
   expect(rowsOf('echo', { stdout: 'x', stderr: '' })[1]).toBe('<bash-stdout>x</bash-stdout><bash-stderr></bash-stderr>')
+})
+
+test('a command handed the terminal runs in the person’s shell behind a script that says what runs and waits for Enter after it', () => {
+  expect(terminalArgv('/mods/ui-linkify', '/bin/zsh', 'sudo -v')).toEqual([
+    'sh',
+    '/mods/ui-linkify/scripts/run-in-terminal.sh',
+    '/bin/zsh',
+    'sudo -v',
+    '▷ sudo -v',
+    'Pulsa Intro para volver a Claude Code',
+  ])
 })
 
 test('a command that had the terminal ends with its exit code and nothing printed, marked as having had it', () => {

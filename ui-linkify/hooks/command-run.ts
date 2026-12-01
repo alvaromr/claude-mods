@@ -65,7 +65,22 @@ export const finishedOnTerminal = (exitCode: number): Run => ({
   isOnTerminal: true,
 })
 
-/** What Claude is handed in place of the output of a command that had the terminal, which no one can read. */
+/**
+ * The command line that runs `command` in `shell` with the terminal handed to it, behind
+ * scripts/run-in-terminal.sh in the mod's folder `root`: Claude Code clears the screen and
+ * draws over it once the command exits, so the script says first what runs, and after it
+ * waits for Enter, to leave what it printed on screen until the person has read it.
+ */
+export const terminalArgv = (root: string, shell: string, command: string) => [
+  'sh',
+  `${root}/scripts/run-in-terminal.sh`,
+  shell,
+  command,
+  TEXT.terminalHead(command),
+  TEXT.terminalBack,
+]
+
+/** What Claude is handed in place of the output of a command that had the terminal, which went to the screen alone. */
 export const terminalNote = (exitCode: number) =>
   `(Ran in the user’s terminal, handed to the command so it could ask for input: its output was not captured. Exit code: ${exitCode})`
 

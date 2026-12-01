@@ -6,6 +6,12 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ui-linkify`: a command run with ▷ no longer leaves the screen black while it prints nothing, nor its output
+  wiped the moment it ends: the screen shows first the command that runs and, once it ends, waits for Enter or
+  Ctrl+C, so what it printed can be read before Claude Code draws over it.
+
 ## [ui-mods 0.4.0] - 2026-12-01
 
 ### Changed

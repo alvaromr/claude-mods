@@ -3,7 +3,16 @@ import type { EngineInterface, On, RenderNode } from 'claude-code'
 
 import type { Run } from '../types'
 import { partsOf } from './command-parts'
-import { DETACHED, copyFailure, finished, finishedOnTerminal, rowsOf, taken, terminalNote } from './command-run'
+import {
+  DETACHED,
+  copyFailure,
+  finished,
+  finishedOnTerminal,
+  rowsOf,
+  taken,
+  terminalArgv,
+  terminalNote,
+} from './command-run'
 import { indentOf, outputOf, roomOf, rowOf } from './command-view'
 import { reasonOf } from './reason'
 import { orElse, shown } from './settings'
@@ -104,9 +113,11 @@ const shellOf = async ($: EngineInterface) =>
 
 // Runs the command with the terminal handed to it, as an external editor gets
 // it, so one that asks for input (a password for sudo, a login) can ask: the
-// prompt box is paused until it exits. Its output goes to the screen and is
-// kept nowhere, so Claude is told it ran and how it exited, and says it has
-// no output. Not in a session of its own, which would take the terminal away.
+// prompt box is paused until it exits. Claude Code clears the screen for it, so
+// the script it runs behind says first what runs and, once it ends, waits for
+// Enter, leaving its output on screen (terminalArgv). That output is kept
+// nowhere, so Claude is told it ran and how it exited, and says it has no
+// output. Not in a session of its own, which would take the terminal away.
 async function runInTerminal($: EngineInterface, id: string, command: string) {
   // A run at the same time would write over the one going, and its exit.
   if (stops.has(id)) {
@@ -118,7 +129,7 @@ async function runInTerminal($: EngineInterface, id: string, command: string) {
   let exitCode: number
 
   try {
-    ;({ exitCode } = await $.process.run([await shellOf($), '-c', command], { terminal: true }))
+    ;({ exitCode } = await $.process.run(terminalArgv($.plugin.root, await shellOf($), command), { terminal: true }))
   } catch (error) {
     // The engine refuses where the terminal is not ours to give: say why, as nothing ran.
     $.ui.toast(TEXT.notRunInTerminal(reasonOf(error)))

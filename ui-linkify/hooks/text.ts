@@ -31,9 +31,12 @@ export const TEXT = {
   commands: 'Comandos',
   runCommands: 'Botones ▶, ▷ y ⧉ en los que propone Claude',
   commandsNote:
-    'Los «! comando» que propone Claude, en su propia línea o entre comillas de código en una frase, salen recuadrados. Su ▶ lo ejecuta en la carpeta de la sesión y Claude ve la salida, como si lo hubieras escrito tú, pero no puede darle datos por teclado. Su ▷ le cede la terminal para que los pida, como una clave; Claude solo sabe que se ejecutó y cómo terminó, no lo que mostró. Su ⧉ lo copia, para pegarlo en otra terminal. Solo en la terminal.',
+    'Los «! comando» que propone Claude, en su propia línea o entre comillas de código en una frase, salen recuadrados. Su ▶ lo ejecuta en la carpeta de la sesión y Claude ve la salida, como si lo hubieras escrito tú, pero no puede darle datos por teclado. Su ▷ le cede la terminal para que los pida, como una clave, y al terminar espera a que pulses Intro, para que leas lo que mostró; Claude solo sabe que se ejecutó y cómo terminó, no lo que mostró. Su ⧉ lo copia, para pegarlo en otra terminal. Solo en la terminal.',
   inTerminal: 'ejecutado en la terminal; Claude no ve su salida',
   runInTerminal: 'Ejecutar con la terminal, para los que piden datos por teclado',
+  // Shown in the terminal handed to the command, before it and after it.
+  terminalHead: (command: string) => `▷ ${command}`,
+  terminalBack: 'Pulsa Intro para volver a Claude Code',
   notRunInTerminal: (reason: string) => `No se ha ejecutado el comando en la terminal: ${reason}`,
   stopFirst: 'Ya se está ejecutando: páralo antes con ■',
   copy: 'Copiar el comando',

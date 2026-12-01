@@ -1315,9 +1315,21 @@
   },
   {
     "file": "hooks/commands.tsx",
-    "from": "[await shellOf($), '-c', command], { terminal: true }",
-    "to": "[await shellOf($), '-c', command], {}",
+    "from": "terminalArgv($.plugin.root, await shellOf($), command), { terminal: true }",
+    "to": "terminalArgv($.plugin.root, await shellOf($), command), {}",
     "why": "▷ hands the command the terminal"
+  },
+  {
+    "file": "hooks/commands.tsx",
+    "from": "$.process.run(terminalArgv($.plugin.root, await shellOf($), command),",
+    "to": "$.process.run([await shellOf($), '-c', command],",
+    "why": "▷ runs the command behind the script that says what runs and waits for Enter after it"
+  },
+  {
+    "file": "hooks/command-run.ts",
+    "from": "  TEXT.terminalHead(command),\n",
+    "to": "",
+    "why": "the screen handed to a command says first what runs"
   },
   {
     "file": "hooks/commands.tsx",

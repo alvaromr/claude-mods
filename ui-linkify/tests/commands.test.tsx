@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { terminalNote } from '../hooks/command-run'
+import { terminalArgv, terminalNote } from '../hooks/command-run'
 
 // The world the mod reads and writes: its settings' store, a shell that
 // answers each command with what `printed` holds, piece by piece, and the
@@ -93,15 +93,21 @@ const handed = (exitCode: number) => ({
 
 test('▷ hands the command the terminal, to ask for input, and tells Claude it ran and how it exited, not what it printed', async ($, on) => {
   const it = stage(on)
-  const ran: unknown[] = []
+  const ran: [readonly string[], unknown][] = []
   on('process.run', (_, e) => (ran.push([e.argv, e.init]), handed(0)))
   const ui = await said($, 'Te pedirá la clave:\n! sudo -v')
 
   await ui.press({ key: 'terminal-1' })
 
-  // In the person's shell, in the session's folder, with the terminal and nothing else: no
-  // session of its own, so it keeps the terminal it is handed.
-  expect(ran).toEqual([[['/bin/zsh', '-c', 'sudo -v'], { terminal: true }]])
+  // In the person's shell, behind the script that says what runs and waits for Enter after it,
+  // in the session's folder, with the terminal and nothing else: no session of its own, so it
+  // keeps the terminal it is handed.
+  expect(ran).toHaveLength(1)
+  const [argv = [], init] = ran[0] ?? []
+  const script = argv[1] ?? ''
+  expect(script.endsWith('/ui-linkify/scripts/run-in-terminal.sh')).toBe(true)
+  expect(argv).toEqual(terminalArgv(script.slice(0, -'/scripts/run-in-terminal.sh'.length), '/bin/zsh', 'sudo -v'))
+  expect(init).toEqual({ terminal: true })
   expect(it.ran).toEqual([])
   expect(await ui.find({ type: 'Text', text: 'ejecutado en la terminal; Claude no ve su salida' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /salió con|sin salida|ejecutando|detenido/ })).toBeUndefined()
@@ -132,7 +138,7 @@ test('▷ runs the command in /bin/sh where the person has no shell set', async 
 
   await ui.press({ key: 'terminal-0' })
 
-  expect(ran).toEqual([['/bin/sh', '-c', 'ls']])
+  expect(ran.map(argv => argv[2])).toEqual(['/bin/sh'])
 })
 
 test('where the engine refuses the terminal, ▷ says why, runs nothing and tells Claude nothing', async ($, on) => {
