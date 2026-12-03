@@ -72,7 +72,7 @@
         "source": "git-subdir",
         "url": "https://github.com/alvaromr/claude-mods.git",
         "path": "ui-declutter",
-        "ref": "ui-declutter--v0.3.0"
+        "ref": "ui-declutter--v0.3.1"
       }
     },
     {

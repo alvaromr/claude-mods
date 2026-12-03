@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [ui-declutter 0.3.1] - 2026-12-03
+
 ### Fixed
 
 - `ui-declutter`: a compaction no longer unfolds the calls and edits made just before it. Those rows left the
