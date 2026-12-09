@@ -25,6 +25,30 @@ private func json(_ line: [String: Any]) -> String {
     lossyText(try! JSONSerialization.data(withJSONObject: line))
 }
 
+/// What Claude Code writes when it sends a subagent to the background.
+private func sent(_ id: String) -> [String: Any] {
+    [
+        "type": "user", "timestamp": clock.string(from: start.addingTimeInterval(60)),
+        "toolUseResult": ["isAsync": true, "status": "async_launched", "agentId": id],
+    ]
+}
+
+/// What Claude Code writes when a command or subagent in the background ends.
+private func ended(_ id: String) -> [String: Any] {
+    [
+        "type": "queue-operation", "operation": "enqueue",
+        "content": "<task-notification>\n<task-id>\(id)</task-id>\n<status>completed</status>\n"
+            + "</task-notification>",
+    ]
+}
+
+/// How many subagents a session started at `start` with a transcript of those lines has at work.
+private func agents(_ id: String, _ lines: [[String: Any]]) -> Int {
+    write(lines, to: ".claude/projects/project/\(id).jsonl")
+    return Transcripts().runningAgents(Session(pid: 1, id: id, name: "", project: "", phase: .idle,
+                                               reason: "", desktopID: "", updated: now, startedAt: start))
+}
+
 func messageTests() {
     test("the large bubble shows what the session asks, or the close of Claude's last reply") {
         func said(_ type: String, _ content: [[String: Any]], _ more: [String: Any] = [:]) -> [String: Any] {
@@ -139,13 +163,6 @@ func backgroundTests() {
                 "toolUseResult": ["stdout": "", "backgroundTaskId": id],
             ]
         }
-        func ended(_ id: String) -> [String: Any] {
-            [
-                "type": "queue-operation", "operation": "enqueue",
-                "content": "<task-notification>\n<task-id>\(id)</task-id>\n<status>completed</status>\n"
-                    + "</task-notification>",
-            ]
-        }
         /// Whether a session started at `start` with a transcript of those lines has one at it.
         func isRunning(_ id: String, _ lines: [[String: Any]]) -> Bool {
             write(lines, to: ".claude/projects/project/\(id).jsonl")
@@ -166,22 +183,28 @@ func backgroundTests() {
         expect(isRunning("none", []), false)
 
         // subagents sent to the background are counted the same way, apart from the commands
-        func sent(_ id: String) -> [String: Any] {
-            [
-                "type": "user", "timestamp": clock.string(from: start.addingTimeInterval(60)),
-                "toolUseResult": ["isAsync": true, "status": "async_launched", "agentId": id],
-            ]
-        }
-        func agents(_ id: String, _ lines: [[String: Any]]) -> Int {
-            write(lines, to: ".claude/projects/project/\(id).jsonl")
-            return Transcripts().runningAgents(Session(pid: 1, id: id, name: "", project: "", phase: .idle,
-                                                       reason: "", desktopID: "", updated: now, startedAt: start))
-        }
         expect(agents("two agents", [sent("x"), sent("y")]), 2)
         expect(agents("one back", [sent("x"), sent("y"), ended("x")]), 1)
         expect(agents("one stopped", [sent("x"), sent("y"), stopped("y", "local_agent")]), 1)
         expect(agents("a command is no agent", [went("a")]), 0)
         expect(isRunning("an agent is no command", [sent("x")]), false)
+    }
+}
+
+func wakeTests() {
+    test("a subagent a message wakes again after its end is at work once more, until word of its next end") {
+        func woken(_ id: String, at: Date = start.addingTimeInterval(120)) -> [String: Any] {
+            [
+                "type": "user", "timestamp": clock.string(from: at),
+                "toolUseResult": ["success": true, "message": "Resuming agent \(id)", "resumedAgentId": id],
+            ]
+        }
+        expect(agents("woken", [sent("x"), ended("x"), woken("x")]), 1)
+        expect(agents("woken and back", [sent("x"), ended("x"), woken("x"), ended("x")]), 0)
+        expect(agents("woken and stopped", [sent("x"), ended("x"), woken("x"), stopped("x", "local_agent")]), 0)
+        // one sent before the process, woken by it, is this process's own
+        expect(agents("woken only", [woken("x")]), 1)
+        expect(agents("woken before the process", [woken("x", at: start.addingTimeInterval(-60))]), 0)
     }
 }
 

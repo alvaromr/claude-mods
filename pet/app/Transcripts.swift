@@ -145,8 +145,8 @@ final class Transcripts {
     }
 
     /// What a session sent to the background since its process started, from the transcript's
-    /// lines as they were read: each id given when a command or subagent went there, and the ids
-    /// of those whose end or stop was told.
+    /// lines as they were read: each id given when a command or subagent went there, or when a
+    /// message woke a subagent again, and the ids of those whose end or stop was told.
     private struct Background {
         let since: Date
         /// How far into the transcript it has read; the last line is left out until it is whole.
@@ -167,7 +167,8 @@ final class Transcripts {
                 for match in line.matches(of: #/<task-id>([^<]+)</#) { ended.insert(String(match.1)) }
                 return
             }
-            guard line.contains("backgroundTaskId") || line.contains("async_launched") || line.contains("\"task_id\""),
+            guard line.contains("backgroundTaskId") || line.contains("async_launched")
+                || line.contains("resumedAgentId") || line.contains("\"task_id\""),
                   let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
                   let result = entry["toolUseResult"] as? [String: Any]
             else { return }
@@ -181,6 +182,10 @@ final class Transcripts {
                 commands.insert(id)
             } else if result["status"] as? String == "async_launched", let id = result["agentId"] as? String {
                 agents.insert(id)
+            } else if let id = result["resumedAgentId"] as? String {
+                // woken again after the word of an end: at it once more, until word of its next end
+                agents.insert(id)
+                ended.remove(id)
             }
         }
     }

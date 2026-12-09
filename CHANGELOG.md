@@ -6,6 +6,12 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Fixed
+
+- `pet`: a subagent woken again by a message, after it had finished, counts again among those working in the
+  background until it finishes once more, and keeps its session in «Trabajando» meanwhile. The pet counted a
+  subagent only when it was first sent there, so one woken later was left out.
+
 ## [ui-declutter 0.3.1] - 2026-12-03
 
 ### Fixed
