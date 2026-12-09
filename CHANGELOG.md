@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [pet 0.3.3] - 2026-12-09
+
 ### Fixed
 
 - `pet`: a subagent woken again by a message, after it had finished, counts again among those working in the
