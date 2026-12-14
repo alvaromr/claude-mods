@@ -68,6 +68,15 @@ To try a mod from a clone without installing it, start a session with its folder
 claude --plugin-dir ./<mod>
 ```
 
+## Options
+
+Two mods take a list, its entries separated by commas, which you change in `/config`:
+
+- `guard-outward`, `commands`: more commands that send or publish something.
+- `ui-declutter`, `neverFold`: the tools it neither folds nor counts, by their exact names, such as `WebFetch` or
+  `mcp__<server>__<tool>`. It starts with `mcp__colab__say`, whose calls are the messages the `colab` mod draws; keep
+  it in the list when you add others.
+
 ## Test
 
 From the repository root, with [pnpm](https://pnpm.io/), [ShellCheck](https://www.shellcheck.net/) and, on macOS,

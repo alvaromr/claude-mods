@@ -1,7 +1,17 @@
 import { expect, test } from 'claude-code/testing'
 import type { ToolGroupCall } from 'claude-code'
 
-import { callsWord, isEnding, kindOf, levelKeyOf, noticeCall, noticeId, toolOf } from '../hooks/calls'
+import {
+  callsWord,
+  foldedKindOf,
+  isEnding,
+  kindOf,
+  levelKeyOf,
+  listedTools,
+  noticeCall,
+  noticeId,
+  toolOf,
+} from '../hooks/calls'
 
 const call = (tool: string): ToolGroupCall => ({
   tool_use_id: tool,
@@ -18,6 +28,21 @@ test('a tool is an edit, a call a span folds, or neither, which ends the span', 
     Array.from({ length: 5 }, () => 'calls'),
   )
   expect(['AskUserQuestion', 'Agent', 'TodoWrite'].map(kindOf)).toEqual([undefined, undefined, undefined])
+})
+
+test('the tools listed are exact names between commas, the spaces around them and the empty ones left out', () => {
+  expect([...listedTools('mcp__colab__say')]).toEqual(['mcp__colab__say'])
+  expect([...listedTools(' mcp__colab__say ,Read,, ')]).toEqual(['mcp__colab__say', 'Read'])
+  expect([...listedTools('')]).toEqual([])
+})
+
+test('a tool listed is never folded, whatever it is; any other one is folded as its kind', () => {
+  const never = new Set(['mcp__colab__say', 'Edit', 'Bash'])
+
+  expect([...never].map(tool => foldedKindOf(tool, never))).toEqual([undefined, undefined, undefined])
+  expect(foldedKindOf('mcp__colab__say_more', never)).toBe('calls')
+  expect(foldedKindOf('Write', never)).toBe('edits')
+  expect(foldedKindOf('AskUserQuestion', never)).toBeUndefined()
 })
 
 test('a web-fetch agent is the WebFetch tool, its result too, which names no input', () => {

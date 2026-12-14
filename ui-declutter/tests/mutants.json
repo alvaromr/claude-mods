@@ -2278,5 +2278,35 @@
     "from": "isOpen ? Math.max(0, head.width - head.length) : 0",
     "to": "isOpen ? head.width - head.length : 0",
     "why": "a line wider than its rows is not padded"
+  },
+  {
+    "file": "hooks/calls.ts",
+    "from": "(never.has(tool) ? undefined : kindOf(tool))",
+    "to": "kindOf(tool)",
+    "why": "a tool never folded is no call of a span"
+  },
+  {
+    "file": "hooks/calls.ts",
+    "from": ".map(name => name.trim())",
+    "to": ".map(name => name)",
+    "why": "a tool is listed with spaces around its name"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "scan(messages, never)",
+    "to": "scan(messages)",
+    "why": "a call never folded ends the span before it"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "  if (never.has(tool)) {\n    return 'full'\n  }\n",
+    "to": "",
+    "why": "a run with a tool never folded is unfolded into its rows"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "e.props.calls.find(call => !never.has(call.tool))?.tool_use_id ?? '',",
+    "to": "ids[0] ?? '',",
+    "why": "a run whose first call is never folded is still in the conversation"
   }
 ]

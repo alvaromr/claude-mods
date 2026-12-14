@@ -48,6 +48,22 @@ test("a prompt, the model's text or a tool that asks ends a span", () => {
   expect(spans.has('q')).toBe(false)
 })
 
+test('a call of a tool never folded ends a span, as a message does', () => {
+  const { spans } = scan(
+    [
+      assistant(use('a', 'Read')),
+      user(result('a')),
+      assistant(use('m', 'mcp__colab__say'), use('b', 'Read'), use('c', 'mcp__colab__rooms')),
+      user(result('m'), result('b'), result('c')),
+    ],
+    new Set(['mcp__colab__say']),
+  )
+
+  expect(idsOf(spans.get('a'))).toEqual(['a'])
+  expect(spans.has('m')).toBe(false)
+  expect(idsOf(spans.get('b'))).toEqual(['b', 'c'])
+})
+
 test('a call with no result yet is running, one with an error result errored', () => {
   const { spans } = scan([assistant(use('a', 'Read'), use('b', 'Bash')), user(result('b', 'boom', true))])
   const [first, second] = spans.get('a')?.items ?? []

@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, StateDollar, ToolGroupCall } from 'claude-code'
 
 import type { Level, Preferences, Timing } from '../types'
-import { isEnding, kindOf, levelKeyOf, noticeCall, noticeId, toolOf } from './calls'
+import { foldedKindOf, isEnding, levelKeyOf, listedTools, noticeCall, noticeId, toolOf } from './calls'
 import { arrivalOf, isGoneFrom, scan, unread, withKnown } from './conversation'
 import type { Scanned, Span } from './conversation'
 import { slotted } from './footer'
@@ -65,8 +65,16 @@ const commands = atom({ plugin: 'ui-declutter', key: 'commands' } as const, 'sum
 const skills = atom({ plugin: 'ui-declutter', key: 'skills' } as const, 'summary')
 const startsOpen = atom({ plugin: 'ui-declutter', key: 'startsOpen' } as const, false)
 
-// The engine reads each atom where it is named, so the key picks one by name.
+// The tools never folded, as the mod's option lists them: `register` sets them, again when the option changes.
+let never: ReadonlySet<string> = new Set()
+
+// The engine reads each atom where it is named, so the key picks one by name. A
+// tool never folded is full whatever the levels say.
 const levelOf = async ($: EngineInterface, tool: string): Promise<Level> => {
+  if (never.has(tool)) {
+    return 'full'
+  }
+
   const key = levelKeyOf(tool)
 
   return key === 'diffs' ? read($, diffs) : key === 'skills' ? read($, skills) : read($, commands)
@@ -291,7 +299,7 @@ const scanOf = ($: EngineInterface) => {
   scanned ??= $.session
     .messages({ as: 'api' })
     .then(messages => {
-      const conversation = withKnown(known, scan(messages))
+      const conversation = withKnown(known, scan(messages, never))
 
       known = conversation
       conversation.webFetches.forEach(id => fetches.add(id))
@@ -645,7 +653,9 @@ const togglePane = async ($: EngineInterface) => {
   await $.ui.open({ id: PANE, title: TEXT.title })
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  never = listedTools(String(options.neverFold ?? ''))
+
   on('session.start', async ($, e, next) => {
     // A new conversation (/clear, /resume) in the same process: nothing read of the last one holds.
     forgetConversation()
@@ -837,7 +847,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const id = e.props.tool_use_id
     const tool = nameOf(id, e.props.tool, e.props.input)
-    const kind = kindOf(tool)
+    const kind = foldedKindOf(tool, never)
 
     if (kind !== undefined) {
       keep(id, e.props.output)
@@ -931,7 +941,7 @@ export const register: Register = on => {
   // files it changed but for the diffs hidden.
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
     const tool = nameOf(e.props.tool_use_id, e.props.tool)
-    const kind = kindOf(tool)
+    const kind = foldedKindOf(tool, never)
 
     if (kind !== undefined) {
       keep(e.props.tool_use_id, e.props.output)
@@ -992,9 +1002,10 @@ export const register: Register = on => {
     if (
       e.surface !== 'terminal' ||
       !(await read($, isOn)) ||
+      // By its first call a span may hold: one never folded is in none.
       (await isGone(
         $,
-        ids[0] ?? '',
+        e.props.calls.find(call => !never.has(call.tool))?.tool_use_id ?? '',
         e.props.calls.some(call => call.isRunning),
       ))
     ) {

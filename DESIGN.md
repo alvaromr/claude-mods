@@ -50,7 +50,10 @@ glyph there. All of them follow the same rules, so the fifteen read as one famil
 
 ## Settings
 
-- Everything the mod shows can be configured in its pane: which parts show, colors, thresholds, texts.
+- Everything the mod shows can be configured in its pane: which parts show, colors, thresholds, texts. The exception
+  is a list the person types, such as `ui-declutter`'s tools never folded: it is an option in the manifest's
+  `userConfig`, one string with commas between its entries, which Claude Code edits and stores itself, so no pane has
+  to.
 - A change applies to the session at once. At the pane's foot, four buttons: «Guardar para este proyecto» (save for
   this project; highlighted while there are unsaved changes), «Guardar como globales» (save as global), «Olvidar los
   del proyecto» (forget the project's; only if the project has its own) and «Restablecer» (reset to the defaults,

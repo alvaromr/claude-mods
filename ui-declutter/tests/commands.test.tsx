@@ -795,6 +795,64 @@ test("the browser, the web, a tool search and an MCP call are a span's calls; on
   expect(await first.find({ type: 'Text', text: 'WebFetch' })).toBeDefined()
 })
 
+// A command, a message said in a room by the colab mod's tool, and a command and another MCP call after it.
+const aroundMessage = [
+  { id: 'b1', name: 'Bash', input: { command: 'ls' }, content: 'a.ts' },
+  { id: 'm1', name: 'mcp__colab__say', input: { text: 'hola' }, content: 'sent' },
+  { id: 'b2', name: 'Bash', input: { command: 'pwd' }, content: '/repo' },
+  { id: 'r1', name: 'mcp__colab__rooms', input: {}, content: 'sala' },
+]
+
+test("with nothing set, a message colab's tool says is left to whoever draws it, out of every count", async ($, on) => {
+  span(on, aroundMessage)
+  on('ui.render', { component: 'ToolResult' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+
+    return <Text>{`result(${e.props.tool_use_id})`}</Text>
+  })
+
+  const result = await $.ui.mount({
+    plugin: 'ui-declutter',
+    surface: 'terminal',
+    component: 'ToolResult',
+    props: { tool_use_id: 'm1', tool: 'mcp__colab__say', output: 'sent', isErrored: false },
+  })
+
+  expect((await (await alone($, 'b1', 'Bash')).find({ key: 'view' }))?.text).toBe('1 command ▸')
+  expect((await (await alone($, 'm1', 'mcp__colab__say')).find({ type: 'Text' }))?.text).toBe('mcp__colab__say(m1)')
+  expect((await result.find({ type: 'Text' }))?.text).toBe('result(m1)')
+  expect((await (await alone($, 'b2', 'Bash')).find({ key: 'view' }))?.text).toBe('1 command, 1 MCP call ▸')
+})
+
+test(
+  'the tools the person lists are the ones never folded, in place of the default',
+  { options: { neverFold: 'mcp__colab__rooms, Edit' } },
+  async ($, on) => {
+    span(on, [...aroundMessage, { id: 'e1', name: 'Edit', input: { file_path: '/repo/a.ts' }, content: 'ok' }])
+
+    expect((await (await alone($, 'b1', 'Bash')).find({ key: 'view' }))?.text).toBe('2 commands, 1 MCP call ▸')
+    expect((await (await alone($, 'r1', 'mcp__colab__rooms')).find({ type: 'Text' }))?.text).toBe(
+      'mcp__colab__rooms(r1)',
+    )
+    expect((await (await alone($, 'e1', 'Edit')).find({ type: 'Text' }))?.text).toBe('Edit(e1)')
+  },
+)
+
+test(
+  "a run the engine folds with a tool never folded in it, even first, is unfolded into its rows; a run of it alone is the engine's",
+  { options: { neverFold: 'Read' } },
+  async ($, on) => {
+    conversation(on)
+
+    const read = { ...call('r1', ''), tool: 'Read', input: { file_path: '/repo/a.ts' } }
+
+    expect((await (await group($, [read, call('b1', 'pnpm test')])).find({ type: 'Text' }))?.text).toBe(
+      'a row per call',
+    )
+    expect((await (await group($, [read])).find({ type: 'Text' }))?.text).toBe(LINE)
+  },
+)
+
 test('a web-fetch agent is a web lookup of its span, its result in it; another agent ends the span', async ($, on) => {
   const fetch = { subagent_type: 'web-fetch', prompt: 'Read https://example.com' }
 

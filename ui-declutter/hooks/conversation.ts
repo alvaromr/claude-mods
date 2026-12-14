@@ -1,7 +1,7 @@
 import type { ToolGroupCall } from 'claude-code'
 
 import { clip } from './cells'
-import { isEnding, kindOf, noticeCall, toolOf } from './calls'
+import { foldedKindOf, isEnding, noticeCall, toolOf } from './calls'
 import { TEXT } from './text'
 
 // An edit, or a file a command changed; one that failed, with why.
@@ -136,8 +136,8 @@ const noticesIn = (text: string) =>
     })),
   )
 
-/** The conversation read into its spans and each call's result. */
-export const scan = (messages: readonly Message[]): Scanned => {
+/** The conversation read into its spans, no call of a tool in `never` in them, and each call's result. */
+export const scan = (messages: readonly Message[], never: ReadonlySet<string> = new Set()): Scanned => {
   const blocksOf = (content: Message['content']) =>
     typeof content === 'string' ? [{ type: 'text', text: content }] : content
   const answers = new Map<string, boolean>()
@@ -265,8 +265,9 @@ export const scan = (messages: readonly Message[]): Scanned => {
     for (const block of blocks) {
       const id = String(block.id)
       const name = block.type === 'tool_use' ? toolOf(fetches, id, String(block.name), block.input) : ''
+      const kind = foldedKindOf(name, never)
 
-      if (kindOf(name) === 'edits') {
+      if (kind === 'edits') {
         items.push({
           kind: 'edits',
           edit: {
@@ -275,7 +276,7 @@ export const scan = (messages: readonly Message[]): Scanned => {
             ...(answers.get(id) === true ? { failure: reasonOf(outputs.get(id) ?? '') } : {}),
           },
         })
-      } else if (kindOf(name) === 'calls') {
+      } else if (kind === 'calls') {
         items.push({
           kind: 'calls',
           call: {

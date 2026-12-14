@@ -6,6 +6,18 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Added
+
+- `ui-declutter`: an option, `neverFold`, lists the tools whose calls are never folded nor counted, by their exact
+  names between commas. Each is left as Claude Code or another mod draws it, and the calls around it fold apart, as
+  around a message.
+
+### Fixed
+
+- `ui-declutter`: what your own Claude says in a [colab](https://github.com/alvaromr/claude-colab) room is on screen
+  again, in its box and its color. Its call, `mcp__colab__say`, was folded with the others as one more MCP call, so
+  only the other people's messages were seen; now it is the one tool `neverFold` lists unless you change it.
+
 ## [pet 0.3.3] - 2026-12-09
 
 ### Fixed

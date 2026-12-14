@@ -46,6 +46,21 @@ export const noticeCall = (task: string, status: string, summary: string): ToolG
 export const kindOf = (tool: string) =>
   EDITS.has(tool) ? ('edits' as const) : CALLS.has(tool) || tool.startsWith('mcp__') ? ('calls' as const) : undefined
 
+/** The tools the person listed, by their exact names between commas. */
+export const listedTools = (setting: string): ReadonlySet<string> =>
+  new Set(
+    setting
+      .split(',')
+      .map(name => name.trim())
+      .filter(Boolean),
+  )
+
+/**
+ * What a tool is to a span, as `kindOf` says, less the tools in `never`: a call
+ * of one, such as another mod's message, ends the span as a text does.
+ */
+export const foldedKindOf = (tool: string, never: ReadonlySet<string>) => (never.has(tool) ? undefined : kindOf(tool))
+
 /** The setting that says how a tool's call is drawn: an edit's is the diffs', a skill's the skills', any other's the commands'. */
 export const levelKeyOf = (tool: string) =>
   kindOf(tool) === 'edits' ? ('diffs' as const) : tool === 'Skill' ? ('skills' as const) : ('commands' as const)
