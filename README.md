@@ -52,6 +52,7 @@ Claude Code versions every mod has passed the full gate on (`pnpm check`, which 
 | 2.1.335     | all, at their current versions                                                     |
 | 2.1.340     | all, at their current versions                                                     |
 | 2.1.346     | all, at their current versions                                                     |
+| 2.1.347     | all, at their current versions                                                     |
 
 ## Install
 
