@@ -55,6 +55,8 @@ const world = (on: On) => {
     home: '/Users/me' as string | undefined,
     /** Each move of a file into place: from where, to where. */
     moves: [] as string[][],
+    /** Why the session's usage cannot be read, when something refuses it. */
+    usageRefusal: null as string | null,
   }
   /** What was written, by its path, before it was moved into place. */
   const written: Record<string, string> = {}
@@ -78,7 +80,11 @@ const world = (on: On) => {
   })
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? it.home : undefined }))
   on('session.id', () => ({ value: 'abc' }))
-  on('session.usage', () => ({ value: { startedAt: NOW, context: { window: 200_000 }, rateLimits: it.windows } }))
+  on('session.usage', () =>
+    it.usageRefusal === null
+      ? { value: { startedAt: NOW, context: { window: 200_000 }, rateLimits: it.windows } }
+      : { deny: it.usageRefusal },
+  )
   on('session.measure', (_, e) => ({ context: e.context, rateLimits: e.rateLimits, changed: e.changed }))
   on('session.authorize', () => ({ value: { handle: 'handle', kind: 'bearer' } }))
   on('http.fetch', () => {
@@ -265,4 +271,16 @@ test('a session with no home folder says so in the debug log, and writes nowhere
     'writing the limits failed: HOME is not set',
     'writing the limits failed: HOME is not set',
   ])
+})
+
+test('a session whose usage cannot be read says so in the debug log, and still leaves the models', async ($, on) => {
+  const it = world(on)
+
+  it.usageRefusal = 'no usage here'
+  await $.session.start(START)
+  await it.clock.settle()
+  expect(Object.keys(it.files)).toEqual([`${FOLDER}/model-limits.json`])
+  expect(it.logged).toHaveLength(1)
+  expect(it.logged[0]).toMatch(/^reading the session's usage failed: .*no usage here/)
+  expect(it.runs).toHaveLength(1)
 })

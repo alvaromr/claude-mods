@@ -41,7 +41,8 @@ Run each from the repo root:
 - Logic that needs no engine (no `$`, no JSX, no value imported from `claude-code`) lives in modules of its own in
   `hooks/`, each with its test named after it, which calls it directly; `register` and the files that draw only wire
   it to `$`, the state and the screen.
-- `pet` is a native macOS app (`pet/app/`) that the mod only opens and closes.
+- `pet` is a native macOS app (`pet/app/`) that the mod opens and closes, and leaves the usage limits for in two files
+  of the app's folder, as the app has no engine to read them.
 - How mods look, draw, store settings and notify: [DESIGN.md](DESIGN.md). Follow it when creating or changing a mod.
 
 ## Non-negotiables

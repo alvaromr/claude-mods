@@ -8,8 +8,9 @@ import type { Action } from './launch'
 import { TEXT } from './text'
 
 // The pet is a native app of its own (the Swift in app/): it outlives the session
-// that opened it and reads every session's state itself, so the mod only opens
-// and closes it. The first run compiles it, hence the long timeout. A session
+// that opened it and reads every session's state itself, so the mod opens and
+// closes it, and leaves it the usage limits, which only the engine can read
+// (see `leave`). The first run compiles it, hence the long timeout. A session
 // starting only `start`s it, which leaves it closed when its person closed it
 // (`quit`) and has not asked for it since (`open`).
 const pet = ($: EngineInterface, action: Action) =>
