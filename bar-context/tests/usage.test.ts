@@ -4,6 +4,7 @@ import {
   effortStarted,
   fillAfter,
   fillAtStart,
+  fillOf,
   isTimed,
   modelAsked,
   modelNamed,
@@ -92,6 +93,13 @@ test('a measurement with a fill replaces the one told before', () => {
 test('a measurement with no fill is kept as it is where there was none to keep', () => {
   expect(fillAfter(null, { window: 200_000 }, true)).toEqual({ window: 200_000 })
   expect(fillAfter({ window: 100_000 }, { window: 200_000 }, true)).toEqual({ window: 200_000 })
+})
+
+test("the fill is the tokens over the window, as a whole percent up to 100; with no tokens, the window's size alone", () => {
+  expect(fillOf(200_000, 400_000)).toEqual({ tokens: 200_000, window: 400_000, percent: 50 })
+  expect(fillOf(101_000, 200_000).percent).toBe(51)
+  expect(fillOf(500_000, 400_000)).toEqual({ tokens: 500_000, window: 400_000, percent: 100 })
+  expect(fillOf(undefined, 400_000)).toEqual({ window: 400_000 })
 })
 
 test('a resumed conversation starts with the share its last response left in the window', () => {

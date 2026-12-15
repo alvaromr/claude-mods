@@ -40,9 +40,14 @@ const stage = ($: Engine, on: On, surface: (typeof SURFACES)[number] = 'terminal
     /** The other one. */
     away: () => (surface === 'desktop' ? footer() : band()),
     /** The engine measures the window again, as after a response. */
+    /** The window as the engine tells it: `percent` of 200k, its tokens with it. */
+    context: () => ({
+      window: 200_000,
+      ...(it.percent === undefined ? {} : { tokens: it.percent * 2000, percent: it.percent }),
+    }),
     measure: () =>
       $.session.measure({
-        context: { window: 200_000, ...(it.percent === undefined ? {} : { percent: it.percent }) },
+        context: it.context(),
         rateLimits: [],
         changed: ['context'],
       }),
@@ -54,7 +59,7 @@ const stage = ($: Engine, on: On, surface: (typeof SURFACES)[number] = 'terminal
   on('session.usage', () => ({
     value: {
       startedAt: 0,
-      context: { window: 200_000, ...(it.percent === undefined ? {} : { percent: it.percent }) },
+      context: it.context(),
       rateLimits: [],
     },
   }))

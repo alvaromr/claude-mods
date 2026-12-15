@@ -41,6 +41,10 @@ export const speedAfter = (sum: Speed, outputTokens: number, ms: number): Speed 
   ms: sum.ms + ms,
 })
 
+/** `tokens` in `window` as a whole percentage, up to 100; with no tokens, the window's size alone. */
+export const fillOf = (tokens: number | undefined, window: number): Fill =>
+  tokens === undefined ? { window } : { tokens, window, percent: Math.min(100, Math.round((tokens * 100) / window)) }
+
 /**
  * The window after a measurement. One with no fill keeps the one told before,
  * when `isKept`, until a response reports another.
@@ -57,7 +61,7 @@ export const fillAfter = (current: Fill | null, measured: Fill, isKept: boolean)
  */
 export const fillAtStart = (current: Fill | null, tokens: number | undefined, window: number | undefined) =>
   tokens !== undefined && window !== undefined
-    ? { tokens, window, percent: Math.min(100, Math.round((tokens * 100) / window)) }
+    ? fillOf(tokens, window)
     : current === null
       ? null
       : { window: current.window }

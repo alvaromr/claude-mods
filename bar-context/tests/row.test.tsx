@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import type { On, PromptCacheMissCause, SessionPromptCache } from 'claude-code'
+import type { On, PromptCacheMissCause, SessionContextBreakdown, SessionPromptCache } from 'claude-code'
 
 const PANE = {
   plugin: 'bar-context',
@@ -55,6 +55,8 @@ const stage = (
     told: undefined as SessionPromptCache | undefined,
     /** The window's fill as the engine has it; none before a response of this session. */
     fill: { tokens: 38_000, window: 200_000, percent: 19 } as { tokens?: number; window: number; percent?: number },
+    /** The window compaction measures against, as the summary breakdown tells it; none where it tells none. */
+    compactsAt: undefined as number | undefined,
     /** What the session has cost in dollars; none where the engine keeps no ledger. */
     cost: undefined as number | undefined,
     /** A request of the main conversation to that model, read to its end. */
@@ -90,10 +92,13 @@ const stage = (
   on('session.measure', (_, e) => ({ context: e.context, rateLimits: e.rateLimits, changed: e.changed }))
   on('session.model', () => ({ value: 'claude-opus-5-5' }))
   on('settings.read', () => ({ value: { effortLevel: 'high' } }))
-  on('session.usage', () => ({
+  on('session.usage', (_, e) => ({
     value: {
       startedAt: 0,
-      context: it.fill,
+      context:
+        e.breakdown === undefined || it.compactsAt === undefined
+          ? it.fill
+          : { ...it.fill, breakdown: { rawMaxTokens: it.compactsAt } as SessionContextBreakdown },
       rateLimits: [
         { kind: 'five_hour', percentUsed: 10 },
         { kind: 'seven_day', percentUsed: 10 },
@@ -756,6 +761,49 @@ test('the tier of the window turns bold from the high share', async ($, on) => {
   it.fill = { tokens: 160_000, window: 200_000, percent: 80 }
   await $.session.measure({ context: it.fill, rateLimits: [], changed: ['context'] })
   expect(await context()).toBe('semibold')
+  await footer.unmount()
+})
+
+test('the share is of the window the conversation compacts at, as /context tells it, the tokens over it', async ($, on) => {
+  const it = stage($, on, false, { settings: { showTokens: true } })
+
+  // A model of a million tokens that compacts at 400k, a fifth of its window used.
+  it.fill = { tokens: 200_000, window: 1_000_000, percent: 20 }
+  it.compactsAt = 400_000
+  await it.start()
+
+  const footer = await $.ui.mount({ ...FOOTER, surface: 'terminal' })
+
+  expect((await texts(footer))[1]).toMatch(/Context ▰▰▰▰▰▱▱▱▱▱ 50% \(200k\/400k\)/)
+
+  // A response that reports more; an auto-compact window switched off measures against the whole model's.
+  it.fill = { tokens: 300_000, window: 1_000_000, percent: 30 }
+  await $.session.measure({ context: it.fill, rateLimits: [], changed: ['context'] })
+  expect((await texts(footer))[1]).toMatch(/Context ▰▰▰▰▰▰▰▱▱▱ 75% \(300k\/400k\)/)
+  it.compactsAt = undefined
+  await $.session.measure({ context: it.fill, rateLimits: [], changed: ['context'] })
+  expect((await texts(footer))[1]).toMatch(/Context ▰▰▰▱▱▱▱▱▱▱ 30% \(300k\/1\.0M\)/)
+  await footer.unmount()
+})
+
+test('a resumed conversation takes up its share of the window it compacts at', async ($, on) => {
+  const it = stage($, on)
+
+  it.fill = { window: 1_000_000 }
+  it.compactsAt = 400_000
+  await $.classic.SessionStart({
+    session_id: 'abc',
+    cwd: '/repo',
+    transcript_path: '/repo/abc.jsonl',
+    source: 'resume',
+    seconds_since_last_response: 60,
+    context_tokens: 100_000,
+  })
+  await it.start()
+
+  const footer = await $.ui.mount({ ...FOOTER, surface: 'terminal' })
+
+  expect((await texts(footer))[1]).toMatch(/Context ▰▰▱▱▱▱▱▱▱▱ 25%/)
   await footer.unmount()
 })
 

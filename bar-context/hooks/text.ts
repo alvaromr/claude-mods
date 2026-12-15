@@ -35,7 +35,7 @@ export const TEXT = {
   showContext: 'Contexto',
   showBar: 'Barra del contexto',
   showPercent: 'Porcentaje del contexto',
-  showTokens: 'Tokens del contexto sobre el total (37k/200k)',
+  showTokens: 'Tokens del contexto sobre la ventana en que se compacta (200k/400k)',
   showSpeed: 'Velocidad de la última respuesta (tok/s)',
   showAverage: 'Velocidad media de la sesión (ø)',
   showCost: 'Coste estimado de la sesión ($0.42)',

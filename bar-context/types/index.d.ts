@@ -19,7 +19,10 @@ export type Cold = {
   tokens: number | null
 }
 
-/** The context window as the status line reads it: its size, and its fill once a response reported one. */
+/**
+ * The window the conversation compacts at, as /context and the status line measure it: its size, smaller than the
+ * model's where an auto-compact window is set, and its fill once a response reported one.
+ */
 export type Fill = { percent?: number; tokens?: number; window: number }
 
 /** Output tokens per second: the last response's, and the sums the session's average comes from. */
@@ -44,7 +47,7 @@ export type Preferences = {
   showContext: boolean
   showBar: boolean
   showPercent: boolean
-  /** `(37k/200k)`, the tokens in the window over its size. */
+  /** `(200k/400k)`, the tokens in the window over its size. */
   showTokens: boolean
   /** `⚡ 16 tok/s`, the last response's. */
   showSpeed: boolean

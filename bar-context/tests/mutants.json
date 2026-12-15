@@ -579,13 +579,55 @@
     "file": "hooks/usage.ts",
     "from": "percent: Math.min(100, Math.round((tokens * 100) / window))",
     "to": "percent: Math.round((tokens * 100) / window)",
-    "why": "a resumed fill never passes 100%"
+    "why": "a fill never passes 100%"
   },
   {
     "file": "hooks/usage.ts",
     "from": "percent: Math.min(100, Math.round((tokens * 100) / window))",
     "to": "percent: Math.min(100, Math.floor((tokens * 100) / window))",
-    "why": "a resumed fill is rounded to the nearest percent"
+    "why": "a fill is rounded to the nearest percent"
+  },
+  {
+    "file": "hooks/usage.ts",
+    "from": "tokens === undefined ? { window } :",
+    "to": "tokens === undefined ? { window, percent: 0 } :",
+    "why": "with no tokens told there is no share"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "$.session.usage({ breakdown: 'summary' })",
+    "to": "$.session.usage()",
+    "why": "the share is of the window the conversation compacts at"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "fillOf(context.tokens, context.breakdown?.rawMaxTokens ?? context.window)",
+    "to": "fillOf(context.tokens, context.window)",
+    "why": "the share at the start is of the window the conversation compacts at"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "fillOf(context.tokens, context.breakdown?.rawMaxTokens ?? context.window)",
+    "to": "fillOf(context.tokens, context.breakdown?.rawMaxTokens ?? 1)",
+    "why": "where no breakdown tells the window it compacts at, the share is of the model's"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "fillOf(e.context.tokens, compactsAt ?? e.context.window)",
+    "to": "fillOf(e.context.tokens, e.context.window)",
+    "why": "each response's share is of the window the conversation compacts at"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "fillOf(e.context.tokens, compactsAt ?? e.context.window)",
+    "to": "fillOf(e.context.tokens, compactsAt ?? 1)",
+    "why": "a response's share is of the model's window where no breakdown tells another"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "usage && filledIn(usage.context).window",
+    "to": "usage?.context.window",
+    "why": "a resumed conversation's share is of the window it compacts at"
   },
   {
     "file": "hooks/usage.ts",
@@ -751,8 +793,8 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "await update($, fill, current => fillAfter(current, usage.context, moment === 'start'))",
-    "to": "await update($, fill, current => fillAfter(current, usage.context, true))",
+    "from": "fillAfter(current, filledIn(usage.context), moment === 'start')",
+    "to": "fillAfter(current, filledIn(usage.context), true)",
     "why": "a compaction drops the window's fill"
   },
   {
@@ -961,8 +1003,8 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "await update($, fill, current => fillAfter(current, e.context, true))",
-    "to": "await update($, fill, current => fillAfter(current, e.context, false))",
+    "from": "compactsAt ?? e.context.window), true)",
+    "to": "compactsAt ?? e.context.window), false)",
     "why": "a measurement with no fill keeps the one a resume told"
   },
   {

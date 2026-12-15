@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, Timer } from 'claude-code'
+import type { EngineInterface, Register, SessionContextUsage, Timer } from 'claude-code'
 
 import type { Preferences } from '../types'
 import { reasonOf } from './failure'
@@ -25,7 +25,7 @@ import type { Words } from './preferences'
 import { compactShare, runsOf, short, warningShown } from './readout'
 import { placed } from './slots'
 import { TEXT } from './text'
-import { effortStarted, fillAfter, fillAtStart, isTimed, modelAsked, modelNamed, speedAfter } from './usage'
+import { effortStarted, fillAfter, fillAtStart, fillOf, isTimed, modelAsked, modelNamed, speedAfter } from './usage'
 
 const PANE = 'bar-context'
 const EVERY_MS = 15_000
@@ -148,15 +148,27 @@ const nameModel = async ($: EngineInterface, id?: string) => {
   await update($, model, current => modelNamed(current, known))
 }
 
+// The usage with the window the conversation compacts at, the one /context
+// and the status line measure the fill against: smaller than the model's
+// where an auto-compact window is set. Its summary is counted locally, a few
+// milliseconds, and asks the API nothing.
+const usageNow = ($: EngineInterface) =>
+  $.session.usage({ breakdown: 'summary' }).catch(orElse($, "reading the session's usage", undefined))
+
+// The fill of `context` in the window the conversation compacts at; the
+// model's where the breakdown tells none, as before a session is bound.
+const filledIn = (context: SessionContextUsage) =>
+  fillOf(context.tokens, context.breakdown?.rawMaxTokens ?? context.window)
+
 // The window and the prompt cache as the engine has them now, and what the
 // session has cost. Until the first response of a resumed session the window
 // has no fill, and at the start the one the resume told is kept; after a
 // compaction none is right, and the call drops it.
 const measure = async ($: EngineInterface, moment: 'start' | 'compaction') => {
-  const usage = await $.session.usage().catch(orElse($, "reading the session's usage", undefined))
+  const usage = await usageNow($)
 
   if (usage !== undefined) {
-    await update($, fill, current => fillAfter(current, usage.context, moment === 'start'))
+    await update($, fill, current => fillAfter(current, filledIn(usage.context), moment === 'start'))
     await update($, cost, () => usage.cost?.usd ?? null)
     await update($, promptCache, kept => cacheTold(usage.promptCache, kept))
   }
@@ -344,7 +356,10 @@ export const register: Register = on => {
   // The cost is the ledger's total, which the measurement carries as it grows,
   // and the prompt cache moves with each request.
   on('session.measure', async ($, e, next) => {
-    await update($, fill, current => fillAfter(current, e.context, true))
+    // The measurement tells the model's window; the usage, the one it compacts at.
+    const compactsAt = (await usageNow($))?.context.breakdown?.rawMaxTokens
+
+    await update($, fill, current => fillAfter(current, fillOf(e.context.tokens, compactsAt ?? e.context.window), true))
     await update($, cost, () => e.cost?.usd ?? null)
     await update($, promptCache, kept => cacheTold(e.promptCache, kept))
 
@@ -379,8 +394,7 @@ export const register: Register = on => {
     // left, until a response of this session reports it; none for one that
     // starts, or starts over.
     const window =
-      (await read($, fill))?.window ??
-      (await $.session.usage().catch(orElse($, "reading the session's usage", undefined)))?.context.window
+      (await read($, fill))?.window ?? (await usageNow($).then(usage => usage && filledIn(usage.context).window))
     const tokens = isResumed ? e.context_tokens : undefined
 
     await update($, fill, current => fillAtStart(current, tokens, window))
