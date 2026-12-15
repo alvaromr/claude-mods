@@ -25,6 +25,10 @@ export const DEFAULTS: Preferences = {
   paceMidFrom: 95,
   paceHighFrom: 120,
   paceFast: 125,
+  notifySession: false,
+  notifyWeek: false,
+  notifySessionFrom: 90,
+  notifyWeekFrom: 90,
 }
 
 export type Flag = { [K in keyof Preferences]: Preferences[K] extends boolean ? K : never }[keyof Preferences]
@@ -66,6 +70,11 @@ export const COUNTS: [Count, string, number, number][] = [
   ['paceMidFrom', TEXT.paceMidFrom, 0, 1000],
   ['paceHighFrom', TEXT.paceHighFrom, 0, 1000],
   ['paceFast', TEXT.paceFast, 100, 1000],
+]
+// Each window's notification: its switch and the share used it is raised at.
+export const NOTIFICATIONS: [Flag, string, (typeof COUNTS)[number]][] = [
+  ['notifySession', TEXT.notifySession, ['notifySessionFrom', TEXT.notifySessionFrom, 1, 100]],
+  ['notifyWeek', TEXT.notifyWeek, ['notifyWeekFrom', TEXT.notifyWeekFrom, 1, 100]],
 ]
 // What a field does, drawn dim under it.
 export const NOTES: Partial<Record<Count, string>> = {

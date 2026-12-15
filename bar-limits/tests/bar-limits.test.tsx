@@ -75,22 +75,48 @@ const stage = (on: On, isResumed = false, broken: 'unreadable' | 'unwritable' | 
     hasWindows: !isResumed,
     /** The slots of other mods in the footer, as drawn beneath this one's, in the order drawn. */
     slots: [] as { key: string; label: string }[],
+    /** Whether the terminal window has the focus, as the engine tells it. */
+    focus: 'blurred' as 'focused' | 'blurred' | 'unknown',
+    /** The notifications of the system raised, title and text. */
+    notified: [] as { title?: string; text: string }[],
+    /** Why the engine raises no notification: none, it raises each. */
+    unnotified: null as 'no-channel' | null,
+    /** What another session writes to the store, by key, just before this one's next conditional write there. */
+    rival: {} as Record<string, unknown>,
   }
 
   const clock = mock.clock(on, { now: NOW })
 
   if (broken === 'unreadable' || broken === 'unwritable') {
     on('store.get', (_, e) =>
-      broken === 'unreadable' ? { deny: 'store down' } : { value: e.key === 'settings:/repo' ? {} : undefined },
+      broken === 'unreadable'
+        ? { deny: 'store down' }
+        : { value: e.key === 'settings:/repo' ? {} : undefined, version: e.isVersioned ? 0 : undefined },
     )
     on('store.set', () => (broken === 'unwritable' ? { deny: 'store down' } : { value: undefined }))
     on('store.delete', () => (broken === 'unwritable' ? { deny: 'store down' } : { value: undefined }))
   } else {
-    on('store.get', (_, e) => ({ value: saved[e.key] }))
-    on('store.set', (_, e) => {
-      saved[e.key] = e.value
+    // A key's version counts its writes, as the engine's does.
+    const versions: Record<string, number> = {}
 
-      return { value: undefined }
+    on('store.get', (_, e) => ({ value: saved[e.key], version: e.isVersioned ? (versions[e.key] ?? 0) : undefined }))
+    on('store.set', (_, e) => {
+      if (e.ifVersion !== undefined && e.key in world.rival) {
+        saved[e.key] = world.rival[e.key]
+        versions[e.key] = (versions[e.key] ?? 0) + 1
+        Reflect.deleteProperty(world.rival, e.key)
+      }
+
+      const version = versions[e.key] ?? 0
+
+      if (e.ifVersion !== undefined && e.ifVersion !== version) {
+        return { value: { isSet: false, version } }
+      }
+
+      saved[e.key] = e.value
+      versions[e.key] = version + 1
+
+      return { value: e.ifVersion === undefined ? undefined : { isSet: true, version: version + 1 } }
     })
     on('store.delete', (_, e) => {
       Reflect.deleteProperty(saved, e.key)
@@ -108,6 +134,13 @@ const stage = (on: On, isResumed = false, broken: 'unreadable' | 'unwritable' | 
     return next(e)
   })
   on('ui.log', (_, e) => (logged.push(e.text), { value: undefined }))
+  on('state.get', { plugin: 'engine', key: 'focus' }, () => ({ value: { value: world.focus, version: 0 } }))
+  on('ui.notify', (_, e) => {
+    if (world.unnotified !== null) return { value: { isSent: false, reason: world.unnotified } }
+    world.notified.push({ title: e.title, text: e.text })
+
+    return { value: { isSent: true, channel: 'terminal_bell' } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.usage', () => ({
     value: { startedAt: NOW, context: { window: 200_000 }, rateLimits: world.hasWindows ? windows : [] },
@@ -887,6 +920,8 @@ test('a label of 1 to 24 characters, a color of three or six digits or a name, t
   expect(await refusals('midFrom', ['0', '100'])).toBe(0)
   expect(await refusals('paceFast', ['99', '1001'])).toBe(2)
   expect(await refusals('paceFast', ['100', '1000'])).toBe(0)
+  expect(await refusals('notifySessionFrom', ['0', '101'])).toBe(2)
+  expect(await refusals('notifyWeekFrom', ['1', '100'])).toBe(0)
   await pane.unmount()
   await footer.unmount()
 })
@@ -996,5 +1031,103 @@ test('saved globally, the settings are every project’s, and the project’s ow
   expect(await note()).toBeUndefined()
   await pane.press({ key: 'save-global' })
   expect(await note()).toBeDefined()
+  await pane.unmount()
+})
+
+/** A response that reports the session's window at `session`% and the week's at `week`%. */
+const measure = ($: Engine, it: ReturnType<typeof stage>, session: number, week = 19.4, resetsAt = RESETS) =>
+  $.session.measure({
+    context: { window: 200_000 },
+    rateLimits: [
+      { kind: 'five_hour', percentUsed: session, resetsAt },
+      { ...it.sevenDay, kind: 'seven_day', percentUsed: week },
+    ],
+    changed: ['rateLimits'],
+  })
+const RESETS = '2026-10-22T12:00:00Z'
+
+test('a notification, off until turned on, tells once a window that its share used reached the threshold set, while the terminal has not the focus', async ($, on) => {
+  const it = stage(on)
+
+  await begin($, it)
+  await measure($, it, 95, 95)
+  expect(it.world.notified).toEqual([])
+
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  expect((await pane.find({ type: 'Button', key: 'notifySession' }))?.text).toBe('□ Sesión (5 h)')
+  await pane.press({ key: 'notifySession' })
+  expect((await pane.find({ type: 'Button', key: 'notifySession' }))?.text).toBe('■ Sesión (5 h)')
+  await pane.input({ key: 'notifySessionFrom', text: '80' })
+  await pane.press({ key: 'save-global' })
+  expect(it.saved.settings).toMatchObject({ notifySession: true, notifySessionFrom: 80, notifyWeek: false })
+
+  // With the terminal in front, the line shows it.
+  it.world.focus = 'focused'
+  await measure($, it, 85)
+  expect(it.world.notified).toEqual([])
+
+  // Away, under the threshold nothing; at it, once in the window.
+  it.world.focus = 'blurred'
+  await measure($, it, 79)
+  expect(it.world.notified).toEqual([])
+  await measure($, it, 85)
+  await measure($, it, 90)
+  expect(it.world.notified).toEqual([
+    { title: 'Límites · Sesión (5 h)', text: 'Llevas el 85% del límite; se reinicia en 3h53m.' },
+  ])
+
+  // The next window is told of again; the week, once turned on, too, where the terminal does not say.
+  it.world.focus = 'unknown'
+  await measure($, it, 81, 19.4, '2026-10-22T17:00:00Z')
+  await pane.press({ key: 'notifyWeek' })
+  await measure($, it, 81, 92, '2026-10-22T17:00:00Z')
+  expect(it.world.notified.slice(1)).toEqual([
+    { title: 'Límites · Sesión (5 h)', text: 'Llevas el 81% del límite; se reinicia en 8h53m.' },
+    { title: 'Límites · Semana (7 d)', text: 'Llevas el 92% del límite; se reinicia en 1d6h.' },
+  ])
+  await pane.unmount()
+})
+
+test('a window another session told of first is not told again', async ($, on) => {
+  const it = stage(on)
+
+  await begin($, it)
+  it.saved.settings = { notifySession: true }
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  // Told before this session read the store.
+  it.saved.notified = { five_hour: RESETS }
+  await measure($, it, 95)
+  expect(it.world.notified).toEqual([])
+
+  // Told between this session's read and its write.
+  it.world.rival.notified = { five_hour: '2026-10-22T17:00:00Z' }
+  await measure($, it, 95, 19.4, '2026-10-22T17:00:00Z')
+  expect(it.world.notified).toEqual([])
+})
+
+test('a notification that cannot be raised says why in the debug log', async ($, on) => {
+  const it = stage(on)
+
+  await begin($, it)
+  it.saved.settings = { notifySession: true }
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  it.world.unnotified = 'no-channel'
+  await measure($, it, 95)
+  expect(it.logged).toContain('notifying the five_hour limit failed: no-channel')
+})
+
+test('a store that cannot keep what was told of notifies of nothing, and says why in the debug log', async ($, on) => {
+  const it = stage(on, false, 'unwritable')
+
+  await begin($, it)
+
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  await pane.press({ key: 'notifySession' })
+  await measure($, it, 95)
+  expect(it.world.notified).toEqual([])
+  expect(it.logged).toContain('notifying the limits failed: bar-limits: $.store.set: store down')
   await pane.unmount()
 })

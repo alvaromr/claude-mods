@@ -946,5 +946,167 @@
     "from": "typeof limit.resets_at === 'string' && ",
     "to": "",
     "why": "a model reset that is no text is none"
+  },
+  {
+    "file": "hooks/preferences.ts",
+    "from": "notifySession: false,",
+    "to": "notifySession: true,",
+    "why": "no window notifies until the person turns it on"
+  },
+  {
+    "file": "hooks/preferences.ts",
+    "from": "notifyWeek: false,",
+    "to": "notifyWeek: true,",
+    "why": "no window notifies until the person turns it on"
+  },
+  {
+    "file": "hooks/preferences.ts",
+    "from": "['notifySessionFrom', TEXT.notifySessionFrom, 1, 100]",
+    "to": "['notifySessionFrom', TEXT.notifySessionFrom, 0, 100]",
+    "why": "a threshold of 0% would notify of every window"
+  },
+  {
+    "file": "hooks/preferences.ts",
+    "from": "['notifyWeekFrom', TEXT.notifyWeekFrom, 1, 100]",
+    "to": "['notifyWeekFrom', TEXT.notifyWeekFrom, 1, 99]",
+    "why": "a threshold can be the whole limit"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "{ kind: 'seven_day', isOn: 'notifyWeek', from: 'notifyWeekFrom', name: TEXT.showWeek },",
+    "to": "{ kind: 'seven_day', isOn: 'notifyWeek', from: 'notifySessionFrom', name: TEXT.showWeek },",
+    "why": "each window has its own threshold"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "{ kind: 'five_hour', isOn: 'notifySession', from: 'notifySessionFrom', name: TEXT.showSession },",
+    "to": "{ kind: 'five_hour', isOn: 'notifyWeek', from: 'notifySessionFrom', name: TEXT.showSession },",
+    "why": "each window has its own switch"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "const SAME_WINDOW_MS = 3_600_000",
+    "to": "const SAME_WINDOW_MS = 0",
+    "why": "a reset time that drifts between readings is the same window"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "const SAME_WINDOW_MS = 3_600_000",
+    "to": "const SAME_WINDOW_MS = 18_000_001",
+    "why": "the next window, five hours on, is told of again"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "Object.entries(held).filter(([, resetsAt]) => typeof resetsAt === 'string')",
+    "to": "Object.entries(held)",
+    "why": "what the store holds of another kind tells of no window"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "typeof held === 'object' && held !== null",
+    "to": "typeof held === 'object'",
+    "why": "a store that holds nothing tells of no window"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "limit.percentUsed >= s[from]",
+    "to": "limit.percentUsed > s[from]",
+    "why": "a window is due once it reaches its threshold"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "        s[isOn] &&\n",
+    "to": "",
+    "why": "a window whose notification is off is never due"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "(last === undefined || !isSameWindow(last, limit))",
+    "to": "true",
+    "why": "a window is told of once"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "told === keyOf(limit) || ",
+    "to": "",
+    "why": "a window with no reset time is told of once"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "...toldOf(told),\n",
+    "to": "",
+    "why": "what one window told keeps the other's"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "Math.floor(limit.percentUsed),",
+    "to": "Math.round(limit.percentUsed),",
+    "why": "the share used is said as the line shows it, rounded down"
+  },
+  {
+    "file": "hooks/alarms.ts",
+    "from": "Number.isNaN(resetsAt) ? undefined : ",
+    "to": "",
+    "why": "a window with no reset time says none"
+  },
+  {
+    "file": "hooks/text.ts",
+    "from": "`Llevas el ${percent}% del límite; se reinicia en ${left}.`",
+    "to": "`Llevas el ${percent}% del límite.`",
+    "why": "the notification says when the window resets"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "    await alarm($, windowsOf(e.rateLimits))\n",
+    "to": "",
+    "why": "a response's windows are what is notified of"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "(await $.state.get(FOCUS)).value === 'focused'",
+    "to": "false",
+    "why": "with the terminal in front, the line shows it"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "const due = dueOf(found, s, held.value)",
+    "to": "const due = dueOf(found, s, {})",
+    "why": "a window another session told of is not told again"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "{ ifVersion: held.version })).isSet",
+    "to": "{ ifVersion: held.version }))",
+    "why": "a window another session told of meanwhile is not told again"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "toldAfter(held.value, due)",
+    "to": "toldAfter({}, [])",
+    "why": "what was told of is kept"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "const sent = await $.ui.notify(text, { title })",
+    "to": "const sent = await $.ui.notify(text, {})",
+    "why": "the notification's title names the mod and the window"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "if (!sent.isSent) {",
+    "to": "if (false as boolean) {",
+    "why": "a notification that cannot be raised says why"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "orElse($, 'notifying the limits', undefined)(failure)",
+    "to": "void failure",
+    "why": "a store that cannot keep what was told of says why"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "{count(from)}",
+    "to": "",
+    "why": "the pane sets each window's threshold"
   }
 ]

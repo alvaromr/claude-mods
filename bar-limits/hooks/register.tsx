@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Limit, Preferences } from '../types'
+import { dueOf, noticeOf, toldAfter } from './alarms'
 import { reasonOf } from './failure'
 import { modelsOf, windowsOf } from './limits'
 import {
@@ -11,6 +12,7 @@ import {
   DEFAULTS,
   LABELS,
   NOTES,
+  NOTIFICATIONS,
   PARTS,
   WINDOWS,
   asColor,
@@ -64,6 +66,50 @@ const remember = async ($: Engine, found: Limit[]) => {
   if (found.length > 0) {
     await update($, limits, () => found)
     await $.store.set('limits', found).catch(orElse($, 'keeping the last reading', undefined))
+  }
+}
+
+// The engine's own value: whether the terminal window has the focus.
+const FOCUS = { plugin: 'engine', key: 'focus' } as const
+
+/**
+ * Each window whose share used reached the threshold set for it is a
+ * notification of the system while the terminal has not the focus, once a
+ * window: the store keeps which were told of, for every session, and the one
+ * session that writes it first tells. One that cannot be raised, or a store
+ * that cannot say, says why in the debug log.
+ */
+const alarm = async ($: Engine, found: Limit[]) => {
+  const s = await read($, settings)
+
+  // Settled before the store is read, as a versioned read may write.
+  if (dueOf(found, s, {}).length === 0 || (await $.state.get(FOCUS)).value === 'focused') {
+    return
+  }
+
+  try {
+    const held = await $.store.get('notified', { isVersioned: true })
+    const due = dueOf(found, s, held.value)
+
+    if (
+      due.length === 0 ||
+      !(await $.store.set('notified', toldAfter(held.value, due), { ifVersion: held.version })).isSet
+    ) {
+      return
+    }
+
+    const now = await $.clock.now()
+
+    for (const limit of due) {
+      const { title, text } = noticeOf(limit, now)
+      const sent = await $.ui.notify(text, { title })
+
+      if (!sent.isSent) {
+        $.ui.log(`notifying the ${limit.kind} limit failed: ${sent.reason}`, { to: 'debug' })
+      }
+    }
+  } catch (failure) {
+    orElse($, 'notifying the limits', undefined)(failure)
   }
 }
 
@@ -308,6 +354,7 @@ export const register: Register = on => {
 
   on('session.measure', async ($, e, next) => {
     await remember($, windowsOf(e.rateLimits))
+    await alarm($, windowsOf(e.rateLimits))
 
     if (e.changed.includes('rateLimits')) {
       void fetchModels($)
@@ -454,6 +501,16 @@ export const register: Register = on => {
             <Box key={`note.${field[0]}`} flexDirection="column" paddingTop={1}>
               {count(field)}
               <Text dimColor>{NOTES[field[0]]}</Text>
+            </Box>
+          ))}
+        </Box>
+        <Box flexDirection="column">
+          {heading(TEXT.notifications)}
+          <Text dimColor>{TEXT.notificationsNote}</Text>
+          {NOTIFICATIONS.map(([key, label, from]) => (
+            <Box key={`notify.${key}`} flexDirection="column">
+              {switches([[key, label]])}
+              {count(from)}
             </Box>
           ))}
         </Box>

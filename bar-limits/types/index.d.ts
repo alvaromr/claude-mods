@@ -41,6 +41,15 @@ export type Preferences = {
   paceHighFrom: number
   /** Share used over share of the window elapsed, ×100: at or above, it runs out early. */
   paceFast: number
+  /**
+   * A notification of the system once the session's, or the week's, share used
+   * reaches `notifySessionFrom`, or `notifyWeekFrom`: once a window, while the
+   * terminal has not the focus.
+   */
+  notifySession: boolean
+  notifyWeek: boolean
+  notifySessionFrom: number
+  notifyWeekFrom: number
 }
 
 /**

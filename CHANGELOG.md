@@ -8,6 +8,9 @@ entry names its mod.
 
 ### Added
 
+- `bar-limits`: a notification of the system tells you, once a window, that the session's or the week's use reached
+  the percentage you set for it (90% unless you change it), while the terminal has not the focus. Each is turned on
+  in the pane's new «Notificaciones» group; off until you turn it on.
 - `ui-companion`: each mode can also tell what it writes in a notification of the system while the terminal has not
   the focus, with the pane's new «notificar» row; off until you turn it on.
 

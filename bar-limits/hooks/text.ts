@@ -49,6 +49,17 @@ export const TEXT = {
   pace: 'Ritmo',
   paceNote:
     'Ritmo: el % del límite gastado frente al % del tiempo pasado. 100% es el ritmo justo, el que agota el límite justo al reiniciarse; 30% gastado con 20% del tiempo pasado es un 150%.',
+  notifications: 'Notificaciones',
+  notificationsNote:
+    'Una notificación del sistema cuando el uso llega al umbral, una vez por ventana, si la terminal no tiene el foco.',
+  notifySession: 'Sesión (5 h)',
+  notifyWeek: 'Semana (7 d)',
+  notifySessionFrom: 'Sesión desde (%)',
+  notifyWeekFrom: 'Semana desde (%)',
+  notice: (percent: number, left: string | undefined) =>
+    left === undefined
+      ? `Llevas el ${percent}% del límite.`
+      : `Llevas el ${percent}% del límite; se reinicia en ${left}.`,
   saveProject: 'Guardar para este proyecto',
   saveGlobal: 'Guardar como globales',
   forgetProject: 'Olvidar los del proyecto',
