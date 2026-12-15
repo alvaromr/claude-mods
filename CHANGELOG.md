@@ -24,13 +24,18 @@ entry names its mod.
 
 ### Fixed
 
+- `ui-linkify`: a path named at a line, «src/app.ts:3» or `` `src/app.ts:3` ``, opens at that line again when Claude
+  Code's own click shows it beside the chat; ui-linkify's link opened the file at its top.
+
+## [bar-context 0.5.1] - 2026-12-15
+
+### Fixed
+
 - `bar-context`: the context's share is of the window the conversation compacts at, as `/context` and the status line
   measure it since Claude Code 2.1.336, and its tokens read over that window, «(200k/400k)». With the auto-compact
   window of about 400k that Claude Code sets on most models of a million tokens, the row showed a share of the
   million: the conversation compacted at about 40%, so the medium and high colors and the button that compacts,
   from 65%, never showed.
-- `ui-linkify`: a path named at a line, «src/app.ts:3» or `` `src/app.ts:3` ``, opens at that line again when Claude
-  Code's own click shows it beside the chat; ui-linkify's link opened the file at its top.
 
 ## [ui-declutter 0.4.0] - 2026-12-15
 
