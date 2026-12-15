@@ -8,14 +8,19 @@ entry names its mod.
 
 ### Added
 
-- `ui-linkify`: a click on a pasted picture, under its prompt or in the box above it, opens its original, as its
-  `[Image #n]` does.
 - `pet`: the bubble shows at its foot, on every tab, the usage limits bar-limits shows: the session's, the week's and
   each model's (Fable), each a bar filled to the share used, with its pace and time to reset, and a rhombus where the
   time of its window is, filled in red when spent fast. A click on their title folds them to one line with each
   share, and the pet remembers it. Each is hidden on its own in Ajustes, under «Límites de uso».
 - `pet`: Ajustes' new «Abrirlo» lets only a click on the pet open and close the bubble; «Por sí solo», as until now,
   unless you change it.
+
+## [ui-linkify 0.8.0] - 2026-12-15
+
+### Added
+
+- `ui-linkify`: a click on a pasted picture, under its prompt or in the box above it, opens its original, as its
+  `[Image #n]` does.
 
 ### Fixed
 
