@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [ui-declutter 0.4.0] - 2026-12-15
+
 ### Added
 
 - `ui-declutter`: an option, `neverFold`, lists the tools whose calls are never folded nor counted, by their exact
