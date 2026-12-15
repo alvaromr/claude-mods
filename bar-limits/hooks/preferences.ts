@@ -73,8 +73,8 @@ export const COUNTS: [Count, string, number, number][] = [
 ]
 // Each window's notification: its switch and the share used it is raised at.
 export const NOTIFICATIONS: [Flag, string, (typeof COUNTS)[number]][] = [
-  ['notifySession', TEXT.notifySession, ['notifySessionFrom', TEXT.notifySessionFrom, 1, 100]],
-  ['notifyWeek', TEXT.notifyWeek, ['notifyWeekFrom', TEXT.notifyWeekFrom, 1, 100]],
+  ['notifySession', TEXT.showSession, ['notifySessionFrom', TEXT.notifySessionFrom, 1, 100]],
+  ['notifyWeek', TEXT.showWeek, ['notifyWeekFrom', TEXT.notifyWeekFrom, 1, 100]],
 ]
 // What a field does, drawn dim under it.
 export const NOTES: Partial<Record<Count, string>> = {

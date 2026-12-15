@@ -52,8 +52,6 @@ export const TEXT = {
   notifications: 'Notificaciones',
   notificationsNote:
     'Una notificación del sistema cuando el uso llega al umbral, una vez por ventana, si la terminal no tiene el foco.',
-  notifySession: 'Sesión (5 h)',
-  notifyWeek: 'Semana (7 d)',
   notifySessionFrom: 'Sesión desde (%)',
   notifyWeekFrom: 'Semana desde (%)',
   notice: (percent: number, left: string | undefined) =>
