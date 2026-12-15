@@ -60,8 +60,15 @@ const stage = (
     /** What the session has cost in dollars; none where the engine keeps no ledger. */
     cost: undefined as number | undefined,
     /** A request of the main conversation to that model, read to its end. */
-    step: async (model = 'claude-opus-5-5') => {
-      const stream = $.turn.step({ turnId: 't1', index: 0, model, effort: 'xhigh', messageCount: 1 })
+    step: async (model = 'claude-opus-5-5', agentId?: string) => {
+      const stream = $.turn.step({
+        turnId: 't1',
+        index: 0,
+        model,
+        effort: 'xhigh',
+        messageCount: 1,
+        ...(agentId === undefined ? {} : { agentId }),
+      })
 
       let next = await stream.next()
 
@@ -246,6 +253,10 @@ test('the model shown is the one switched to, before the session has it, and the
 
   // A switch no event told of: the next request's model.
   await it.step('claude-sonnet-5-5')
+  expect((await texts(footer))[1]).toMatch(/^Sonnet 5\.5 xhigh · /)
+
+  // A subagent's request runs on its own model, not the conversation's.
+  await it.step('claude-haiku-5-5', 'agent-1')
   expect((await texts(footer))[1]).toMatch(/^Sonnet 5\.5 xhigh · /)
   await footer.unmount()
 })
