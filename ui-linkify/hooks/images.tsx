@@ -13,8 +13,10 @@ import {
 import type { Pasted } from './image-sources'
 import { altOf, bandRoom, cells, isLarger, pictureOf, resendAt, roomIn, shrunk, thumbnailSize } from './pictures'
 import type { Picture } from './pictures'
+import { exitFailure, reasonOf } from './reason'
 import { isAfterPause, isBack, isInferred, marked, staggerOf } from './resend'
 import { orElse, shown } from './settings'
+import { TEXT } from './text'
 
 // Every pasted image of the session by its number, null for one that cannot be
 // drawn (not a PNG, or not found yet): a row is drawn again on each resize and scroll.
@@ -284,6 +286,45 @@ const readyPictures = ($: EngineInterface, numbers: number[], tries = 1) => {
  */
 export const imageLinks = (text: string): Span[] => imageSpans(text, n => originals.get(n))
 
+// Opens an original as the system opens a file of its kind; one that cannot be opened says why.
+const openOriginal = async ($: EngineInterface, path: string) => {
+  try {
+    const { exitCode, stderr } = await $.process.run(['open', path])
+    const failure = exitFailure('open', exitCode, stderr)
+
+    if (failure !== undefined) {
+      throw new Error(failure)
+    }
+  } catch (error) {
+    $.ui.toast(TEXT.notOpened(reasonOf(error)))
+  }
+}
+
+/**
+ * A picture, in its frame, as a card a press on opens its original with, as
+ * its `[Image #n]` does; as it is while its original is not known. The
+ * terminal keeps a column at a card's left, which `indent` gives back.
+ */
+const openable = (
+  $: EngineInterface,
+  { Button }: Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Button'>,
+  n: number,
+  framed: JSX.Element,
+) => {
+  const original = originals.get(n)
+
+  return original == null
+    ? { indent: 0, drawn: framed }
+    : {
+        indent: 1,
+        drawn: (
+          <Button key={`open-${n}`} plain onPress={() => void openOriginal($, original)}>
+            {framed}
+          </Button>
+        ),
+      }
+}
+
 // The Images whose last blit sent the marked bytes, by site and key; a redraw
 // draws the picture as it is again.
 const isMarked = new Set<string>()
@@ -408,11 +449,18 @@ export const registerImages = (on: On) => {
           orElse($, 'sending a picture again', undefined),
         )
 
+      const { indent, drawn: card } = openable(
+        $,
+        { Button },
+        picture.n,
+        <Box borderStyle="round" borderDimColor>
+          <Image key={key} source={{ png: picture.png }} {...box} alt={altOf(picture.n)} />
+        </Box>,
+      )
+
       return (
-        <Box key={`frame-${picture.n}`} paddingLeft={2}>
-          <Box borderStyle="round" borderDimColor>
-            <Image key={key} source={{ png: picture.png }} {...box} alt={altOf(picture.n)} />
-          </Box>
+        <Box key={`frame-${picture.n}`} paddingLeft={2 - indent}>
+          {card}
           {/* Painted over the frame drawn before it, from this Box's edge, the
               indent included: its bottom edge is the row past the picture's. */}
           {s.resend && (
@@ -444,7 +492,7 @@ export const registerImages = (on: On) => {
     }
 
     const drawn = await next(e)
-    const { Box, Image } = $.ui.resolve(e)
+    const { Box, Button, Image } = $.ui.resolve(e)
     const numbers = e.props.hasSurvey ? [] : numbersIn((await $.prompt.read()).text)
     const found = numbers.length > 0 ? readyPictures($, numbers, BOX_TRIES) : []
 
@@ -466,7 +514,10 @@ export const registerImages = (on: On) => {
             const key = `draft-image-${picture.n}`
             drew(e.requestId, key, picture.png)
 
-            return (
+            return openable(
+              $,
+              { Button },
+              picture.n,
               <Box key={`draft-${picture.n}`} borderStyle="round" borderDimColor>
                 <Image
                   key={key}
@@ -474,8 +525,8 @@ export const registerImages = (on: On) => {
                   {...cells(picture, room, rowRoom)}
                   alt={altOf(picture.n)}
                 />
-              </Box>
-            )
+              </Box>,
+            ).drawn
           })}
         </Box>
       </Box>

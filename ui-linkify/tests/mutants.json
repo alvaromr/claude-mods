@@ -1936,5 +1936,47 @@
     "from": "focus === undefined || focus === 'unknown'",
     "to": "focus === 'unknown'",
     "why": "a focus the engine does not serve is inferred from the typing too"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "const { exitCode, stderr } = await $.process.run(['open', path])",
+    "to": "const { exitCode, stderr } = await $.process.run(['open', '-R', path])",
+    "why": "a press on a picture opens its original"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "const failure = exitFailure('open', exitCode, stderr)",
+    "to": "const failure = exitFailure('open', 0, stderr)",
+    "why": "an original that cannot be opened says so"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "$.ui.toast(TEXT.notOpened(reasonOf(error)))",
+    "to": "void error",
+    "why": "an original that cannot be opened says why"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "return original == null\n    ? { indent: 0, drawn: framed }",
+    "to": "return true\n    ? { indent: 0, drawn: framed }",
+    "why": "a picture whose original is known is a card that opens it"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "indent: 1,",
+    "to": "indent: 0,",
+    "why": "the column the terminal keeps at a card's left is the indent's"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "paddingLeft={2 - indent}",
+    "to": "paddingLeft={2}",
+    "why": "a card's picture stays where a plain one is"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "            return openable(\n",
+    "to": "            return ((_: unknown, __: unknown, ___: unknown, framed: JSX.Element) => ({ drawn: framed }))(\n",
+    "why": "a picture in the box opens its original too"
   }
 ]

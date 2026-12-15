@@ -11,6 +11,8 @@ entry names its mod.
 - `bar-limits`: a notification of the system tells you, once a window, that the session's or the week's use reached
   the percentage you set for it (90% unless you change it), while the terminal has not the focus. Each is turned on
   in the pane's new «Notificaciones» group; off until you turn it on.
+- `ui-linkify`: a click on a pasted picture, under its prompt or in the box above it, opens its original, as its
+  `[Image #n]` does.
 - `ui-companion`: each mode can also tell what it writes in a notification of the system while the terminal has not
   the focus, with the pane's new «notificar» row; off until you turn it on.
 

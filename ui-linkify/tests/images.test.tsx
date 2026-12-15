@@ -127,6 +127,9 @@ test('draws a pasted PNG under its prompt on the terminal, once it is looked up 
   const drawn = JSON.stringify(await ui.drawn())
 
   expect(await ui.find({ key: 'image-1' })).toBeDefined()
+  // Its original not found, the picture opens nothing.
+  expect(await ui.find({ key: 'open-1' })).toBeUndefined()
+  expect((await ui.find({ key: 'frame-1' }))?.props.paddingLeft).toBe(2)
   expect(drawn).toContain('"columns":20')
   expect(drawn).toContain('"rows":6')
   expect(drawn).toContain('mira esto [Image #1]')
@@ -197,6 +200,40 @@ test('the links of a prompt, tickets and images, are laid in the order of its te
       text: 'file:///tmp/claude-501/-p/abc/images/11.png[Image #11] y https://example.atlassian.net/browse/ABC-1ABC-1 sigue',
     }),
   ).toBeDefined()
+  await ui.unmount()
+})
+
+test('a press on a picture opens its original, as its [Image #n] does, and one that cannot be opened says why', async ($, on) => {
+  const opened: (readonly string[])[] = []
+  const toasts: string[] = []
+  let failure = ''
+  const clock = mock.clock(on)
+  holding(on, [[21, PNG]])
+  engineRow(on)
+  on('session.id', () => ({ value: 'abc' }))
+  on('process.run', (_, e) => {
+    if (e.argv[0] !== 'open') return ran('/tmp/claude-501/-p/abc/images\n21.png\n')
+    opened.push(e.argv)
+
+    return failure === '' ? ran('') : { value: { ...ran('').value, exitCode: 1, stderr: failure } }
+  })
+  on('fs.read', () => ({ value: { base64: PNG } }))
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
+
+  const ui = await said($, 'abre [Image #21]', 'terminal')
+  await clock.settle()
+
+  // The picture inside the card, as before.
+  expect(JSON.stringify((await ui.find({ type: 'Button', key: 'open-21' }))?.children)).toContain('image-21')
+  // The column the terminal keeps at a card's left is the indent's: the picture stays where it was.
+  expect((await ui.find({ key: 'frame-21' }))?.props.paddingLeft).toBe(1)
+  await ui.press({ key: 'open-21' })
+  expect(opened).toEqual([['open', '/tmp/claude-501/-p/abc/images/21.png']])
+  expect(toasts).toEqual([])
+
+  failure = 'The file /tmp/claude-501/-p/abc/images/21.png does not exist.\n'
+  await ui.press({ key: 'open-21' })
+  expect(toasts).toEqual(['No se ha abierto la imagen: The file /tmp/claude-501/-p/abc/images/21.png does not exist.'])
   await ui.unmount()
 })
 
@@ -429,6 +466,9 @@ test('draws an image pasted into the box above it, from its file, till it leaves
   await clock.settle()
 
   expect(await ui.find({ key: 'draft-image-5' })).toBeDefined()
+  // A press on it opens its original.
+  await ui.press({ key: 'open-5' })
+  expect(runs.at(-1)).toEqual(['open', '/tmp/claude-501/-p/abc/images/5.png'])
   expect(runs[0]).toContain('abc')
   expect(reads).toEqual(['/tmp/claude-501/-p/abc/images/5.png'])
 

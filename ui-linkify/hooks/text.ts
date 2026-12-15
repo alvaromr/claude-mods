@@ -42,6 +42,7 @@ export const TEXT = {
   copy: 'Copiar el comando',
   copied: 'Comando copiado',
   notCopied: (reason: string) => `No se ha copiado el comando: ${reason}`,
+  notOpened: (reason: string) => `No se ha abierto la imagen: ${reason}`,
   running: 'ejecutando…',
   exitCode: (code: number) => `salió con ${code}`,
   stopped: 'detenido',
