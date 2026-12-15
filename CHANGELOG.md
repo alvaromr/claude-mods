@@ -8,9 +8,6 @@ entry names its mod.
 
 ### Added
 
-- `bar-limits`: a notification of the system tells you, once a window, that the session's or the week's use reached
-  the percentage you set for it (90% unless you change it), while the terminal has not the focus. Each is turned on
-  in the pane's new «Notificaciones» group; off until you turn it on.
 - `ui-linkify`: a click on a pasted picture, under its prompt or in the box above it, opens its original, as its
   `[Image #n]` does.
 - `ui-companion`: each mode can also tell what it writes in a notification of the system while the terminal has not
@@ -26,6 +23,14 @@ entry names its mod.
 
 - `ui-linkify`: a path named at a line, «src/app.ts:3» or `` `src/app.ts:3` ``, opens at that line again when Claude
   Code's own click shows it beside the chat; ui-linkify's link opened the file at its top.
+
+## [bar-limits 0.5.0] - 2026-12-15
+
+### Added
+
+- `bar-limits`: a notification of the system tells you, once a window, that the session's or the week's use reached
+  the percentage you set for it (90% unless you change it), while the terminal has not the focus. Each is turned on
+  in the pane's new «Notificaciones» group; off until you turn it on.
 
 ## [bar-context 0.5.1] - 2026-12-15
 
