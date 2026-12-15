@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [pet 0.4.0] - 2026-12-15
+
 ### Added
 
 - `pet`: the bubble shows at its foot, on every tab, the usage limits bar-limits shows: the session's, the week's and
