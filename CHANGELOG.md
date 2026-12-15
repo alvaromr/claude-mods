@@ -23,6 +23,8 @@ entry names its mod.
   window of about 400k that Claude Code sets on most models of a million tokens, the row showed a share of the
   million: the conversation compacted at about 40%, so the medium and high colors and the button that compacts,
   from 65%, never showed.
+- `ui-linkify`: a path named at a line, «src/app.ts:3» or `` `src/app.ts:3` ``, opens at that line again when Claude
+  Code's own click shows it beside the chat; ui-linkify's link opened the file at its top.
 
 ## [ui-declutter 0.4.0] - 2026-12-15
 

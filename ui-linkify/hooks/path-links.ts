@@ -12,7 +12,9 @@ const JOINS = /[.,*_]/
 // The longest a bare path is looked for, so a long line costs a bounded number of checks.
 const LONGEST = 300
 // A line, and a column, after a path in a code span: `~/a/b.ts:12:3`.
-const LINE = /:\d+(?::\d+)?$/
+const LINE = /:(\d+)(?::\d+)?$/
+// A line after a bare path: /a/b.ts:12.
+const LINE_AFTER = /^:(\d+)/
 
 /** Whether a path exists, as the file system says it. */
 export type Exists = (path: string) => Promise<boolean>
@@ -30,8 +32,10 @@ export const fileUrl = (path: string) =>
     .map(part => encodeURIComponent(part).replace(/\(/g, '%28').replace(/\)/g, '%29'))
     .join('/')
 
-const link = (home: string, label: string, path: string) =>
-  `[${label.replace(/[[\]]/g, '\\$&')}](${fileUrl(absolute(home, path))})`
+// The line a path is named at goes in its link as `#L12`: Claude Code's own click
+// on a link opens the file beside the chat at that line, as on a plain path:line.
+const link = (home: string, label: string, path: string, line: string | undefined) =>
+  `[${label.replace(/[[\]]/g, '\\$&')}](${fileUrl(absolute(home, path))}${line === undefined ? '' : `#L${line}`})`
 
 // The path a code span holds, line and column aside, when it exists.
 const codedPath = async (exists: Exists, home: string, code: string) => {
@@ -83,14 +87,17 @@ export const linkPaths = async (exists: Exists, home: string, markdown: string) 
     if (code !== undefined) {
       const path = await codedPath(exists, home, code)
 
-      drawn += markdown.slice(at, found.index) + (path === undefined ? text : link(home, text, path))
+      drawn +=
+        markdown.slice(at, found.index) + (path === undefined ? text : link(home, text, path, LINE.exec(code)?.[1]))
       at = found.index + text.length
     } else if (isStart) {
       const path = await barePath(exists, home, markdown.slice(found.index))
 
       if (path !== undefined) {
-        drawn += markdown.slice(at, found.index) + link(home, path, path)
-        at = found.index + path.length
+        const end = found.index + path.length
+
+        drawn += markdown.slice(at, found.index) + link(home, path, path, LINE_AFTER.exec(markdown.slice(end))?.[1])
+        at = end
       }
     } else {
       drawn += markdown.slice(at, found.index) + text

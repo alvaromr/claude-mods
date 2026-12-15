@@ -52,7 +52,7 @@ test('links the paths that exist, bare or in a code span, and leaves the rest as
     ],
     [
       'Mira `/etc/hosts:12` y /etc/hosts, ya',
-      'Mira [`/etc/hosts:12`](file:///etc/hosts) y [/etc/hosts](file:///etc/hosts), ya',
+      'Mira [`/etc/hosts:12`](file:///etc/hosts#L12) y [/etc/hosts](file:///etc/hosts), ya',
     ],
     ['en ~/code/a (1).ts', 'en [~/code/a (1).ts](file:///Users/me/code/a%20%281%29.ts)'],
     ['«~/Downloads»', '«[~/Downloads](file:///Users/me/Downloads)»'],
@@ -69,7 +69,13 @@ test('links the paths that exist, bare or in a code span, and leaves the rest as
     ['ver /Users/me/Trailing ', 'ver /Users/me/Trailing '],
     ['abre /Users/me/a\nb', 'abre /Users/me/a\nb'],
     ['</etc/hosts>', '<[/etc/hosts](file:///etc/hosts)>'],
-    ['`/etc/hosts:12:3`', '[`/etc/hosts:12:3`](file:///etc/hosts)'],
+    ['`/etc/hosts:12:3`', '[`/etc/hosts:12:3`](file:///etc/hosts#L12)'],
+    // A bare path's line, which Claude Code's own click opens it at.
+    ['en /etc/hosts:12, ya', 'en [/etc/hosts](file:///etc/hosts#L12):12, ya'],
+    ['en /etc/hosts:12:3', 'en [/etc/hosts](file:///etc/hosts#L12):12:3'],
+    ['en /etc/hosts: mira', 'en [/etc/hosts](file:///etc/hosts): mira'],
+    ['en /etc/hosts:x12', 'en [/etc/hosts](file:///etc/hosts):x12'],
+    ['en /etc/hosts a las 10:30', 'en [/etc/hosts](file:///etc/hosts) a las 10:30'],
     ['ver ~/b[1].txt', 'ver [~/b\\[1\\].txt](file:///Users/me/b%5B1%5D.txt)'],
     ['ver ~/dir /sub ok', 'ver [~/dir /sub](file:///Users/me/dir%20/sub) ok'],
   ]

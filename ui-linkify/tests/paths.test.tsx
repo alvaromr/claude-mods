@@ -35,7 +35,7 @@ const CASES: readonly (readonly [written: string, drawn: string])[] = [
   ],
   [
     'Mira `/etc/hosts:12` y /etc/hosts, ya',
-    'Mira [`/etc/hosts:12`](file:///etc/hosts) y [/etc/hosts](file:///etc/hosts), ya',
+    'Mira [`/etc/hosts:12`](file:///etc/hosts#L12) y [/etc/hosts](file:///etc/hosts), ya',
   ],
   ['en ~/code/a (1).ts', 'en [~/code/a (1).ts](file:///Users/me/code/a%20%281%29.ts)'],
   ['«~/Downloads»', '«[~/Downloads](file:///Users/me/Downloads)»'],
@@ -52,7 +52,7 @@ const CASES: readonly (readonly [written: string, drawn: string])[] = [
   ['ver /Users/me/Trailing ', 'ver /Users/me/Trailing '],
   ['abre /Users/me/a\nb', 'abre /Users/me/a\nb'],
   ['</etc/hosts>', '<[/etc/hosts](file:///etc/hosts)>'],
-  ['`/etc/hosts:12:3`', '[`/etc/hosts:12:3`](file:///etc/hosts)'],
+  ['`/etc/hosts:12:3`', '[`/etc/hosts:12:3`](file:///etc/hosts#L12)'],
   ['ver ~/b[1].txt', 'ver [~/b\\[1\\].txt](file:///Users/me/b%5B1%5D.txt)'],
   ['ver ~/dir /sub ok', 'ver [~/dir /sub](file:///Users/me/dir%20/sub) ok'],
 ]

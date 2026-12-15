@@ -85,15 +85,45 @@
   },
   {
     "file": "hooks/path-links.ts",
-    "from": "const LINE = /:\\d+(?::\\d+)?$/",
-    "to": "const LINE = /:\\d+$/",
+    "from": "const LINE = /:(\\d+)(?::\\d+)?$/",
+    "to": "const LINE = /:(\\d+)$/",
     "why": "a code span path may carry a line and a column"
   },
   {
     "file": "hooks/path-links.ts",
-    "from": "const LINE = /:\\d+(?::\\d+)?$/",
-    "to": "const LINE = /:\\d+x$/",
+    "from": "const LINE = /:(\\d+)(?::\\d+)?$/",
+    "to": "const LINE = /:(\\d+)x$/",
     "why": "a code span path may carry a line"
+  },
+  {
+    "file": "hooks/path-links.ts",
+    "from": "const LINE = /:(\\d+)(?::\\d+)?$/",
+    "to": "const LINE = /:\\d+(?::(\\d+))?$/",
+    "why": "a code span's link opens at its line, not its column"
+  },
+  {
+    "file": "hooks/path-links.ts",
+    "from": "const LINE_AFTER = /^:(\\d+)/",
+    "to": "const LINE_AFTER = /:(\\d+)/",
+    "why": "only a line right after a bare path is its"
+  },
+  {
+    "file": "hooks/path-links.ts",
+    "from": "${line === undefined ? '' : `#L${line}`}",
+    "to": "",
+    "why": "a path's link carries the line it is named at, which Claude Code's own click opens it at"
+  },
+  {
+    "file": "hooks/path-links.ts",
+    "from": "LINE.exec(code)?.[1]",
+    "to": "undefined",
+    "why": "a code span's link carries its line"
+  },
+  {
+    "file": "hooks/path-links.ts",
+    "from": "LINE_AFTER.exec(markdown.slice(end))?.[1]",
+    "to": "LINE_AFTER.exec(markdown.slice(at))?.[1]",
+    "why": "a bare path's line is the one after it"
   },
   {
     "file": "hooks/paths.tsx",
@@ -199,8 +229,8 @@
   },
   {
     "file": "hooks/path-links.ts",
-    "from": "      if (path !== undefined) {\n        drawn += markdown.slice(at, found.index) + link(home, path, path)",
-    "to": "      if (true) {\n        drawn += markdown.slice(at, found.index) + link(home, path as string, path as string)",
+    "from": "      if (path !== undefined) {\n        const end = found.index + path.length",
+    "to": "      if (true) {\n        const end = found.index + (path as string).length",
     "why": "a bare path that is not there is left as written"
   },
   {
