@@ -83,7 +83,3 @@ export const terminalArgv = (root: string, shell: string, command: string) => [
 /** What Claude is handed in place of the output of a command that had the terminal, which went to the screen alone. */
 export const terminalNote = (exitCode: number) =>
   `(Ran in the user’s terminal, handed to the command so it could ask for input: its output was not captured. Exit code: ${exitCode})`
-
-/** Why `pbcopy` failed, none when it exited well. */
-export const copyFailure = (exitCode: number, stderr: string) =>
-  exitCode === 0 ? undefined : stderr.trim() || `pbcopy: exit ${exitCode}`

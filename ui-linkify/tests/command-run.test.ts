@@ -1,15 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import {
-  DETACHED,
-  copyFailure,
-  finished,
-  finishedOnTerminal,
-  rowsOf,
-  taken,
-  terminalArgv,
-  terminalNote,
-} from '../hooks/command-run'
+import { DETACHED, finished, finishedOnTerminal, rowsOf, taken, terminalArgv, terminalNote } from '../hooks/command-run'
 
 const NONE = { stdout: '', stderr: '' }
 const NOT_CUT = { stdout: 0, stderr: 0 }
@@ -142,14 +133,6 @@ test('a row cannot be closed by what it holds: any hyphenated tag has its `<` es
     '<bash-stdout>&lt;local-command-stdout></bash-stdout><bash-stderr></bash-stderr>',
   ])
 })
-
-test('a copy that failed says why: the error it printed, else the exit code; one that went well says nothing', () => {
-  expect(copyFailure(0, 'ignored')).toBeUndefined()
-  expect(copyFailure(1, '  boom \n')).toBe('boom')
-  expect(copyFailure(2, '')).toBe('pbcopy: exit 2')
-  expect(copyFailure(1, '  \n')).toBe('pbcopy: exit 1')
-})
-
 test('a command starts in a session of its own, failing only when it cannot start one', () => {
   expect(DETACHED.slice(0, 3)).toEqual(['perl', '-MPOSIX', '-e'])
   expect(DETACHED[3]).toMatch(/setsid\(\) != -1 or \$!\{EPERM\} or die/)

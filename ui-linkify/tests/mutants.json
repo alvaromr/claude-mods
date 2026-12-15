@@ -1200,16 +1200,22 @@
     "why": "a finished command can be run again"
   },
   {
-    "file": "hooks/command-run.ts",
+    "file": "hooks/reason.ts",
     "from": "exitCode === 0 ? undefined :",
     "to": "true ? undefined :",
-    "why": "a copy that fails says so"
+    "why": "a program that fails says so"
   },
   {
-    "file": "hooks/command-run.ts",
-    "from": "stderr.trim() || `pbcopy: exit ${exitCode}`",
+    "file": "hooks/reason.ts",
+    "from": "stderr.trim() || `${program}: exit ${exitCode}`",
+    "to": "`${program}: exit ${exitCode}`",
+    "why": "a program that fails says why"
+  },
+  {
+    "file": "hooks/reason.ts",
+    "from": "`${program}: exit ${exitCode}`",
     "to": "`pbcopy: exit ${exitCode}`",
-    "why": "a copy that fails says why"
+    "why": "a program that fails is named"
   },
   {
     "file": "hooks/command-view.ts",

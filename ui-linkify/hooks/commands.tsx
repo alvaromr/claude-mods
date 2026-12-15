@@ -3,18 +3,9 @@ import type { EngineInterface, On, RenderNode } from 'claude-code'
 
 import type { Run } from '../types'
 import { partsOf } from './command-parts'
-import {
-  DETACHED,
-  copyFailure,
-  finished,
-  finishedOnTerminal,
-  rowsOf,
-  taken,
-  terminalArgv,
-  terminalNote,
-} from './command-run'
+import { DETACHED, finished, finishedOnTerminal, rowsOf, taken, terminalArgv, terminalNote } from './command-run'
 import { indentOf, outputOf, roomOf, rowOf } from './command-view'
-import { reasonOf } from './reason'
+import { exitFailure, reasonOf } from './reason'
 import { orElse, shown } from './settings'
 import { TEXT } from './text'
 
@@ -145,7 +136,7 @@ async function runInTerminal($: EngineInterface, id: string, command: string) {
 async function copyCommand($: EngineInterface, command: string) {
   try {
     const { exitCode, stderr } = await $.process.run(['pbcopy'], { stdin: command })
-    const failure = copyFailure(exitCode, stderr)
+    const failure = exitFailure('pbcopy', exitCode, stderr)
 
     if (failure !== undefined) {
       throw new Error(failure)
