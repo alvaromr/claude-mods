@@ -100,6 +100,12 @@ const stage = (
     notices,
     debugged,
     conversation: [PROMPT, ANSWER],
+    /** Whether the terminal window has the focus, as the engine tells it. */
+    focus: 'focused' as 'focused' | 'blurred' | 'unknown',
+    /** The native notifications raised, title and text. */
+    notified: [] as { title?: string; text: string }[],
+    /** Why the engine raises no notification: none, it raises each. */
+    unnotified: null as 'no-channel' | null,
     reply: '- Falta un test para el caso vacío.',
     /** How long the model takes to answer, in ms of the mocked clock. */
     latency: 0,
@@ -127,6 +133,7 @@ const stage = (
     return next(e)
   })
   // The test engine has no transcript to resume from: what a resume brings back is read until the mod writes it.
+  on('state.get', { plugin: 'engine', key: 'focus' }, () => ({ value: { value: world.focus, version: 0 } }))
   on('state.get', async (_, e, next) => {
     const restored = unwritten.get(e.key)
 
@@ -163,6 +170,12 @@ const stage = (
     lines.push(e.text)
 
     return { value: undefined }
+  })
+  on('ui.notify', (_, e) => {
+    if (world.unnotified !== null) return { value: { isSent: false, reason: world.unnotified } }
+    world.notified.push({ title: e.title, text: e.text })
+
+    return { value: { isSent: true, channel: 'terminal_bell' } }
   })
   on('session.messages', () => ({ value: world.conversation }))
   on('session.compact', () => world.compaction())
@@ -1095,6 +1108,66 @@ test("a mode's alert never shows, shows while minimized, or always, the pane ope
 
   await pane.unmount()
   await band.unmount()
+})
+
+test('a mode notifies what it writes while the terminal has not the focus, once turned on, and the choice is kept', async ($, on) => {
+  const { world, pane } = await opened($, on)
+
+  // Off by default: nothing is notified, the window away or not.
+  world.focus = 'blurred'
+  await world.turn()
+  expect(world.notified).toEqual([])
+  expect((await pane.find({ key: 'notifies' }))?.text).toBe('□ si la terminal no tiene el foco')
+
+  await pane.press({ key: 'notifies' })
+  expect((await pane.find({ key: 'notifies' }))?.text).toBe('■ si la terminal no tiene el foco')
+  await pane.press({ key: 'save-global' })
+  expect(world.stored.settings).toMatchObject({ setups: { vigilante: { notifies: true } } })
+
+  // With the window in front the note is read there: no notification.
+  world.focus = 'focused'
+  await world.turn()
+  expect(world.notified).toEqual([])
+
+  // Away, or where the terminal does not say, the note is notified under its heading.
+  world.focus = 'blurred'
+  world.reply = '- Ojo con el borrado.'
+  await world.turn()
+  world.focus = 'unknown'
+  world.reply = '- Y con la migración.'
+  await world.turn()
+  expect(world.notified).toEqual([
+    { title: 'companion · vigilante · nota 3', text: '- Ojo con el borrado.' },
+    { title: 'companion · vigilante · nota 4', text: '- Y con la migración.' },
+  ])
+
+  // A mode with nothing to say is not notified.
+  world.reply = '—'
+  await world.turn()
+  expect(world.notified).toHaveLength(2)
+
+  // Each mode has its own: the vigilante's turned off, the summary's on, its kept text notified under its name.
+  await pane.press({ key: 'notifies' })
+  await pane.press({ key: 'mode-resumen' })
+  await pane.press({ key: 'state' })
+  await pane.press({ key: 'notifies' })
+  world.notified = []
+  world.reply = '- Se habla del borrado.'
+  await world.turn()
+  expect(world.notified).toEqual([{ title: 'companion · resumen', text: '- Se habla del borrado.' }])
+
+  await pane.unmount()
+})
+
+test('a notification that cannot be raised says why in the debug log', async ($, on) => {
+  const { world, pane } = await opened($, on)
+
+  world.unnotified = 'no-channel'
+  world.focus = 'blurred'
+  await pane.press({ key: 'notifies' })
+  await world.turn()
+  expect(world.debugged).toContain('notifying the vigilante note failed: no-channel')
+  await pane.unmount()
 })
 
 test('the command turns it on and off', async ($, on) => {

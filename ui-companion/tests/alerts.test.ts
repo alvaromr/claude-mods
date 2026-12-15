@@ -1,10 +1,16 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Alert, AlertWhen, Mode, Setup } from '../types'
-import { afterOpening, afterReset, alertHeading, isWarnable, shownAlerts } from '../hooks/alerts'
+import { afterOpening, afterReset, alertHeading, isNotifiable, isWarnable, shownAlerts } from '../hooks/alerts'
 import { MODES, SETUPS } from '../hooks/modes'
 
-const setup = (alert: AlertWhen, isOn = true): Setup => ({ isOn, alert, model: 'sonnet', effort: 'auto' })
+const setup = (alert: AlertWhen, isOn = true): Setup => ({
+  isOn,
+  alert,
+  notifies: false,
+  model: 'sonnet',
+  effort: 'auto',
+})
 const setups = (alert: AlertWhen): Record<Mode, Setup> =>
   Object.fromEntries(MODES.map(each => [each, setup(alert)])) as Record<Mode, Setup>
 const alert = (mode: Mode, title: string = mode): Alert => ({ mode, title, text: `texto de ${mode}` })
@@ -19,6 +25,16 @@ test('what a mode on writes is warned of while minimized, or always, as its setu
 
 test('what a mode that is off writes is never warned of', () => {
   expect(isWarnable(setup('always', false), 'minimized')).toBe(false)
+})
+
+test('what a mode on writes is notified once turned on, while the terminal has not the focus or does not say', () => {
+  const notifying = (isOn = true): Setup => ({ ...setup('never', isOn), notifies: true })
+
+  expect(isNotifiable(notifying(), 'blurred')).toBe(true)
+  expect(isNotifiable(notifying(), 'unknown')).toBe(true)
+  expect(isNotifiable(notifying(), 'focused')).toBe(false)
+  expect(isNotifiable(setup('always'), 'blurred')).toBe(false)
+  expect(isNotifiable(notifying(false), 'blurred')).toBe(false)
 })
 
 test('the alerts drawn are the ones the setups show now, in the modes’ order', () => {

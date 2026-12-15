@@ -34,8 +34,12 @@ export type Alert = { mode: Mode; title: string; text: string; n?: number }
 /** When what a mode writes shows above the prompt: never, while the pane is put away, or always. */
 export type AlertWhen = 'never' | 'minimized' | 'always'
 
-/** A mode's own switch, when what it writes shows above the prompt, and the model and effort it asks. */
-export type Setup = { isOn: boolean; alert: AlertWhen; model: string; effort: Effort }
+/**
+ * A mode's own switch, when what it writes shows above the prompt, whether it
+ * raises a notification of it while the terminal has not the focus, and the
+ * model and effort it asks.
+ */
+export type Setup = { isOn: boolean; alert: AlertWhen; notifies: boolean; model: string; effort: Effort }
 
 /** The settings the pane sets, as they are saved for a project or for every project. */
 export type Preferences = {

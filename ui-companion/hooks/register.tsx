@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Alert, Mode, Preferences, Setup } from '../types'
-import { afterOpening, afterReset, alertHeading, isWarnable, shownAlerts } from './alerts'
+import { afterOpening, afterReset, alertHeading, isNotifiable, isWarnable, shownAlerts } from './alerts'
 import { brief, toAsk } from './brief'
 import type { Ask } from './brief'
 import {
@@ -127,7 +127,10 @@ const advise = async ($: Engine, chosen: Mode, ask: Ask) => {
     await update($, digests, all => ({ ...all, [chosen]: { text, covered: messages.length } }), {
       lasts: 'transcript',
     })
-    await warn($, { mode: chosen, title: titleOf(chosen), text })
+    const written = { mode: chosen, title: titleOf(chosen), text }
+
+    await warn($, written)
+    await notify($, written)
   }
 
   if (keep !== 'note') {
@@ -150,7 +153,10 @@ const advise = async ($: Engine, chosen: Mode, ask: Ask) => {
   ).then(list => list.findLast(kept => kept.mode === chosen))
 
   if (!isGone && !isQuiet && note !== undefined) {
-    await warn($, { mode: chosen, title: TEXT.note(note.n), text, n: note.n })
+    const written = { mode: chosen, title: TEXT.note(note.n), text, n: note.n }
+
+    await warn($, written)
+    await notify($, written)
   }
 
   return undefined
@@ -163,6 +169,23 @@ const advise = async ($: Engine, chosen: Mode, ask: Ask) => {
 const warn = async ($: Engine, written: Alert) => {
   if (isWarnable((await read($, setups))[written.mode], await read($, view))) {
     await update($, alerts, all => ({ ...all, [written.mode]: written }))
+  }
+}
+
+// The engine's own value: whether the terminal window has the focus.
+const FOCUS = { plugin: 'engine', key: 'focus' } as const
+
+/** What a mode writes is also a notification of the system, when it should be; one that cannot be raised says why in the debug log. */
+const notify = async ($: Engine, written: Alert) => {
+  if (!isNotifiable((await read($, setups))[written.mode], (await $.state.get(FOCUS)).value)) {
+    return
+  }
+
+  const doing = `notifying the ${written.mode} note`
+  const sent = await $.ui.notify(written.text, { title: alertHeading(written) }).catch(orElse($, doing, undefined))
+
+  if (sent?.isSent === false) {
+    $.ui.log(`${doing} failed: ${sent.reason}`, { to: 'debug' })
   }
 }
 
@@ -842,6 +865,19 @@ export const register: Register = on => {
               void setUp($, chosen, { alert: whenOf(value) })
             },
           )}
+          <Box flexDirection="row">
+            <Box width={LABEL}>
+              <Text dimColor>{TEXT.notification}</Text>
+            </Box>
+            <Button
+              key="notifies"
+              plain
+              dimColor={!setup[chosen].notifies}
+              onPress={() => void setUp($, chosen, { notifies: !setup[chosen].notifies })}
+            >
+              {setup[chosen].notifies ? '■' : '□'} {TEXT.notifies}
+            </Button>
+          </Box>
           {options('model', TEXT.model, MODELS, setup[chosen].model, value => {
             void setUp($, chosen, { model: value })
           })}

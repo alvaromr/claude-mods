@@ -625,8 +625,8 @@
   },
   {
     "file": "hooks/register.tsx",
-    "from": "await warn($, { mode: chosen, title: titleOf(chosen), text })",
-    "to": "",
+    "from": "const written = { mode: chosen, title: titleOf(chosen), text }\n\n    await warn($, written)\n",
+    "to": "const written = { mode: chosen, title: titleOf(chosen), text }\n\n",
     "why": "a kept text written is warned of above the prompt"
   },
   {
@@ -1288,5 +1288,71 @@
     "from": "await update($, setups, all => ({ ...all, ...altered }))",
     "to": "await update($, setups, all => ({ ...all, ...altered }), { lasts: 'transcript' })",
     "why": "the modes' settings are the session's and the person's, not the conversation's"
+  },
+  {
+    "file": "hooks/modes.ts",
+    "from": "vigilante: { isOn: true, alert: 'minimized', notifies: false,",
+    "to": "vigilante: { isOn: true, alert: 'minimized', notifies: true,",
+    "why": "no mode notifies until the person turns it on"
+  },
+  {
+    "file": "hooks/preferences.ts",
+    "from": "notifies: typeof own.notifies === 'boolean' ? own.notifies : SETUPS[each].notifies,",
+    "to": "notifies: SETUPS[each].notifies,",
+    "why": "a mode's saved notifications load"
+  },
+  {
+    "file": "hooks/alerts.ts",
+    "from": "isOn && notifies && focus !== 'focused'",
+    "to": "notifies && focus !== 'focused'",
+    "why": "a mode that is off notifies of nothing"
+  },
+  {
+    "file": "hooks/alerts.ts",
+    "from": "isOn && notifies && focus !== 'focused'",
+    "to": "isOn && notifies",
+    "why": "with the terminal in front, the screen already shows it"
+  },
+  {
+    "file": "hooks/alerts.ts",
+    "from": "isOn && notifies && focus !== 'focused'",
+    "to": "isOn && notifies && focus === 'blurred'",
+    "why": "a terminal that does not say whether it has the focus is notified"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "const written = { mode: chosen, title: titleOf(chosen), text }\n\n    await warn($, written)\n    await notify($, written)",
+    "to": "const written = { mode: chosen, title: titleOf(chosen), text }\n\n    await warn($, written)",
+    "why": "a kept text is notified too"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "const written = { mode: chosen, title: TEXT.note(note.n), text, n: note.n }\n\n    await warn($, written)\n    await notify($, written)",
+    "to": "const written = { mode: chosen, title: TEXT.note(note.n), text, n: note.n }\n\n    await warn($, written)",
+    "why": "a note is notified"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "$.ui.notify(written.text, { title: alertHeading(written) })",
+    "to": "$.ui.notify(written.text, {})",
+    "why": "the notification's title names the mod, the mode and the note"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "if (sent?.isSent === false) {",
+    "to": "if (false as boolean) {",
+    "why": "a notification that cannot be raised says why"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "{ notifies: !setup[chosen].notifies }",
+    "to": "{ notifies: true }",
+    "why": "the pane turns a mode's notifications off too"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "{setup[chosen].notifies ? '■' : '□'} {TEXT.notifies}",
+    "to": "{'□'} {TEXT.notifies}",
+    "why": "the pane shows whether the mode notifies"
   }
 ]

@@ -102,6 +102,8 @@ Formato: viñetas de markdown, cada una un paso que empiece por un verbo, en una
   state: 'estado',
   on: 'encendido',
   alert: 'aviso',
+  notification: 'notificar',
+  notifies: 'si la terminal no tiene el foco',
   model: 'modelo',
   effort: 'esfuerzo',
   start: 'inicio',

@@ -13,14 +13,14 @@ export const NOTHING = '—'
 
 /**
  * The vigilante alone comments until the person turns another on; each alerts
- * while minimized, and asks sonnet at its own effort.
+ * while minimized, raises no notification, and asks sonnet at its own effort.
  */
 export const SETUPS: Record<Mode, Setup> = {
-  vigilante: { isOn: true, alert: 'minimized', model: 'sonnet', effort: 'auto' },
-  resumen: { isOn: false, alert: 'minimized', model: 'sonnet', effort: 'auto' },
-  asesor: { isOn: false, alert: 'minimized', model: 'sonnet', effort: 'auto' },
-  pendientes: { isOn: false, alert: 'minimized', model: 'sonnet', effort: 'auto' },
-  troll: { isOn: false, alert: 'minimized', model: 'sonnet', effort: 'auto' },
+  vigilante: { isOn: true, alert: 'minimized', notifies: false, model: 'sonnet', effort: 'auto' },
+  resumen: { isOn: false, alert: 'minimized', notifies: false, model: 'sonnet', effort: 'auto' },
+  asesor: { isOn: false, alert: 'minimized', notifies: false, model: 'sonnet', effort: 'auto' },
+  pendientes: { isOn: false, alert: 'minimized', notifies: false, model: 'sonnet', effort: 'auto' },
+  troll: { isOn: false, alert: 'minimized', notifies: false, model: 'sonnet', effort: 'auto' },
 }
 
 /** When a mode's alert shows, as the pane offers it, by its label there. */

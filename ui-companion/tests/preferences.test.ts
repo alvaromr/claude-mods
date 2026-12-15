@@ -34,13 +34,13 @@ test('saved settings load over the defaults, in one order whatever the save’s'
     prompts: { troll: 'sé borde' },
     startsOpen: true,
     isOn: false,
-    setups: { troll: { effort: 'high', model: 'opus', alert: 'always', isOn: true } },
+    setups: { troll: { effort: 'high', model: 'opus', notifies: true, alert: 'always', isOn: true } },
   }
   const result = loaded(saved)
 
   expect(Object.keys(result)).toEqual(['isOn', 'startsOpen', 'setups', 'prompts'])
   expect(result).toMatchObject({ isOn: false, startsOpen: true, prompts: { troll: 'sé borde' } })
-  expect(result.setups.troll).toEqual({ isOn: true, alert: 'always', model: 'opus', effort: 'high' })
+  expect(result.setups.troll).toEqual({ isOn: true, alert: 'always', notifies: true, model: 'opus', effort: 'high' })
   expect(result.setups.asesor).toEqual(DEFAULTS.setups.asesor)
 })
 
@@ -49,7 +49,7 @@ test('a value saved of another kind takes its default', () => {
     isOn: 'sí',
     startsOpen: 1,
     prompts: { asesor: 3, troll: 'vale', inventado: 'no' },
-    setups: { asesor: { isOn: 'yes', alert: 'a veces', model: 4, effort: 'ultra' } },
+    setups: { asesor: { isOn: 'yes', alert: 'a veces', notifies: 'sí', model: 4, effort: 'ultra' } },
   })
 
   expect(result.isOn).toBe(true)
@@ -61,14 +61,21 @@ test('a value saved of another kind takes its default', () => {
 test('settings saved before each mode had its own load as they meant', () => {
   const result = loaded({ mode: 'asesor', model: 'opus', effort: 'low', hasAlerts: false })
 
-  expect(result.setups.asesor).toEqual({ isOn: true, alert: 'never', model: 'opus', effort: 'low' })
-  expect(result.setups.vigilante).toEqual({ isOn: false, alert: 'never', model: 'opus', effort: 'low' })
+  expect(result.setups.asesor).toEqual({ isOn: true, alert: 'never', notifies: false, model: 'opus', effort: 'low' })
+  expect(result.setups.vigilante).toEqual({
+    isOn: false,
+    alert: 'never',
+    notifies: false,
+    model: 'opus',
+    effort: 'low',
+  })
 })
 
 test('settings saved before each mode had its own keep alerting while minimized unless turned off', () => {
   expect(loaded({ mode: 'troll' }).setups.troll).toEqual({
     isOn: true,
     alert: 'minimized',
+    notifies: false,
     model: 'sonnet',
     effort: 'auto',
   })

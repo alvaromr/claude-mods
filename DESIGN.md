@@ -85,6 +85,9 @@ glyph there. All of them follow the same rules, so the fifteen read as one famil
 - What must stay in view goes in a fixed line (`$.ui.status`) or in a box of its own above the prompt.
 - A notice box carries the color of what it warns about, a `✕` that removes it and, if there is more detail
   elsewhere, a click on it opens that.
+- A notification of the system (`$.ui.notify`) is raised only once the person turns it on in the pane, and only while
+  the terminal has not the focus: in front, the screen already shows it. Its title names the mod and what it is
+  about; when it cannot be raised, the debug log says why.
 
 ## Texts
 

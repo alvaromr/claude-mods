@@ -6,6 +6,11 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Added
+
+- `ui-companion`: each mode can also tell what it writes in a notification of the system while the terminal has not
+  the focus, with the pane's new «notificar» row; off until you turn it on.
+
 ### Fixed
 
 - `bar-context`: the context's share is of the window the conversation compacts at, as `/context` and the status line

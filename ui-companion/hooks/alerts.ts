@@ -13,6 +13,14 @@ const isAlerting = (when: AlertWhen, now: View) => when === 'always' || (when ==
  */
 export const isWarnable = ({ isOn, alert }: Setup, now: View) => isOn && isAlerting(alert, now)
 
+/**
+ * Whether what a mode writes now is also a notification of the system: its
+ * mode is on, its notifications too, and the terminal has not the focus, as
+ * the engine tells it (`focused`, `blurred` or `unknown`): away, or where the
+ * terminal does not say. In front, the screen already shows it.
+ */
+export const isNotifiable = ({ isOn, notifies }: Setup, focus: unknown) => isOn && notifies && focus !== 'focused'
+
 /** The alerts to draw, in the modes' order: none while the advisor is off. */
 export const shownAlerts = (kept: Alerts, setups: Record<Mode, Setup>, now: View) =>
   MODES.flatMap(each => {

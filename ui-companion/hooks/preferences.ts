@@ -39,6 +39,7 @@ export const loaded = (saved: unknown): Preferences => {
           ? 'never'
           : 'minimized'
         : (WHENS.find(known => known.value === own.alert)?.value ?? SETUPS[each].alert),
+      notifies: typeof own.notifies === 'boolean' ? own.notifies : SETUPS[each].notifies,
       model: typeof named === 'string' ? named : SETUPS[each].model,
       effort: asEffort(own.effort ?? keptEffort) ?? SETUPS[each].effort,
     }
