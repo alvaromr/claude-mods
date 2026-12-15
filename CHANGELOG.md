@@ -10,8 +10,6 @@ entry names its mod.
 
 - `ui-linkify`: a click on a pasted picture, under its prompt or in the box above it, opens its original, as its
   `[Image #n]` does.
-- `ui-companion`: each mode can also tell what it writes in a notification of the system while the terminal has not
-  the focus, with the pane's new «notificar» row; off until you turn it on.
 - `pet`: the bubble shows at its foot, on every tab, the usage limits bar-limits shows: the session's, the week's and
   each model's (Fable), each a bar filled to the share used, with its pace and time to reset, and a rhombus where the
   time of its window is, filled in red when spent fast. A click on their title folds them to one line with each
@@ -23,6 +21,13 @@ entry names its mod.
 
 - `ui-linkify`: a path named at a line, «src/app.ts:3» or `` `src/app.ts:3` ``, opens at that line again when Claude
   Code's own click shows it beside the chat; ui-linkify's link opened the file at its top.
+
+## [ui-companion 0.5.0] - 2026-12-15
+
+### Added
+
+- `ui-companion`: each mode can also tell what it writes in a notification of the system while the terminal has not
+  the focus, with the pane's new «notificar» row; off until you turn it on.
 
 ## [bar-limits 0.5.0] - 2026-12-15
 
