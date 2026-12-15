@@ -538,5 +538,257 @@
     "from": "process.exit(0)",
     "to": "process.exit(1)",
     "why": "a chat Orca shows is a row that took the person there"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "(['five_hour', 'seven_day'] as const)",
+    "to": "(['five_hour'] as const)",
+    "why": "the week's window is taken from what the engine measured"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "(['five_hour', 'seven_day'] as const)",
+    "to": "(['seven_day'] as const)",
+    "why": "the session's window is taken from what the engine measured"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "resetsAt: found.resetsAt",
+    "to": "resetsAt: undefined",
+    "why": "a window keeps the time it resets"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "percentUsed: found.percentUsed",
+    "to": "percentUsed: 0",
+    "why": "a window keeps its share used"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "limit.kind === 'weekly_scoped' && ",
+    "to": "",
+    "why": "only a model's weekly limit is a model"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "typeof name === 'string' && ",
+    "to": "",
+    "why": "a weekly limit with no model name is left out"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "typeof limit.percent === 'number'\n",
+    "to": "true\n",
+    "why": "a weekly limit with no percent is left out"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": " && limit.resets_at !== ''",
+    "to": "",
+    "why": "a model reset that is empty is none"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "typeof limit.resets_at === 'string' && ",
+    "to": "",
+    "why": "a model reset that is no text is none"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "const FETCH_EVERY_MS = 60_000",
+    "to": "const FETCH_EVERY_MS = 1_000",
+    "why": "the usage endpoint is read at most once a minute"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "Math.max(0, fetchedAt + FETCH_EVERY_MS - now)",
+    "to": "fetchedAt + FETCH_EVERY_MS - now",
+    "why": "a read whose wait is over waits no time"
+  },
+  {
+    "file": "hooks/limits.ts",
+    "from": "/model-limits.json`",
+    "to": "/models.json`",
+    "why": "the models are left in the file the app reads"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "      isShown = true\n",
+    "to": "",
+    "why": "a session that shows the pet leaves the limits each measure brings"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "isShown && e.changed.includes('rateLimits')",
+    "to": "e.changed.includes('rateLimits')",
+    "why": "a headless session leaves no limits"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "  if (found.length > 0) {",
+    "to": "    if (true) {",
+    "why": "a session with no windows measured leaves those another one wrote"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "const beside = `${path}.${await $.session.id()}`",
+    "to": "const beside = path",
+    "why": "a file is written beside and moved into place, so the app never reads one half written"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "    if (home === undefined) {\n      throw new Error('HOME is not set')\n    }\n",
+    "to": "",
+    "why": "a session with no home folder writes nowhere and says why"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "    if (!ok) {\n      throw new Error(`status ${status}`)\n    }\n",
+    "to": "",
+    "why": "an endpoint that refuses is said, and leaves the models written"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "    trailing ??= $.clock.after(",
+    "to": "    void $.clock.after(",
+    "why": "a read asked for while one waits is made once"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "  fetchedAt = now\n",
+    "to": "",
+    "why": "the usage endpoint is read at most once a minute"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "let window = limit.kind == \"five_hour\" ? 18_000 : 604_800",
+    "to": "let window = 604_800",
+    "why": "the session's window is 5 hours"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "let percent = reset == nil || resetsAt != nil ?",
+    "to": "let percent = true ?",
+    "why": "a window past its reset counts as unused"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "let percent = reset == nil || resetsAt != nil ?",
+    "to": "let percent = resetsAt != nil ?",
+    "why": "a window with no reset keeps its share used"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "$0.timeIntervalSince1970)) : nil",
+    "to": "$0.timeIntervalSince1970)) : Int(floor($0.timeIntervalSince1970))",
+    "why": "a reset gone by tells no time to reset"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "max(seconds - ($0 - window), 0)",
+    "to": "seconds - ($0 - window)",
+    "why": "no time of a window has gone by before it starts"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "$0 == 0 ? nil : percent * 100 / $0",
+    "to": "percent * 100 / max($0, 1)",
+    "why": "with no time gone by there is no pace"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "(timePercent ?? 0) >= paceMinElapsed ? pace : nil",
+    "to": "pace",
+    "why": "a pace is judged only once 2 % of the window has gone by"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "paceMid = 95, paceHigh = 120, paceFast = 125",
+    "to": "paceMid = 95, paceHigh = 120, paceFast = 126",
+    "why": "a pace of 125 % is fast"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "useMid = 50, useHigh = 71, paceMid = 95, paceHigh = 120",
+    "to": "useMid = 51, useHigh = 72, paceMid = 96, paceHigh = 121",
+    "why": "each tier starts where bar-limits' color changes"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "runsOutIn = isFast ?",
+    "to": "runsOutIn = true ?",
+    "why": "only a gauge spent fast tells when it runs out"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "case \"five_hour\": Text.limitSession",
+    "to": "case \"five_hour\": Text.limitWeek",
+    "why": "the session's gauge is named as the session"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "with: \"\",\n",
+    "to": "with: \".0\",\n",
+    "why": "a reset with a fraction of a second is read"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "    guard FileManager.default.fileExists(atPath: file.path) else { return [] }\n",
+    "to": "",
+    "why": "a file not there yet is no failure to tell"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "Settings.showsModelLimits ? limits(in: \"model-limits.json\") : []",
+    "to": "limits(in: \"model-limits.json\")",
+    "why": "the models' gauges hide as Ajustes keeps them"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "[\"five_hour\": Settings.showsSessionLimit, \"seven_day\": Settings.showsWeekLimit]",
+    "to": "[\"five_hour\": true, \"seven_day\": true]",
+    "why": "the session's and the week's gauges hide as Ajustes keeps them"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "(Settings.areLimitsFolded ? 0 : CGFloat(gauges.count) * gaugeHeight)",
+    "to": "CGFloat(gauges.count) * gaugeHeight",
+    "why": "folded, the limits take one line"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "        Settings.areLimitsFolded.toggle()\n",
+    "to": "",
+    "why": "a click folds and unfolds the limits, for good"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "var short: String { \"\\(label) \\(percent) %\" }",
+    "to": "var short: String { label }",
+    "why": "folded, each gauge tells its share used"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "        guard opens == .byItself else { return nil }\n",
+    "to": "",
+    "why": "with «Solo con un clic» the bubble neither opens nor closes by itself"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "if isTold || isFirstLook && waiting > 0 { return .open }",
+    "to": "if isTold || isFirstLook { return .open }",
+    "why": "at the start the bubble opens only when a session waits"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "return waiting == 0 && !isKeptOpen ? .close : nil",
+    "to": "return waiting == 0 ? .close : nil",
+    "why": "a bubble opened with nothing waiting stays"
+  },
+  {
+    "file": "app/Text.swift",
+    "from": ": minutes > 0 ? \"\\(minutes) min\" : \"<1 min\"",
+    "to": ": \"\\(minutes) min\"",
+    "why": "under a minute reads as such"
   }
 ]

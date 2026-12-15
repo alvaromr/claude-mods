@@ -15,6 +15,12 @@ entry names its mod.
   `[Image #n]` does.
 - `ui-companion`: each mode can also tell what it writes in a notification of the system while the terminal has not
   the focus, with the pane's new «notificar» row; off until you turn it on.
+- `pet`: the bubble shows at its foot, on every tab, the usage limits bar-limits shows: the session's, the week's and
+  each model's (Fable), each a bar filled to the share used, with its pace and time to reset, and a rhombus where the
+  time of its window is, filled in red when spent fast. A click on their title folds them to one line with each
+  share, and the pet remembers it. Each is hidden on its own in Ajustes, under «Límites de uso».
+- `pet`: Ajustes' new «Abrirlo» lets only a click on the pet open and close the bubble; «Por sí solo», as until now,
+  unless you change it.
 
 ### Fixed
 

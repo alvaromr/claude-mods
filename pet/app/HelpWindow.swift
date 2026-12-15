@@ -64,6 +64,7 @@ private func helpRows() -> [[NSView]] {
     rows.append(heading(Text.helpPet))
     rows.append(explained(badge(isAnyBlocked: false), Text.badgeHelp))
     rows.append(explained(badge(isAnyBlocked: true), Text.badgeBlockedHelp))
+    rows.append(named(Text.limits, Text.limitsHelp))
     // when it speaks up, as Controller.refresh does it
     rows.append(heading(Text.helpAlerts))
     rows.append(named(Text.helpSound, Text.soundHelp))

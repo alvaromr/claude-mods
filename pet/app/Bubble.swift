@@ -1,4 +1,4 @@
-// The speech bubble: its tabs and rows, and the tail that points back at the pet.
+// The speech bubble: its tabs, rows and usage limits, and the tail that points back at the pet.
 
 import AppKit
 
@@ -25,6 +25,8 @@ final class BubbleView: NSView {
     private let tabs = NSSegmentedControl(labels: [], trackingMode: .selectOne, target: nil, action: nil)
     /// The tabs and the rows, which take the whole bubble but its tail.
     private let content = FlippedView()
+    /// The usage limits at the foot of every tab.
+    private let limits = LimitsView()
     private var side = Side.above
     /// How far along the edge that faces the pet the tail is, from the bubble's left or top.
     private var tailAt: CGFloat = 0
@@ -43,8 +45,11 @@ final class BubbleView: NSView {
             : NSSize(width: size.width + tailHeight, height: size.height)
     }
 
-    /// Replaces the tabs and the rows.
-    func show(tabs titles: [String], selected: Int, rows: [Row]) {
+    /// Draws the gauges again in place, when there are as many as the bubble was made for.
+    func update(_ gauges: [Gauge]) { limits.gauges = gauges }
+
+    /// Replaces the tabs, the rows and the gauges at the foot, which show whichever the tab.
+    func show(tabs titles: [String], selected: Int, rows: [Row], gauges: [Gauge]) {
         let width = Settings.bubbleSize.width
         if content.superview == nil { addSubview(content) }
         content.subviews.forEach { $0.removeFromSuperview() }
@@ -68,6 +73,13 @@ final class BubbleView: NSView {
             view.frame = NSRect(x: 0, y: y, width: width, height: view.height)
             content.addSubview(view)
             y += view.height
+        }
+        if !gauges.isEmpty {
+            y += 4
+            limits.gauges = gauges
+            limits.frame = NSRect(x: 0, y: y, width: width, height: LimitsView.height(of: gauges))
+            content.addSubview(limits)
+            y += limits.frame.height
         }
         content.setFrameSize(NSSize(width: width, height: y + 6))
     }

@@ -40,6 +40,21 @@ enum Text {
     }
     static func sessionsNeeding(_ n: Int) -> String { n == 1 ? ", 1 te necesita" : ", \(n) te necesitan" }
 
+    // MARK: - Usage limits
+
+    static let limitSession = "Sesión"
+    static let limitWeek = "Semana"
+    static func limitUsed(_ percent: Int) -> String { "llevas el \(percent) % del límite" }
+    static func limitPace(_ pace: Int) -> String { "al \(pace) % del ritmo justo" }
+    static func limitRunsOut(_ span: String) -> String { "a este ritmo se agota en \(span)" }
+    static func limitResets(_ span: String) -> String { "se reinicia en \(span)" }
+    /// 2 d 22 h, 1 h 24 min, 53 min: how long `seconds` are.
+    static func span(_ seconds: Int) -> String {
+        let days = seconds / 86_400, hours = seconds % 86_400 / 3600, minutes = seconds % 3600 / 60
+        return days > 0 ? "\(days) d \(hours) h" : hours > 0 ? "\(hours) h \(minutes) min"
+            : minutes > 0 ? "\(minutes) min" : "<1 min"
+    }
+
     // MARK: - Marks, places and reasons
 
     static let markScheduled = "programada"
@@ -84,6 +99,14 @@ enum Text {
     static let bubbleSides = ["Arriba", "Abajo", "Izquierda", "Derecha"]
     static let closeOnPress = "Cerrarlo al abrir una sesión"
     static let closeOnPressOptions = ["Siempre", "Si es la única que espera", "Nunca"]
+    static let bubbleOpens = "Abrirlo"
+    static let bubbleOpensOptions = ["Por sí solo", "Solo con un clic"]
+    static let limits = "Límites de uso"
+    static let limitsSession = "Sesión (5 h)"
+    static let limitsWeek = "Semana (7 d)"
+    static let limitsModels = "Semana de cada modelo (Fable…)"
+    static let limitsFold = "Plegar los límites"
+    static let limitsUnfold = "Desplegar los límites"
     static let animations = "Animaciones"
     static let tryOut = "Probar"
     static let moodsNote = "Estados: se repite mientras dura"
@@ -133,7 +156,13 @@ enum Text {
     static let soundHelp = "Uno cuando una sesión pasa a esperarte y otro cuando te necesita; "
         + "cada uno se apaga en Ajustes."
     static let bubbleHelp = "Se abre solo cuando una sesión acaba o te necesita, salvo que ya la tengas delante en "
-        + "Orca. Se cierra solo cuando ya no espera ninguna, salvo que lo abrieras tú sin que esperara ninguna."
+        + "Orca. Se cierra solo cuando ya no espera ninguna, salvo que lo abrieras tú sin que esperara ninguna. "
+        + "Con «Abrirlo» en Ajustes puedes dejar que solo lo abra y lo cierre tu clic."
+    static let limitsHelp = "Al pie del bocadillo, en cualquier pestaña, lo que llevas gastado de cada límite de uso, "
+        + "como lo cuenta bar-limits. El rombo marca cuánto ha pasado de su ventana: si la barra lo adelanta, gastas "
+        + "más rápido de lo que pasa el tiempo, y el rombo se rellena en rojo cuando ese ritmo supera en un 25 % o más "
+        + "al justo. Con el puntero encima dice cuándo se agotaría a ese ritmo. Un clic en su título los pliega a una "
+        + "línea con lo que llevas de cada uno, y otro los despliega. Cada barra se oculta en Ajustes."
     static let clickHelp = "En la mascota, abre o cierra el bocadillo. En una sesión, te lleva a ella; "
         + "el bocadillo se cierra o no según «Cerrarlo al abrir una sesión» en Ajustes."
     static let doubleClickHelp = "En una sesión, te lleva a ella y además cierra el bocadillo."

@@ -11,7 +11,7 @@ enum Settings {
         var defaults: [String: Any] = [
             "inactiveMinutes": 30, "sound": true, "needSound": true, "bubbleSize": 1,
             "bubbleSide": 0, "closeOnPress": 1, "headline": 0, "orcaIcons": false,
-            "petScale": 1.0,
+            "petScale": 1.0, "bubbleOpens": 0, "limitsSession": true, "limitsWeek": true, "limitsModels": true,
         ]
         for key in Mood.allCases.map(\.animationKey) + Event.allCases.map(\.animationKey) {
             defaults[key] = noAnimation
@@ -34,6 +34,17 @@ enum Settings {
     static var closeOnPress: CloseOnPress {
         CloseOnPress(rawValue: store.integer(forKey: "closeOnPress")) ?? .onlyWaiting
     }
+    static var bubbleOpens: BubbleOpens { BubbleOpens(rawValue: store.integer(forKey: "bubbleOpens")) ?? .byItself }
+    /// Which usage limits the foot of the bubble shows: the session's, the week's, each model's week.
+    static var showsSessionLimit: Bool { store.bool(forKey: "limitsSession") }
+    static var showsWeekLimit: Bool { store.bool(forKey: "limitsWeek") }
+    static var showsModelLimits: Bool { store.bool(forKey: "limitsModels") }
+    /// Whether the limits are folded to one line, by a click on them in the bubble; no Ajustes' setting, so it
+    /// stays as the person left it when Ajustes are reset.
+    static var areLimitsFolded: Bool {
+        get { store.bool(forKey: "limitsFolded") }
+        set { store.set(newValue, forKey: "limitsFolded") }
+    }
     static var headline: Headline { Headline(rawValue: store.integer(forKey: "headline")) ?? .session }
     /// Whether a session in Orca has its project's icon there before the project, where that is the headline.
     static var hasOrcaIcons: Bool { store.bool(forKey: "orcaIcons") }
@@ -50,6 +61,35 @@ enum CloseOnPress: Int {
     /// When the session is the only one that waits: the bubble has no more to tell.
     case onlyWaiting
     case never
+}
+
+/// What opens the bubble: what the sessions tell, or only a click on the pet.
+enum BubbleOpens: Int {
+    /// When a session finishes or needs the person, and at the start when one waits; it closes
+    /// by itself too, once nothing waits.
+    case byItself
+    /// Only a click on the pet, and only a click closes it.
+    case onClick
+}
+
+/// What the bubble does by itself at a look at the sessions: open or close, or neither (nil).
+struct BubbleLook {
+    /// A session finished or needs the person, and they do not have it in front of them.
+    let isTold: Bool
+    /// The pet's first look since it started.
+    let isFirstLook: Bool
+    /// The sessions that wait.
+    let waiting: Int
+    /// The person opened the bubble with nothing waiting, so it stays until they close it.
+    let isKeptOpen: Bool
+
+    enum Change { case open, close }
+
+    func change(opens: BubbleOpens) -> Change? {
+        guard opens == .byItself else { return nil }
+        if isTold || isFirstLook && waiting > 0 { return .open }
+        return waiting == 0 && !isKeptOpen ? .close : nil
+    }
 }
 
 /// What a session's row of the bubble shows large, on its first line; the other goes in the detail under it.

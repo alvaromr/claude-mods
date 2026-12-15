@@ -48,6 +48,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         let titles: [String]
         let tab: Int
         let rows: [Row]
+        /// How tall its foot of gauges is, folded or not: they move every moment, and are drawn again in place.
+        let gaugesHeight: CGFloat
         let size: BubbleSize
         let side: Side
         let headline: Headline
@@ -221,17 +223,19 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     /// Opens the bubble for what just happened, unless the person already has it in front of them,
-    /// and closes it once nothing waits any more.
+    /// and closes it once nothing waits any more; neither where Ajustes leave it to a click.
     private func updateBubble(events: [Event], calling: [Int32], waiting: Int) {
         if waiting > 0 { isKeptOpen = false }
-        let isTold = events.contains(.needed) || events.contains(.finished)
-        if isTold && !isInFront(calling) || (!hasRefreshed && waiting > 0) {
+        let isTold = (events.contains(.needed) || events.contains(.finished)) && !isInFront(calling)
+        let look = BubbleLook(isTold: isTold, isFirstLook: !hasRefreshed, waiting: waiting, isKeptOpen: isKeptOpen)
+        switch look.change(opens: Settings.bubbleOpens) {
+        case .open:
             tab = 0
             if !bubble.isVisible { showBubble() }
-        } else if waiting == 0 && bubble.isVisible && !isKeptOpen {
+        case .close where bubble.isVisible:
             // nothing waits any more: the bubble goes, once the pointer is off it and the pet
-            let pointer = NSEvent.mouseLocation
-            if !pet.frame.contains(pointer) && !bubble.frame.contains(pointer) { hideBubble() }
+            if ![pet.frame, bubble.frame].contains(where: { $0.contains(NSEvent.mouseLocation) }) { hideBubble() }
+        case .close, nil: break
         }
     }
 
@@ -253,11 +257,12 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         if rows.isEmpty { rows = [.note(tabs[tab].empty)] }
 
-        let drawing = Drawing(titles: titles, tab: tab, rows: rows, size: size, side: Settings.bubbleSide,
-                              headline: headline)
-        if drawing == drawn { return }
+        let gauges = shownGauges(at: now)
+        let drawing = Drawing(titles: titles, tab: tab, rows: rows, gaugesHeight: LimitsView.height(of: gauges),
+                              size: size, side: Settings.bubbleSide, headline: headline)
+        if drawing == drawn { return bubbleView.update(gauges) }
         drawn = drawing
-        bubbleView.show(tabs: titles, selected: tab, rows: rows)
+        bubbleView.show(tabs: titles, selected: tab, rows: rows, gauges: gauges)
         placeBubble()
     }
 }

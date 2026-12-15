@@ -1,5 +1,6 @@
-import { expect, test } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import { expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import type { On, SessionRateLimit } from 'claude-code'
 
 const START = { cwd: '/tmp', surface: 'terminal', isInteractive: true } as const
 const RUN = {
@@ -8,9 +9,23 @@ const RUN = {
   presentation: { isFullscreen: false, columns: 120 },
 } as const
 const RAN = { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+// 22-10-2026 08:07 UTC.
+const NOW = Date.parse('2026-10-22T08:07:00Z')
+const FOLDER = '/Users/me/Library/Application Support/claude-pet'
+const SESSION: SessionRateLimit = { kind: 'five_hour', percentUsed: 2, resetsAt: '2026-10-22T12:00:00Z' }
+const WEEK: SessionRateLimit = { kind: 'seven_day', percentUsed: 19.4, resetsAt: '2026-10-23T15:00:00Z' }
+const fable = (percent: number) => ({
+  kind: 'weekly_scoped',
+  percent,
+  resets_at: '2026-10-23T15:00:00+00:00',
+  scope: { model: { display_name: 'Fable' } },
+})
+const FABLE = { kind: 'model', name: 'Fable', resetsAt: '2026-10-23T15:00:00+00:00' }
 
-// The engine beneath the mod, and the launcher (app/launch.sh) it runs: what
-// the launcher was asked, and how it answers.
+// The engine beneath the mod and the launcher (app/launch.sh) it runs: what the
+// launcher was asked, and how it answers; what the limits are read from (the
+// engine's windows and the account's usage endpoint), and the files they are left
+// in for the app.
 const world = (on: On) => {
   const it = {
     /** What followed `sh` in each run of the launcher. */
@@ -25,7 +40,24 @@ const world = (on: On) => {
     refusal: null as string | null,
     /** Why the command may not be registered, when something refuses it. */
     registerRefusal: null as string | null,
+    clock: mock.clock(on, { now: NOW }),
+    /** The windows the engine has measured. */
+    windows: [SESSION, WEEK],
+    /** The usage endpoint's answer: its status and its limits. */
+    endpoint: { status: 200, limits: [fable(7)] },
+    /** The times the usage endpoint was read. */
+    fetches: 0,
+    /** Each file as last moved into place, parsed, by its path. */
+    files: {} as Record<string, unknown>,
+    /** Why a file cannot be written, when something refuses it. */
+    writeRefusal: null as string | null,
+    /** The home folder, none where HOME is not set. */
+    home: '/Users/me' as string | undefined,
+    /** Each move of a file into place: from where, to where. */
+    moves: [] as string[][],
   }
+  /** What was written, by its path, before it was moved into place. */
+  const written: Record<string, string> = {}
 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', (_, e) => {
@@ -43,6 +75,35 @@ const world = (on: On) => {
     it.timeouts.push(e.init?.timeoutMs)
 
     return it.refusal === null ? { value: it.ran } : { deny: it.refusal }
+  })
+  on('env.get', (_, e) => ({ value: e.name === 'HOME' ? it.home : undefined }))
+  on('session.id', () => ({ value: 'abc' }))
+  on('session.usage', () => ({ value: { startedAt: NOW, context: { window: 200_000 }, rateLimits: it.windows } }))
+  on('session.measure', (_, e) => ({ context: e.context, rateLimits: e.rateLimits, changed: e.changed }))
+  on('session.authorize', () => ({ value: { handle: 'handle', kind: 'bearer' } }))
+  on('http.fetch', () => {
+    it.fetches++
+
+    return {
+      value: {
+        status: it.endpoint.status,
+        ok: it.endpoint.status === 200,
+        headers: {},
+        text: JSON.stringify({ limits: it.endpoint.limits }),
+      },
+    }
+  })
+  on('fs.write', (_, e) => {
+    if (it.writeRefusal !== null) return { deny: it.writeRefusal }
+    written[e.path] = e.text
+
+    return { value: undefined }
+  })
+  on('fs.rename', (_, e) => {
+    it.moves.push([e.from, e.to])
+    it.files[e.to] = JSON.parse(written[e.from] ?? 'null')
+
+    return { value: undefined }
   })
 
   return it
@@ -117,4 +178,91 @@ test('a pet that fails to open or to close says why', async ($, on) => {
   // A launcher that may not run at all.
   it.refusal = 'no shell here'
   expect((await $.command.run({ ...RUN, args: '' })).text).toMatch(/^La mascota no pudo abrirse: .*no shell here/)
+})
+
+const measure = ($: Engine, rateLimits: SessionRateLimit[]) =>
+  $.session.measure({ context: { window: 200_000 }, rateLimits, changed: ['rateLimits'] })
+
+test('an interactive session leaves its windows and the models in the folder the pet app reads', async ($, on) => {
+  const it = world(on)
+
+  await $.session.start(START)
+  await it.clock.settle()
+  expect(it.files).toEqual({
+    [`${FOLDER}/limits.json`]: [SESSION, WEEK],
+    [`${FOLDER}/model-limits.json`]: [{ ...FABLE, percentUsed: 7 }],
+  })
+  // Each written beside first, by the session's id, so the app never reads one half written.
+  expect(it.moves).toContainEqual([`${FOLDER}/limits.json.abc`, `${FOLDER}/limits.json`])
+  expect(it.moves).toContainEqual([`${FOLDER}/model-limits.json.abc`, `${FOLDER}/model-limits.json`])
+  expect(it.logged).toEqual([])
+})
+
+test('a headless session leaves no limits, as it shows no pet', async ($, on) => {
+  const it = world(on)
+
+  await $.session.start({ ...START, surface: null, isInteractive: false })
+  await measure($, [SESSION])
+  await it.clock.settle()
+  expect(it.files).toEqual({})
+  expect(it.fetches).toBe(0)
+})
+
+test('a new measure rewrites the windows, and the models a minute after their last read', async ($, on) => {
+  const it = world(on)
+
+  await $.session.start(START)
+  await it.clock.settle()
+
+  it.endpoint.limits = [fable(40)]
+  await it.clock.advance(10_000)
+  await measure($, [{ ...SESSION, percentUsed: 9 }, WEEK])
+  await it.clock.settle()
+  expect(it.files[`${FOLDER}/limits.json`]).toEqual([{ ...SESSION, percentUsed: 9 }, WEEK])
+  expect(it.files[`${FOLDER}/model-limits.json`]).toEqual([{ ...FABLE, percentUsed: 7 }])
+
+  // Another measure while the read waits is that same read.
+  await it.clock.advance(10_000)
+  await measure($, [{ ...SESSION, percentUsed: 10 }, WEEK])
+  await it.clock.advance(40_000)
+  expect(it.files[`${FOLDER}/model-limits.json`]).toEqual([{ ...FABLE, percentUsed: 40 }])
+  expect(it.fetches).toBe(2)
+  await it.clock.advance(60_000)
+  expect(it.fetches).toBe(2)
+})
+
+test('a session with no windows measured yet leaves the last ones written', async ($, on) => {
+  const it = world(on)
+
+  it.windows = []
+  await $.session.start(START)
+  await it.clock.settle()
+  expect(Object.keys(it.files)).toEqual([`${FOLDER}/model-limits.json`])
+})
+
+test('an endpoint that refuses, or a file that cannot be written, is said in the debug log', async ($, on) => {
+  const it = world(on)
+
+  it.endpoint.status = 401
+  await $.session.start(START)
+  await it.clock.settle()
+  expect(it.logged).toEqual(['reading the usage endpoint failed: status 401'])
+
+  it.writeRefusal = 'read-only volume'
+  await measure($, [SESSION])
+  expect(it.logged[1]).toMatch(/^writing the limits failed: .*read-only volume/)
+  expect(it.runs).toHaveLength(1)
+})
+
+test('a session with no home folder says so in the debug log, and writes nowhere', async ($, on) => {
+  const it = world(on)
+
+  it.home = undefined
+  await $.session.start(START)
+  await it.clock.settle()
+  expect(it.files).toEqual({})
+  expect(it.logged).toEqual([
+    'writing the limits failed: HOME is not set',
+    'writing the limits failed: HOME is not set',
+  ])
 })

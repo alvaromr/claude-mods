@@ -91,6 +91,10 @@ private func bubbleRows() -> [[NSView]] {
         checkbox(Text.orcaIcons, key: "orcaIcons"),
         choice(Text.bubbleSide, Text.bubbleSides, key: "bubbleSide"),
         choice(Text.closeOnPress, Text.closeOnPressOptions, key: "closeOnPress"),
+        choice(Text.bubbleOpens, Text.bubbleOpensOptions, key: "bubbleOpens"),
+        [NSTextField(labelWithString: Text.limits), checkbox(Text.limitsSession, key: "limitsSession")[1]],
+        checkbox(Text.limitsWeek, key: "limitsWeek"),
+        checkbox(Text.limitsModels, key: "limitsModels"),
     ]
 }
 
