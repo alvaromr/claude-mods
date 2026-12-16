@@ -36,6 +36,20 @@ func gaugeTests() {
         expect(gauge.tier, .high)
     }
 
+    test("a gauge takes its tier from the pace thresholds Ajustes keep") {
+        func tier(_ percent: Double) -> Tier {
+            // a fifth of the window gone: the pace is five times the whole share used
+            Gauge(Limit(kind: "five_hour", name: nil, percentUsed: percent,
+                        resetsAt: reset(in: 14_400, from: moment)), at: moment).tier
+        }
+        Settings.store.set(90, forKey: "paceMidFrom")
+        Settings.store.set(120, forKey: "paceHighAbove")
+        expect([17.9, 18, 24.9, 25].map(tier), [.low, .mid, .mid, .high])
+        // reset, the defaults again: 95 % and 105 %
+        Settings.reset()
+        expect([18, 19].map(tier), [.low, .mid])
+    }
+
     test("a gauge takes its tier from its pace where bar-limits' colors change: from 95 %, and above 105 %") {
         func gauge(_ percent: Double, elapsed: TimeInterval) -> Gauge {
             Gauge(Limit(kind: "five_hour", name: nil, percentUsed: percent,

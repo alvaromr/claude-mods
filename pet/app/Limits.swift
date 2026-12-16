@@ -12,13 +12,12 @@ struct Limit: Decodable, Equatable {
     let resetsAt: String?
 }
 
-/// How fast a window is spent, as bar-limits colors it: low while its pace is not judged yet.
+/// How fast a window is spent, as bar-limits colors it, by the thresholds Ajustes keep: low while its pace is not
+/// judged yet.
 enum Tier: Equatable {
     case low, mid, high
 }
 
-// bar-limits' defaults (bar-limits/hooks/preferences.ts): the pace its colors turn mid from, and high, fast, above.
-private let paceMidFrom = 95, paceHighAbove = 105
 /// The share of the window that must have gone by before its pace is judged.
 private let paceMinElapsed = 2
 
@@ -59,7 +58,8 @@ struct Gauge: Equatable {
         let pace = timePercent.flatMap { $0 == 0 ? nil : percent * 100 / $0 }
         // judged whole, as it is told, so its color matches the number shown
         let judged = (timePercent ?? 0) >= paceMinElapsed ? pace : nil
-        let tier: Tier = judged.map { $0 > paceHighAbove ? .high : $0 >= paceMidFrom ? .mid : .low } ?? .low
+        let (mid, high) = (Settings.paceMidFrom, Settings.paceHighAbove)
+        let tier: Tier = judged.map { $0 > high ? .high : $0 >= mid ? .mid : .low } ?? .low
 
         label = switch limit.kind {
         case "five_hour": Text.limitSession

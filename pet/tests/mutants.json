@@ -702,33 +702,63 @@
     "why": "a pace is judged only once 2 % of the window has gone by"
   },
   {
-    "file": "app/Limits.swift",
-    "from": "paceMidFrom = 95, paceHighAbove = 105",
-    "to": "paceMidFrom = 96, paceHighAbove = 105",
-    "why": "a pace is mid from 95 %, where bar-limits' color changes"
+    "file": "app/Settings.swift",
+    "from": "\"paceMidFrom\": 95, \"paceHighAbove\": 105",
+    "to": "\"paceMidFrom\": 96, \"paceHighAbove\": 105",
+    "why": "a pace is mid from 95 % by default, where bar-limits' color changes"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "\"paceMidFrom\": 95, \"paceHighAbove\": 105",
+    "to": "\"paceMidFrom\": 95, \"paceHighAbove\": 104",
+    "why": "a pace of 105 % is not high yet by default"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "\"paceMidFrom\": 95, \"paceHighAbove\": 105",
+    "to": "\"paceMidFrom\": 95, \"paceHighAbove\": 106",
+    "why": "a pace above 105 % is high by default"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "store.integer(forKey: \"paceMidFrom\"), 0)",
+    "to": "store.integer(forKey: \"paceMidFrom\"), -10)",
+    "why": "the mid pace is at least 0"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "store.integer(forKey: \"paceHighAbove\"), 100)",
+    "to": "store.integer(forKey: \"paceHighAbove\"), 0)",
+    "why": "the high pace is at least the fair one, as only past it a window runs out early"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "static let paceMax = 1000",
+    "to": "static let paceMax = 2000",
+    "why": "a pace threshold is at most 1000 %, as in bar-limits"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "store.integer(forKey: \"paceMidFrom\"), 0), paceMax)",
+    "to": "store.integer(forKey: \"paceMidFrom\"), 0), 5000)",
+    "why": "the mid pace is at most the most allowed"
   },
   {
     "file": "app/Limits.swift",
-    "from": "paceMidFrom = 95, paceHighAbove = 105",
-    "to": "paceMidFrom = 95, paceHighAbove = 104",
-    "why": "a pace of 105 % is not high yet"
+    "from": "let (mid, high) = (Settings.paceMidFrom, Settings.paceHighAbove)",
+    "to": "let (mid, high) = (95, 105)",
+    "why": "a gauge takes its tier from the thresholds Ajustes keep"
   },
   {
     "file": "app/Limits.swift",
-    "from": "paceMidFrom = 95, paceHighAbove = 105",
-    "to": "paceMidFrom = 95, paceHighAbove = 106",
-    "why": "a pace above 105 % is high"
-  },
-  {
-    "file": "app/Limits.swift",
-    "from": "$0 > paceHighAbove ? .high",
-    "to": "$0 >= paceHighAbove ? .high",
+    "from": "$0 > high ? .high",
+    "to": "$0 >= high ? .high",
     "why": "a pace is high only above its threshold"
   },
   {
     "file": "app/Limits.swift",
-    "from": "$0 >= paceMidFrom ? .mid",
-    "to": "$0 > paceMidFrom ? .mid",
+    "from": "$0 >= mid ? .mid",
+    "to": "$0 > mid ? .mid",
     "why": "a pace is mid from its threshold"
   },
   {

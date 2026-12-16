@@ -66,6 +66,30 @@ private func petScaleControl() -> NSView {
     return NSStackView(views: [bound(scale, .value, to: "petScale"), bound(percent, .value, to: "petScale")])
 }
 
+/// A pace threshold: a field of whole numbers from `min` to `max`, with steps beside it and what the number
+/// counts; one that is out of bounds is refused as it is typed.
+private func paceControl(key: String, min: Int) -> NSView {
+    let numbers = NumberFormatter()
+    numbers.allowsFloats = false
+    numbers.minimum = min as NSNumber
+    numbers.maximum = Settings.paceMax as NSNumber
+    let field = NSTextField()
+    field.formatter = numbers
+    field.alignment = .right
+    field.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+    field.widthAnchor.constraint(equalToConstant: 56).isActive = true
+    let steps = NSStepper()
+    steps.minValue = Double(min)
+    steps.maxValue = Double(Settings.paceMax)
+    steps.increment = 1
+    steps.valueWraps = false
+    let unit = NSTextField(labelWithString: Text.paceUnit)
+    unit.textColor = .secondaryLabelColor
+    let row = NSStackView(views: [bound(field, .value, to: key), bound(steps, .value, to: key), unit])
+    row.spacing = 6
+    return row
+}
+
 /// The pet's size, when it counts a session inactive and the sounds.
 private func generalRows() -> [[NSView]] {
     let inactive = NSPopUpButton()
@@ -95,6 +119,9 @@ private func bubbleRows() -> [[NSView]] {
         [NSTextField(labelWithString: Text.limits), checkbox(Text.limitsSession, key: "limitsSession")[1]],
         checkbox(Text.limitsWeek, key: "limitsWeek"),
         checkbox(Text.limitsModels, key: "limitsModels"),
+        [NSTextField(labelWithString: Text.paceMidFrom), paceControl(key: "paceMidFrom", min: 0)],
+        [NSTextField(labelWithString: Text.paceHighAbove), paceControl(key: "paceHighAbove", min: 100)],
+        heading(Text.paceNote, font: small, color: .secondaryLabelColor),
     ]
 }
 

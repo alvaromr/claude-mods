@@ -12,6 +12,8 @@ enum Settings {
             "inactiveMinutes": 30, "sound": true, "needSound": true, "bubbleSize": 1,
             "bubbleSide": 0, "closeOnPress": 1, "headline": 0, "orcaIcons": false,
             "petScale": 1.0, "bubbleOpens": 0, "limitsSession": true, "limitsWeek": true, "limitsModels": true,
+            // bar-limits' defaults (bar-limits/hooks/preferences.ts), set apart from them
+            "paceMidFrom": 95, "paceHighAbove": 105,
         ]
         for key in Mood.allCases.map(\.animationKey) + Event.allCases.map(\.animationKey) {
             defaults[key] = noAnimation
@@ -39,6 +41,11 @@ enum Settings {
     static var showsSessionLimit: Bool { store.bool(forKey: "limitsSession") }
     static var showsWeekLimit: Bool { store.bool(forKey: "limitsWeek") }
     static var showsModelLimits: Bool { store.bool(forKey: "limitsModels") }
+    /// The pace, in % of the fair one, a gauge turns mid from, and high and fast above, within bar-limits' bounds:
+    /// at or under the fair pace a window never runs out before its reset, so it is never fast.
+    static var paceMidFrom: Int { min(max(store.integer(forKey: "paceMidFrom"), 0), paceMax) }
+    static var paceHighAbove: Int { min(max(store.integer(forKey: "paceHighAbove"), 100), paceMax) }
+    static let paceMax = 1000
     /// Whether the limits are folded to one line, by a click on them in the bubble; no Ajustes' setting, so it
     /// stays as the person left it when Ajustes are reset.
     static var areLimitsFolded: Bool {

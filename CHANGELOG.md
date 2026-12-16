@@ -6,6 +6,13 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Added
+
+- `pet`: Ajustes set the pace thresholds of the limits' colors, under «Límites de uso»: «Ritmo medio desde», 95% of
+  the fair pace unless changed, and «Ritmo alto por encima de», 105%, each a whole number with the bounds bar-limits
+  gives them (0 to 1000, and 100 to 1000). They are the pet's own, apart from bar-limits' settings, and «Restablecer
+  ajustes» puts them back.
+
 ### Changed
 
 - `bar-limits`: each window takes the color of its pace, no longer of its share used: label, bar, share and arrow
