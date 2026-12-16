@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [bar-limits 0.6.0] - 2026-12-16
+
 ### Changed
 
 - `bar-limits`: each window takes the color of its pace, no longer of its share used: label, bar, share and arrow

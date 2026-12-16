@@ -108,7 +108,7 @@
         "source": "git-subdir",
         "url": "https://github.com/alvaromr/claude-mods.git",
         "path": "bar-limits",
-        "ref": "bar-limits--v0.5.0"
+        "ref": "bar-limits--v0.6.0"
       }
     },
     {
