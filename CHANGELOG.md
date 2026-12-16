@@ -6,6 +6,22 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Changed
+
+- `bar-limits`: each window takes the color of its pace, no longer of its share used: label, bar, share and arrow
+  alike. Below 95% of the fair pace it keeps the low color, gray; from 95% to 105% the mid one, orange; above 105%
+  the high one, red and bold, with the cursor ◆ and «↑ agota en», which until now came from 125%. The pace is judged
+  whole, as it is shown, so 105.9% is still orange; and a window with no pace judged yet, in the first 2% of its
+  time or with no reset, keeps the low color. The pane's «Ritmo» section sets both thresholds, «Ritmo medio desde»
+  and «Ritmo alto por encima de»; a threshold saved before for the high pace is not read, so the new default holds.
+
+### Removed
+
+- `bar-limits`: the thresholds by share used, «Uso medio desde» and «Uso alto desde», and the threshold of «↑ agota
+  en», which the high pace now sets.
+
+## [pet 0.5.0] - 2026-12-16
+
 ### Added
 
 - `pet`: Ajustes set the pace thresholds of the limits' colors, under «Límites de uso»: «Ritmo medio desde», 95% of
@@ -15,21 +31,10 @@ entry names its mod.
 
 ### Changed
 
-- `bar-limits`: each window takes the color of its pace, no longer of its share used: label, bar, share and arrow
-  alike. Below 95% of the fair pace it keeps the low color, gray; from 95% to 105% the mid one, orange; above 105%
-  the high one, red and bold, with the cursor ◆ and «↑ agota en», which until now came from 125%. The pace is judged
-  whole, as it is shown, so 105.9% is still orange; and a window with no pace judged yet, in the first 2% of its
-  time or with no reset, keeps the low color. The pane's «Ritmo» section sets both thresholds, «Ritmo medio desde»
-  and «Ritmo alto por encima de»; a threshold saved before for the high pace is not read, so the new default holds.
 - `pet`: each gauge at the bubble's foot takes the color of its pace, as bar-limits does: no color below 95% of the
   fair pace, the bar in gray and the share in the text's color; orange from 95% to 105%; red above, with the rhombus
   filled in red, which until now filled from 125%. The folded line colors each share the same way. The accent color
   is no longer used.
-
-### Removed
-
-- `bar-limits`: the thresholds by share used, «Uso medio desde» and «Uso alto desde», and the threshold of «↑ agota
-  en», which the high pace now sets.
 
 ## [pet 0.4.0] - 2026-12-15
 
