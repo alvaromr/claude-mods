@@ -337,7 +337,7 @@ test('a number takes plain digits only: not an empty text, 0x10 or 1e2', async (
     await pane.input({ key: 'cycleSeconds', text })
   }
 
-  await pane.input({ key: 'paceFast', text: '99' })
+  await pane.input({ key: 'paceHighAbove', text: '99' })
   expect(toasts).toEqual([...Array<string>(7).fill('Un número entero de 0 a 3600'), 'Un número entero de 100 a 1000'])
 
   await pane.input({ key: 'cycleSeconds', text: ' 0 ' })
@@ -476,44 +476,50 @@ const sessionOnly = async ($: Engine, on: On, setUp: (it: ReturnType<typeof stag
   return { ...it, footer, pane, use }
 }
 
-test('a use is drawn in the color of its tier, bold from the high one, over a bar with its empty part dim', async ($, on) => {
+test('a window is drawn in the color of its pace, bold above the high one, over a bar with its empty part dim', async ($, on) => {
   const { footer, pane, use } = await sessionOnly($, on)
 
   await pane.press({ key: 'showPace' })
   await pane.press({ key: 'showReset' })
   await pane.press({ key: 'showRatio' })
 
-  const first = async (percent: number) => (await use(percent))[0]
+  const first = async (percent: number, resetsAt?: string) => (await use(percent, resetsAt))[0]
 
-  expect(await first(49)).toEqual({ text: 'Session ▰▰◆▰', color: '#8a8a8a', weight: undefined })
-  expect(await first(50)).toMatchObject({ color: '#d78700', weight: undefined })
-  expect(await first(70)).toMatchObject({ color: '#d78700', weight: undefined })
-  expect(await first(71)).toMatchObject({ color: 'red', weight: 'semibold' })
+  // A fifth of the time run: the pace is five times the share used.
+  expect(await first(18)).toEqual({ text: 'Session ▰', color: '#8a8a8a', weight: undefined })
+  expect(await first(19)).toMatchObject({ color: '#d78700', weight: undefined })
+  expect(await first(21)).toMatchObject({ color: '#d78700', weight: undefined })
+  expect(await first(22)).toMatchObject({ color: 'red', weight: 'semibold' })
+  // A high share spent slowly has no color: 80% with 90% of the time run is a pace of 88%.
+  expect(await first(80, '2026-10-22T08:37:00Z')).toMatchObject({ color: '#8a8a8a', weight: undefined })
+  // Nor has a pace too early to judge: 3 minutes of the 5 hours run.
+  expect(await first(50, '2026-10-22T13:04:00Z')).toMatchObject({ color: '#8a8a8a', weight: undefined })
   // The bar's empty cells have their own color.
-  expect(await use(20)).toEqual([
-    { text: 'Session ▰▰◇', color: '#8a8a8a', weight: undefined },
+  expect(await use(10)).toEqual([
+    { text: 'Session ▰', color: '#8a8a8a', weight: undefined },
+    { text: '▱', color: '#5f5f5f', weight: undefined },
+    { text: '◇', color: '#8a8a8a', weight: undefined },
     { text: '▱▱▱▱▱▱▱', color: '#5f5f5f', weight: undefined },
-    { text: ' 20%', color: '#8a8a8a', weight: undefined },
+    { text: ' 10%', color: '#8a8a8a', weight: undefined },
   ])
   await pane.unmount()
   await footer.unmount()
 })
 
-test('a pace is fast from a quarter over the fair one, its arrow in the color of its pace', async ($, on) => {
+test('a pace is fast above 105% of the fair one, its arrow in the color of its window', async ($, on) => {
   const { footer, pane, use } = await sessionOnly($, on)
   const arrows = async (percent: number) => (await use(percent)).filter(run => / [↑↓]|agota/.test(run.text))
 
   await pane.press({ key: 'showReset' })
   await pane.press({ key: 'showRatio' })
-  // A fifth of the time run: 25% is a quarter over the fair pace.
+  // A fifth of the time run: 21% is a pace of 105%, 22% one of 110%.
   expect(await arrows(10)).toEqual([])
-  expect(await arrows(24)).toEqual([])
-  expect(await arrows(25)).toEqual([
-    // A pace of 125%: high, though the share is low.
-    { text: ' ↑', color: 'red', weight: 'semibold' },
-    { text: ' agota en 3h0m', color: '#8a8a8a', weight: undefined },
+  expect(await arrows(21)).toEqual([])
+  expect(await arrows(22)).toEqual([
+    { text: ' 22% ↑', color: 'red', weight: 'semibold' },
+    { text: ' agota en 3h32m', color: '#8a8a8a', weight: undefined },
   ])
-  expect((await use(25))[0]?.text).toBe('Session ▰▰◆')
+  expect((await use(22))[0]?.text).toBe('Session ▰▰◆')
 
   // A limit already spent runs out now; its arrow is red and bold, as its share is, and drawn with it.
   expect(await arrows(100)).toContainEqual({ text: 'Session ▰▰◆▰▰▰▰▰▰▰ 100% ↑', color: 'red', weight: 'semibold' })
@@ -915,11 +921,10 @@ test('a label of 1 to 24 characters, a color of three or six digits or a name, t
   expect((await runs(footer))[0]?.text).toMatch(/^Hola /)
   expect(await refusals('lowColor', ['#123456789', '#12345', 'not a color!'])).toBe(3)
   expect(await refusals('lowColor', ['  #0f0  ', '#00ff00', 'warning'])).toBe(0)
-  expect(await refusals('highFrom', ['101', '-1'])).toBe(2)
-  expect(await refusals('highFrom', ['100', '0', ' 71 '])).toBe(0)
-  expect(await refusals('midFrom', ['0', '100'])).toBe(0)
-  expect(await refusals('paceFast', ['99', '1001'])).toBe(2)
-  expect(await refusals('paceFast', ['100', '1000'])).toBe(0)
+  expect(await refusals('paceMidFrom', ['1001', '-1'])).toBe(2)
+  expect(await refusals('paceMidFrom', ['0', '1000', ' 95 '])).toBe(0)
+  expect(await refusals('paceHighAbove', ['99', '1001'])).toBe(2)
+  expect(await refusals('paceHighAbove', ['100', '1000'])).toBe(0)
   expect(await refusals('notifySessionFrom', ['0', '101'])).toBe(2)
   expect(await refusals('notifyWeekFrom', ['1', '100'])).toBe(0)
   await pane.unmount()

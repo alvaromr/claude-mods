@@ -20,11 +20,8 @@ export const DEFAULTS: Preferences = {
   highColor: 'red',
   emptyColor: '#5f5f5f',
   mutedColor: '#8a8a8a',
-  midFrom: 50,
-  highFrom: 71,
   paceMidFrom: 95,
-  paceHighFrom: 120,
-  paceFast: 125,
+  paceHighAbove: 105,
   notifySession: false,
   notifyWeek: false,
   notifySessionFrom: 90,
@@ -65,11 +62,9 @@ export const COLORS: [Words, string][] = [
 export const CYCLE_SECONDS: [Count, string, number, number] = ['cycleSeconds', TEXT.cycleSeconds, 0, 3600]
 export const COUNTS: [Count, string, number, number][] = [
   CYCLE_SECONDS,
-  ['midFrom', TEXT.midFrom, 0, 100],
-  ['highFrom', TEXT.highFrom, 0, 100],
   ['paceMidFrom', TEXT.paceMidFrom, 0, 1000],
-  ['paceHighFrom', TEXT.paceHighFrom, 0, 1000],
-  ['paceFast', TEXT.paceFast, 100, 1000],
+  // At or under the fair pace a window never runs out before its reset, so «agota en» would be false.
+  ['paceHighAbove', TEXT.paceHighAbove, 100, 1000],
 ]
 // Each window's notification: its switch and the share used it is raised at.
 export const NOTIFICATIONS: [Flag, string, (typeof COUNTS)[number]][] = [
@@ -78,7 +73,7 @@ export const NOTIFICATIONS: [Flag, string, (typeof COUNTS)[number]][] = [
 ]
 // What a field does, drawn dim under it.
 export const NOTES: Partial<Record<Count, string>> = {
-  paceFast: TEXT.paceFastNote,
+  paceHighAbove: TEXT.paceHighAboveNote,
 }
 
 // A hex color, a color's name or a theme key (warning, claude…), as Text paints them.

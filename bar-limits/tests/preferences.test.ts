@@ -21,18 +21,24 @@ import {
 } from '../hooks/preferences'
 
 test('the settings saved lay over the defaults', () => {
-  expect(loaded({ showBar: false, sessionLabel: 'S', midFrom: 40 })).toEqual({
+  expect(loaded({ showBar: false, sessionLabel: 'S', paceMidFrom: 90 })).toEqual({
     ...DEFAULTS,
     showBar: false,
     sessionLabel: 'S',
-    midFrom: 40,
+    paceMidFrom: 90,
   })
 })
 
 test('a field the save holds of another type, or does not know, takes the default', () => {
-  const saved = { showBar: 'yes', highFrom: '90', lowColor: 7, unknown: true }
+  const saved = { showBar: 'yes', paceHighAbove: '90', lowColor: 7, unknown: true }
 
   expect(loaded(saved)).toEqual(DEFAULTS)
+  // The thresholds of older versions, by the share used and for a fast pace, are no longer read.
+  expect(loaded({ midFrom: 40, highFrom: 60, paceHighFrom: 120, paceFast: 125 })).toEqual(DEFAULTS)
+})
+
+test('a window is colored by its pace: mid from 95% of the fair one, high above 105%', () => {
+  expect([DEFAULTS.paceMidFrom, DEFAULTS.paceHighAbove]).toEqual([95, 105])
 })
 
 test('what was never saved, or is no object, gives the defaults', () => {
@@ -113,17 +119,14 @@ test('a count outside its bounds, empty, or not in plain digits, is refused', ()
 test('the pane bounds its counts as the settings can hold', () => {
   expect(COUNTS.map(([key, , min, max]) => [key, min, max])).toEqual([
     ['cycleSeconds', 0, 3600],
-    ['midFrom', 0, 100],
-    ['highFrom', 0, 100],
     ['paceMidFrom', 0, 1000],
-    ['paceHighFrom', 0, 1000],
-    ['paceFast', 100, 1000],
+    ['paceHighAbove', 100, 1000],
   ])
   expect(COUNTS[0]).toBe(CYCLE_SECONDS)
 })
 
-test('the pace field has a note under it', () => {
-  expect(Object.keys(NOTES)).toEqual(['paceFast'])
+test('the high pace field has a note under it', () => {
+  expect(Object.keys(NOTES)).toEqual(['paceHighAbove'])
 })
 
 test('every field the pane lists exists in the settings, of the type its control holds', () => {

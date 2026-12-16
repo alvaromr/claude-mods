@@ -181,24 +181,6 @@
   },
   {
     "file": "hooks/preferences.ts",
-    "from": "midFrom: 50,",
-    "to": "midFrom: 60,",
-    "why": "a use is medium from 50%"
-  },
-  {
-    "file": "hooks/preferences.ts",
-    "from": "highFrom: 71,",
-    "to": "highFrom: 81,",
-    "why": "a use is high from 71%"
-  },
-  {
-    "file": "hooks/preferences.ts",
-    "from": "paceFast: 125,",
-    "to": "paceFast: 150,",
-    "why": "a pace is fast from 125% of the fair one"
-  },
-  {
-    "file": "hooks/preferences.ts",
     "from": "const COLOR = /^(?:#(?:[0-9a-f]{3}){1,2}|[a-z][a-z0-9]*)$/i",
     "to": "const COLOR = /^.*$/",
     "why": "a text that is no color is refused"
@@ -523,21 +505,15 @@
   },
   {
     "file": "hooks/readout.ts",
-    "from": "pct >= s.highFrom ? s.highColor : pct >= s.midFrom ? s.midColor : s.lowColor",
-    "to": "pct > s.highFrom ? s.highColor : pct >= s.midFrom ? s.midColor : s.lowColor",
-    "why": "a use is high from its threshold"
+    "from": "const color = isFast ? s.highColor",
+    "to": "const color = isFast ? s.midColor",
+    "why": "a fast pace is high"
   },
   {
     "file": "hooks/readout.ts",
-    "from": "pct >= s.highFrom ? s.highColor : pct >= s.midFrom ? s.midColor : s.lowColor",
-    "to": "pct >= s.highFrom ? s.highColor : pct > s.midFrom ? s.midColor : s.lowColor",
-    "why": "a use is medium from its threshold"
-  },
-  {
-    "file": "hooks/readout.ts",
-    "from": "isBold: pct >= s.highFrom }",
-    "to": "isBold: false }",
-    "why": "a high use is bold"
+    "from": "const tier = { color, isBold: isFast }",
+    "to": "const tier = { color, isBold: false }",
+    "why": "a high pace is bold"
   },
   {
     "file": "hooks/readout.ts",
@@ -565,9 +541,21 @@
   },
   {
     "file": "hooks/readout.ts",
-    "from": "ratio >= s.paceFast",
-    "to": "ratio > s.paceFast",
-    "why": "a pace is fast from its threshold"
+    "from": "ratio > s.paceHighAbove",
+    "to": "ratio >= s.paceHighAbove",
+    "why": "a pace is fast only above its threshold"
+  },
+  {
+    "file": "hooks/readout.ts",
+    "from": "ratio !== undefined && ratio >= s.paceMidFrom",
+    "to": "ratio !== undefined && ratio > s.paceMidFrom",
+    "why": "a pace is mid from its threshold"
+  },
+  {
+    "file": "hooks/readout.ts",
+    "from": "ratio !== undefined && ratio >= s.paceMidFrom",
+    "to": "(pace ?? 0) >= s.paceMidFrom",
+    "why": "a pace not judged yet gives no color"
   },
   {
     "file": "hooks/readout.ts",
@@ -607,27 +595,9 @@
   },
   {
     "file": "hooks/readout.ts",
-    "from": "runs.push({ color: paceColor, isBold: speed >= s.paceHighFrom,",
-    "to": "runs.push({ ...tier,",
-    "why": "the pace arrow takes the color of its pace, not of its window"
-  },
-  {
-    "file": "hooks/readout.ts",
-    "from": "speed >= s.paceHighFrom ? s.highColor",
-    "to": "speed > s.paceHighFrom ? s.highColor",
-    "why": "a pace is high from its threshold"
-  },
-  {
-    "file": "hooks/readout.ts",
-    "from": "speed >= s.paceMidFrom ? s.midColor",
-    "to": "speed > s.paceMidFrom ? s.midColor",
-    "why": "a pace is mid from its threshold"
-  },
-  {
-    "file": "hooks/readout.ts",
-    "from": "isBold: speed >= s.paceHighFrom,",
-    "to": "isBold: false,",
-    "why": "a high pace is bold"
+    "from": "runs.push({ ...tier, text: ` ${isUp",
+    "to": "runs.push({ color: s.lowColor, text: ` ${isUp",
+    "why": "the pace arrow takes the color of its window"
   },
   {
     "file": "hooks/preferences.ts",
@@ -637,9 +607,15 @@
   },
   {
     "file": "hooks/preferences.ts",
-    "from": "paceHighFrom: 120,",
-    "to": "paceHighFrom: 121,",
-    "why": "a pace is high from 120%"
+    "from": "paceHighAbove: 105,",
+    "to": "paceHighAbove: 104,",
+    "why": "a pace of 105% is not high yet"
+  },
+  {
+    "file": "hooks/preferences.ts",
+    "from": "paceHighAbove: 105,",
+    "to": "paceHighAbove: 106,",
+    "why": "a pace above 105% is high"
   },
   {
     "file": "hooks/readout.ts",
@@ -847,15 +823,15 @@
   },
   {
     "file": "hooks/preferences.ts",
-    "from": "['highFrom', TEXT.highFrom, 0, 100],",
-    "to": "['highFrom', TEXT.highFrom, 0, 1000],",
-    "why": "a threshold is at most 100%"
+    "from": "['paceMidFrom', TEXT.paceMidFrom, 0, 1000],",
+    "to": "['paceMidFrom', TEXT.paceMidFrom, 0, 100],",
+    "why": "a pace threshold may be well over the fair pace"
   },
   {
     "file": "hooks/preferences.ts",
-    "from": "['paceFast', TEXT.paceFast, 100, 1000],",
-    "to": "['paceFast', TEXT.paceFast, 0, 1000],",
-    "why": "a fast pace starts at 100% of the fair one"
+    "from": "['paceHighAbove', TEXT.paceHighAbove, 100, 1000],",
+    "to": "['paceHighAbove', TEXT.paceHighAbove, 0, 1000],",
+    "why": "a fast pace is over the fair one, so it runs out before the reset"
   },
   {
     "file": "hooks/register.tsx",

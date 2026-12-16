@@ -25,8 +25,8 @@ export const until = (seconds: number) => {
 /**
  * A window as runs of one color: its label, the bar with the elapsed time as a
  * cursor, the share used, its pace with its percent and the time to reset, each part as the
- * settings say. Bar and share take the tier's color, the pace that of its own tier; past its reset, before a
- * response reports the new one, the window counts as unused.
+ * settings say. All of it takes the color of its pace's tier, the low one while the pace is not judged; past its
+ * reset, before a response reports the new one, the window counts as unused.
  */
 export const runsOf = (limit: Limit, s: Preferences, now: number): Run[] => {
   const window = WINDOW_SECONDS[limit.kind]
@@ -34,17 +34,18 @@ export const runsOf = (limit: Limit, s: Preferences, now: number): Run[] => {
   const resetsAt = Number.isNaN(parsed) || parsed <= now ? undefined : Math.floor(parsed / 1000)
   const pct = Number.isNaN(parsed) || parsed > now ? Math.floor(limit.percentUsed) : 0
   const seconds = Math.floor(now / 1000)
-  const color = pct >= s.highFrom ? s.highColor : pct >= s.midFrom ? s.midColor : s.lowColor
-  const tier = { color, isBold: pct >= s.highFrom }
   const label =
     limit.kind === 'five_hour' ? s.sessionLabel : limit.kind === 'seven_day' ? s.weekLabel : (limit.name ?? '')
   const elapsed = resetsAt === undefined ? undefined : Math.min(Math.max(seconds - (resetsAt - window), 0), window)
   const timePct = elapsed === undefined ? undefined : Math.floor((elapsed * 100) / window)
   // The share used against the share of the window elapsed: 100 is the fair pace. Always drawn where it can be
-  // reckoned; the arrows judge it only once enough of the window has elapsed.
+  // reckoned; judged, for the color and the arrows, only once enough of the window has elapsed. Judged whole, as
+  // it is drawn, so its color matches the number shown.
   const pace = timePct === undefined || timePct === 0 ? undefined : Math.floor((pct * 100) / timePct)
   const ratio = timePct !== undefined && timePct >= PACE_MIN_ELAPSED && pct > 0 ? pace : undefined
-  const isFast = ratio !== undefined && ratio >= s.paceFast
+  const isFast = ratio !== undefined && ratio > s.paceHighAbove
+  const color = isFast ? s.highColor : ratio !== undefined && ratio >= s.paceMidFrom ? s.midColor : s.lowColor
+  const tier = { color, isBold: isFast }
   const runs: Run[] = [{ ...tier, text: label }]
 
   if (s.showBar) {
@@ -77,11 +78,7 @@ export const runsOf = (limit: Limit, s: Preferences, now: number): Run[] => {
     const isUp = isFast || (shownPace !== undefined && shownPace >= 100)
     const percent = shownPace === undefined ? '' : TEXT.ratio(shownPace)
 
-    // The arrow takes the color of its pace, as the share takes that of its use. Drawn, it always has one.
-    const speed = pace ?? 0
-    const paceColor = speed >= s.paceHighFrom ? s.highColor : speed >= s.paceMidFrom ? s.midColor : s.lowColor
-
-    runs.push({ color: paceColor, isBold: speed >= s.paceHighFrom, text: ` ${isUp ? '↑' : '↓'}${percent}` })
+    runs.push({ ...tier, text: ` ${isUp ? '↑' : '↓'}${percent}` })
 
     if (words !== undefined) {
       runs.push({ color: s.mutedColor, text: words })

@@ -23,7 +23,6 @@ func gaugeTests() {
         expect(gauge.resetsIn, 5040)
         expect(gauge.runsOutIn, nil)
         expect(gauge.tier, .low)
-        expect(gauge.paceTier, .low)
     }
 
     test("a gauge spent fast tells when it runs out at that pace") {
@@ -35,18 +34,20 @@ func gaugeTests() {
         expect(gauge.isFast, true)
         expect(gauge.runsOutIn, 33_600)
         expect(gauge.tier, .high)
-        expect(gauge.paceTier, .high)
     }
 
-    test("the share used and the pace take their tiers where bar-limits' colors change") {
+    test("a gauge takes its tier from its pace where bar-limits' colors change: from 95 %, and above 105 %") {
         func gauge(_ percent: Double, elapsed: TimeInterval) -> Gauge {
             Gauge(Limit(kind: "five_hour", name: nil, percentUsed: percent,
                         resetsAt: reset(in: 18_000 - elapsed, from: moment)), at: moment)
         }
-        expect([49.9, 50, 70.9, 71].map { gauge($0, elapsed: 17_000).tier }, [.low, .mid, .mid, .high])
-        // with half the window gone, the pace is twice the whole share used
-        expect([47.9, 48, 59.9, 60].map { gauge($0, elapsed: 9000).paceTier }, [.low, .mid, .mid, .high])
-        expect([62.9, 63].map { gauge($0, elapsed: 9000).isFast }, [false, true])
+        // a fifth of the window gone: the pace is five times the whole share used
+        expect([18.9, 19, 21.9, 22].map { gauge($0, elapsed: 3600).tier }, [.low, .mid, .mid, .high])
+        expect([21.9, 22].map { gauge($0, elapsed: 3600).isFast }, [false, true])
+        // with half the window gone, twice: 104 % and 106 %
+        expect([52.9, 53].map { gauge($0, elapsed: 9000).isFast }, [false, true])
+        // a high share spent slowly: 80 % with nine tenths gone is 88 %, no color
+        expect(gauge(80, elapsed: 16_200).tier, .low)
         // a fifth of the window gone and a quarter used: 125 %, fast
         expect(gauge(25, elapsed: 3600).pace, 125)
         expect(gauge(25, elapsed: 3600).isFast, true)
@@ -65,6 +66,7 @@ func gaugeTimeTests() {
         // 1 % gone: the pace is told, never judged fast
         expect(gauge(30, elapsed: 180).pace, 3000)
         expect(gauge(30, elapsed: 180).isFast, false)
+        expect(gauge(30, elapsed: 180).tier, .low)
         expect(gauge(30, elapsed: 360).isFast, true)
         expect(gauge(0, elapsed: 9000).pace, 0)
         expect(gauge(0, elapsed: 9000).isFast, false)
@@ -89,6 +91,7 @@ func gaugeTimeTests() {
         let unknown = Gauge(Limit(kind: "model", name: "Fable", percentUsed: 7.9, resetsAt: nil), at: moment)
         expect(unknown.percent, 7)
         expect(unknown.elapsed, nil)
+        expect(Gauge(Limit(kind: "model", name: "Fable", percentUsed: 90, resetsAt: nil), at: moment).tier, .low)
         expect(unknown.resetsIn, nil)
         // a reset with its fraction of a second, as the endpoint writes it
         let precise = Gauge(Limit(kind: "model", name: "Fable", percentUsed: 7,

@@ -33,14 +33,13 @@ export type Preferences = {
   highColor: string
   emptyColor: string
   mutedColor: string
-  /** The share used from which the window takes `midColor`, then `highColor`. */
-  midFrom: number
-  highFrom: number
-  /** The pace from which its arrow takes `midColor`, then `highColor`. */
+  /**
+   * The pace (share used over share of the window elapsed, ×100) from which the whole window takes `midColor`;
+   * below it, or while the pace is not judged yet, `lowColor`.
+   */
   paceMidFrom: number
-  paceHighFrom: number
-  /** Share used over share of the window elapsed, ×100: at or above, it runs out early. */
-  paceFast: number
+  /** The pace above which the window takes `highColor`, bold, and is spent fast: `◆` and `↑ agota en`. */
+  paceHighAbove: number
   /**
    * A notification of the system once the session's, or the week's, share used
    * reaches `notifySessionFrom`, or `notifyWeekFrom`: once a window, while the

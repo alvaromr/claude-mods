@@ -491,13 +491,9 @@ export const register: Register = on => {
           ))}
         </Box>
         <Box flexDirection="column">
-          {heading(TEXT.thresholds)}
-          {COUNTS.slice(1, 3).map(count)}
-        </Box>
-        <Box flexDirection="column">
           {heading(TEXT.pace)}
           <Text dimColor>{TEXT.paceNote}</Text>
-          {COUNTS.slice(3).map(field => (
+          {COUNTS.slice(1).map(field => (
             <Box key={`note.${field[0]}`} flexDirection="column" paddingTop={1}>
               {count(field)}
               <Text dimColor>{NOTES[field[0]]}</Text>

@@ -703,19 +703,43 @@
   },
   {
     "file": "app/Limits.swift",
-    "from": "paceMid = 95, paceHigh = 120, paceFast = 125",
-    "to": "paceMid = 95, paceHigh = 120, paceFast = 126",
-    "why": "a pace of 125 % is fast"
+    "from": "paceMidFrom = 95, paceHighAbove = 105",
+    "to": "paceMidFrom = 96, paceHighAbove = 105",
+    "why": "a pace is mid from 95 %, where bar-limits' color changes"
   },
   {
     "file": "app/Limits.swift",
-    "from": "useMid = 50, useHigh = 71, paceMid = 95, paceHigh = 120",
-    "to": "useMid = 51, useHigh = 72, paceMid = 96, paceHigh = 121",
-    "why": "each tier starts where bar-limits' color changes"
+    "from": "paceMidFrom = 95, paceHighAbove = 105",
+    "to": "paceMidFrom = 95, paceHighAbove = 104",
+    "why": "a pace of 105 % is not high yet"
   },
   {
     "file": "app/Limits.swift",
-    "from": "runsOutIn = isFast ?",
+    "from": "paceMidFrom = 95, paceHighAbove = 105",
+    "to": "paceMidFrom = 95, paceHighAbove = 106",
+    "why": "a pace above 105 % is high"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "$0 > paceHighAbove ? .high",
+    "to": "$0 >= paceHighAbove ? .high",
+    "why": "a pace is high only above its threshold"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "$0 >= paceMidFrom ? .mid",
+    "to": "$0 > paceMidFrom ? .mid",
+    "why": "a pace is mid from its threshold"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": ".low } ?? .low",
+    "to": ".low } ?? .high",
+    "why": "a gauge with no pace judged has no color"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "runsOutIn = tier == .high ?",
     "to": "runsOutIn = true ?",
     "why": "only a gauge spent fast tells when it runs out"
   },

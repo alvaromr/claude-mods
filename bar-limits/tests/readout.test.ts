@@ -46,15 +46,39 @@ test('the labels are the settings', () => {
   expect(runsOf(session({ kind: 'seven_day' }), s, NOW)[0]?.text).toBe('W ')
 })
 
-test('the tier turns amber from the mid share and bold red from the high one', () => {
-  const first = (percentUsed: number) => runsOf(session({ percentUsed }), DEFAULTS, NOW)[0]
+test('a window takes the color of its pace: none below 95% of the fair one, amber from it to 105%, bold red above', () => {
+  // At 08:07, a fifth of a window that resets at 12:07 has run: the pace is five times the share used.
+  const fifth = (percentUsed: number) =>
+    runsOf(session({ percentUsed, resetsAt: '2026-10-22T12:07:00Z' }), DEFAULTS, NOW)
+  const first = (percentUsed: number) => fifth(percentUsed)[0]
 
-  expect(first(49)).toMatchObject({ color: LOW, isBold: false })
-  expect(first(50)).toMatchObject({ color: '#d78700', isBold: false })
-  expect(first(50.9)).toMatchObject({ color: '#d78700', isBold: false })
-  expect(first(70)).toMatchObject({ color: '#d78700', isBold: false })
-  expect(first(71)).toMatchObject({ color: 'red', isBold: true })
+  expect(first(18)).toMatchObject({ color: LOW, isBold: false })
+  expect(first(18.9)).toMatchObject({ color: LOW, isBold: false })
+  expect(first(19)).toMatchObject({ color: '#d78700', isBold: false })
+  // 21.9% is a pace of 109.5%, told and judged as 105%, as the share is told whole.
+  expect(first(21.9)).toMatchObject({ color: '#d78700', isBold: false })
+  expect(first(22)).toMatchObject({ color: 'red', isBold: true })
   expect(first(100)).toMatchObject({ color: 'red', isBold: true })
+  // The label, the bar, the share and the arrow, all of it.
+  expect(fifth(19)).toEqual([
+    { color: '#d78700', isBold: false, text: 'Session ▰' },
+    { color: EMPTY, text: '▱' },
+    { color: '#d78700', isBold: false, text: '◇' },
+    { color: EMPTY, text: '▱▱▱▱▱▱▱' },
+    { color: '#d78700', isBold: false, text: ' 19% ↓95%' },
+    { color: LOW, text: ' (4h0m)' },
+  ])
+})
+
+test('a high share spent slowly takes no color, and a low one spent fast does', () => {
+  // 81% of the week has run.
+  const week = (percentUsed: number) =>
+    runsOf(session({ kind: 'seven_day', percentUsed, resetsAt: '2026-10-23T15:00:00Z' }), DEFAULTS, NOW)[0]
+
+  expect(week(76)).toMatchObject({ color: LOW, isBold: false })
+  expect(week(77)).toMatchObject({ color: '#d78700', isBold: false })
+  // 22% of the session has run: 30% used is a pace of 136%.
+  expect(runsOf(session({ percentUsed: 30 }), DEFAULTS, NOW)[0]).toMatchObject({ color: 'red', isBold: true })
 })
 
 test('the bar fills a cell for each tenth used, no more than ten', () => {
@@ -72,47 +96,39 @@ test('a window spent faster than its pace says when it runs out, and has its cur
   const runs = runsOf(session({ percentUsed: 30 }), DEFAULTS, NOW)
 
   expect(plain(runs)).toBe('Session ▰▰◆▱▱▱▱▱▱▱ 30% ↑136% agota en 2h36m (3h53m)')
-  expect(runs).toContainEqual({ color: 'red', isBold: true, text: ' ↑136%' })
+  // The arrow is drawn with the share, in the color of the pace.
+  expect(runs).toContainEqual({ color: 'red', isBold: true, text: ' 30% ↑136%' })
   // Without its percent, the arrow alone.
   expect(runsOf(session({ percentUsed: 30 }), { ...DEFAULTS, showRatio: false }, NOW)).toContainEqual({
     color: 'red',
     isBold: true,
-    text: ' ↑',
+    text: ' 30% ↑',
   })
 })
 
-test('the pace takes the color of its own tier: low below 95%, mid from it, high and bold from 120%', () => {
-  // 22% of the session's time has run.
-  const arrow = (percentUsed: number, s: object = {}) =>
-    runsOf(session({ percentUsed }), { ...DEFAULTS, ...s }, NOW).find(run => /[↑↓]/.test(run.text))
+test('the thresholds of the pace are the settings', () => {
+  // 22% of the session's time has run: 21% used is a pace of 95%, 30% one of 136%.
+  const first = (percentUsed: number, s: object) => runsOf(session({ percentUsed }), { ...DEFAULTS, ...s }, NOW)[0]
 
-  // Of one look with a low share, it is drawn with it.
-  expect(arrow(20)).toEqual({ color: LOW, isBold: false, text: ' 20% ↓90%' })
-  expect(arrow(21)).toEqual({ color: '#d78700', isBold: false, text: ' ↓95%' })
-  expect(arrow(26)).toEqual({ color: '#d78700', isBold: false, text: ' ↑118%' })
-  expect(arrow(27)).toEqual({ color: 'red', isBold: true, text: ' ↑122%' })
-  // At 08:07, a quarter of a window that resets at 11:52 has run: 30% used is a pace of 120%, just high.
-  const quarter = (percentUsed: number) =>
-    runsOf(session({ percentUsed, resetsAt: '2026-10-22T11:52:00Z' }), DEFAULTS, NOW).find(run => /[↑↓]/.test(run.text))
-
-  expect(quarter(29)).toEqual({ color: '#d78700', isBold: false, text: ' ↑116%' })
-  expect(quarter(30)).toEqual({ color: 'red', isBold: true, text: ' ↑120%' })
-  // The thresholds are the settings.
-  expect(arrow(21, { paceMidFrom: 96 })).toMatchObject({ color: LOW })
-  expect(arrow(26, { paceHighFrom: 118 })).toMatchObject({ color: 'red', isBold: true })
+  expect(first(21, { paceMidFrom: 96 })).toMatchObject({ color: LOW, isBold: false })
+  expect(first(30, { paceHighAbove: 136 })).toMatchObject({ color: '#d78700', isBold: false })
+  expect(first(30, { paceHighAbove: 135 })).toMatchObject({ color: 'red', isBold: true })
 })
 
-test('the pace is judged fast at its threshold and past it, and its arrow points up from the fair pace', () => {
+test('the pace is judged fast above its threshold, and its arrow points up from the fair pace', () => {
   const pace = (s: object, percentUsed: number) => plain(runsOf(session({ percentUsed }), { ...DEFAULTS, ...s }, NOW))
 
   // 30% used over 22% of the time is a pace of 136%.
-  expect(pace({ paceFast: 136 }, 30)).toContain('↑136% agota')
-  expect(pace({ paceFast: 137 }, 30)).not.toContain('agota')
+  expect(pace({ paceHighAbove: 135 }, 30)).toContain('↑136% agota')
+  expect(pace({ paceHighAbove: 136 }, 30)).not.toContain('agota')
+  // 23% and 24%: paces of 104% and 109%, the first not fast and the second fast.
+  expect(pace({}, 23)).toContain('↑104% (')
+  expect(pace({}, 24)).toContain('↑109% agota')
   // 21% and 22% used over 22% of the time: just under the fair pace, and at it.
   expect(pace({}, 21)).toContain('↓95% (')
   expect(pace({}, 22)).toContain('↑100% (')
   // Fast with no percent shown: the arrow points up all the same.
-  expect(pace({ paceFast: 100, showRatio: false }, 22)).toContain('↑ agota')
+  expect(pace({ paceHighAbove: 100, showRatio: false }, 23)).toContain('↑ agota')
 })
 
 test('a window with nothing used, or with too little of its time elapsed, has no pace to judge, but its pace drawn', () => {
@@ -125,6 +141,11 @@ test('a window with nothing used, or with too little of its time elapsed, has no
   expect(early('2026-10-22T07:03:00Z')).not.toContain('agota')
   expect(early('2026-10-22T07:03:00Z')).toContain('↑4000% (')
   expect(early('2026-10-22T07:06:00Z')).toContain('agota')
+  // A pace not judged yet gives no color.
+  expect(runsOf(session({ percentUsed: 40 }), DEFAULTS, Date.parse('2026-10-22T07:03:00Z'))[0]).toMatchObject({
+    color: LOW,
+    isBold: false,
+  })
 })
 
 test('the pace in percent is the share used against the share of the window elapsed, between the arrows too', () => {
@@ -155,6 +176,8 @@ test('a window with no reset, or one that is no date, shows its share alone', ()
 
   expect(plain(runsOf(none, DEFAULTS, NOW))).toBe('Session ▰▰▰▰▰▰▱▱▱▱ 60%')
   expect(plain(runsOf({ ...none, resetsAt: 'soon' }, DEFAULTS, NOW))).toBe('Session ▰▰▰▰▰▰▱▱▱▱ 60%')
+  // With no pace to judge, it has no color.
+  expect(runsOf(none, DEFAULTS, NOW)[0]).toMatchObject({ color: LOW, isBold: false })
 })
 
 test('a reset with fractions of a second is read as the second', () => {

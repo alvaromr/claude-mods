@@ -12,13 +12,13 @@ struct Limit: Decodable, Equatable {
     let resetsAt: String?
 }
 
-/// How far along a share is, as bar-limits colors it.
+/// How fast a window is spent, as bar-limits colors it: low while its pace is not judged yet.
 enum Tier: Equatable {
     case low, mid, high
 }
 
-// bar-limits' defaults: where its colors change, and the pace it calls fast.
-private let useMid = 50, useHigh = 71, paceMid = 95, paceHigh = 120, paceFast = 125
+// bar-limits' defaults (bar-limits/hooks/preferences.ts): the pace its colors turn mid from, and high, fast, above.
+private let paceMidFrom = 95, paceHighAbove = 105
 /// The share of the window that must have gone by before its pace is judged.
 private let paceMinElapsed = 2
 
@@ -31,8 +31,8 @@ struct Gauge: Equatable {
     let elapsed: Double?
     /// The share used against the share of the window gone by: 100 is the fair pace.
     let pace: Int?
-    /// Spent fast enough to say when it runs out.
-    let isFast: Bool
+    /// Its pace's tier, which colors the whole gauge.
+    let tier: Tier
     /// Seconds until it resets.
     let resetsIn: Int?
     /// Seconds until it runs out at this pace, when spent fast.
@@ -40,11 +40,8 @@ struct Gauge: Equatable {
 
     /// Its name and share used, as the folded limits show it.
     var short: String { "\(label) \(percent) %" }
-    var tier: Tier { percent >= useHigh ? .high : percent >= useMid ? .mid : .low }
-    var paceTier: Tier {
-        let pace = pace ?? 0
-        return pace >= paceHigh ? .high : pace >= paceMid ? .mid : .low
-    }
+    /// Spent fast enough to say when it runs out: its pace is high.
+    var isFast: Bool { tier == .high }
 
     init(_ limit: Limit, at now: Date) {
         let window = limit.kind == "five_hour" ? 18_000 : 604_800
@@ -60,8 +57,9 @@ struct Gauge: Equatable {
         let elapsed = resetsAt.map { max(seconds - ($0 - window), 0) }
         let timePercent = elapsed.map { $0 * 100 / window }
         let pace = timePercent.flatMap { $0 == 0 ? nil : percent * 100 / $0 }
+        // judged whole, as it is told, so its color matches the number shown
         let judged = (timePercent ?? 0) >= paceMinElapsed ? pace : nil
-        let isFast = (judged ?? 0) >= paceFast
+        let tier: Tier = judged.map { $0 > paceHighAbove ? .high : $0 >= paceMidFrom ? .mid : .low } ?? .low
 
         label = switch limit.kind {
         case "five_hour": Text.limitSession
@@ -71,9 +69,9 @@ struct Gauge: Equatable {
         self.percent = percent
         self.elapsed = elapsed.map { Double($0) / Double(window) }
         self.pace = pace
-        self.isFast = isFast
+        self.tier = tier
         resetsIn = resetsAt.map { $0 - seconds }
-        runsOutIn = isFast ? elapsed.map { $0 * 100 / percent - $0 } : nil
+        runsOutIn = tier == .high ? elapsed.map { $0 * 100 / percent - $0 } : nil
     }
 }
 
@@ -100,9 +98,10 @@ func shownGauges(at now: Date) -> [Gauge] {
 
 // MARK: - The view
 
-private func color(of tier: Tier) -> NSColor {
+/// A tier's color; the low one is no color, gray for a bar's fill and `plain` for a text.
+private func color(of tier: Tier, plain: NSColor = .secondaryLabelColor) -> NSColor {
     switch tier {
-    case .low: .controlAccentColor
+    case .low: plain
     case .mid: .systemOrange
     case .high: .systemRed
     }
@@ -110,7 +109,8 @@ private func color(of tier: Tier) -> NSColor {
 
 /// The gauges, one under another: the name, the share used and what is left of the window over a
 /// bar filled to the share, with a rhombus where the time is: a bar past it is spent faster than
-/// the window runs, and a rhombus filled in red is spent fast enough to run out before the reset.
+/// the window runs. Each takes the color of its pace, and a red one, spent fast enough to run out
+/// before the reset, has its rhombus filled in red.
 final class LimitsView: NSView {
     static let gaugeHeight: CGFloat = 32
     static let top: CGFloat = 8
@@ -177,8 +177,7 @@ final class LimitsView: NSView {
         if isFolded {
             for (index, gauge) in gauges.enumerated() {
                 add(index == 0 ? "" : "  ·  ", .tertiaryLabelColor, figures)
-                add(gauge.short + (gauge.isFast ? " ↑" : ""), gauge.tier == .low ? .labelColor : color(of: gauge.tier),
-                    figures)
+                add(gauge.short + (gauge.isFast ? " ↑" : ""), color(of: gauge.tier, plain: .labelColor), figures)
             }
         } else {
             add(Text.limits, .secondaryLabelColor, boldFont)
@@ -216,10 +215,9 @@ final class LimitsView: NSView {
         func add(_ text: String, _ color: NSColor) {
             figures.append(NSAttributedString(string: text, attributes: [.font: self.figures, .foregroundColor: color]))
         }
-        add("\(gauge.percent) %", gauge.tier == .low ? .labelColor : color(of: gauge.tier))
+        add("\(gauge.percent) %", color(of: gauge.tier, plain: .labelColor))
         if let pace = gauge.pace {
-            add("  \(gauge.isFast || pace >= 100 ? "↑" : "↓")\(pace) %",
-                gauge.paceTier == .low ? .secondaryLabelColor : color(of: gauge.paceTier))
+            add("  \(gauge.isFast || pace >= 100 ? "↑" : "↓")\(pace) %", color(of: gauge.tier))
         }
         if let reset = gauge.resetsIn { add("  ↻ \(Text.span(reset))", .secondaryLabelColor) }
         figures.draw(at: NSPoint(x: box.maxX - figures.size().width, y: box.minY + 2))
@@ -236,7 +234,7 @@ final class LimitsView: NSView {
             NSBezierPath(roundedRect: fill, xRadius: 3, yRadius: 3).fill()
         }
 
-        // the rhombus, where the time is: hollow while the pace is fair, filled in red when fast,
+        // the rhombus, where the time is: hollow until the pace is high, then filled in red as the bar is,
         // with the bubble's own color round it, so it stands out of a red bar too
         guard let elapsed = gauge.elapsed else { return }
         let x = track.minX + track.width * CGFloat(elapsed), y = track.midY, half: CGFloat = gauge.isFast ? 6.5 : 5.5
