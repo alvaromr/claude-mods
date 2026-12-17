@@ -174,10 +174,9 @@ func isClaude(command: String) -> Bool {
 }
 
 /// Whether the session's process is one to end with a signal: the one Claude Code wrote of, or,
-/// when it told no start to know it by, one that is Claude Code at least.
+/// when it told no start to know it by, one that is Claude Code at least. So never the pid 0 of a chat with no
+/// process, which ps knows nothing of: a signal to it would end the pet's own group.
 func isEndable(_ session: Session) -> Bool {
-    // a signal to the pid 0 would end the pet's own group
-    guard session.pid > 0 else { return false }
     if !session.started.isEmpty { return isRunning(session) }
     return run("/bin/ps", ["-o", "comm=", "-p", String(session.pid)]).map(isClaude(command:)) ?? false
 }

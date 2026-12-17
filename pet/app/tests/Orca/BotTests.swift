@@ -246,7 +246,7 @@ func botPictureTests() {
             try! FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         }
         let drawing = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" "#
-            + #"fill="var(--avatar-bg,#b3dbf4)"/></svg>"#
+            + #"fill="var(--avatar-bg,#b3dbf4)"/><rect x="6" width="2" height="8" fill="red"/></svg>"#
         try! drawing.write(to: assets.appendingPathComponent("H2-abc.svg"), atomically: true, encoding: .utf8)
         let red = NSImage(size: NSSize(width: 8, height: 4), flipped: false) { box in
             NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1).setFill()
@@ -257,23 +257,22 @@ func botPictureTests() {
         try! png.write(to: URL(fileURLWithPath: folder + "/avatar.png"))
 
         let pictures = OrcaBotPictures(assets: assets)
-        /// The color a little in from the edge, clear of an initial, and whether the corner is cut.
-        func look(_ avatar: String, color: String = "#00ff00") -> [String] {
+        /// The color that far across, by default clear of an initial, and whether the corner is cut.
+        func look(_ avatar: String, color: String = "#00ff00", across: Double = 0.1) -> [String] {
             let bot = OrcaBot(id: "b", name: "Nemo", folder: folder, avatar: avatar, color: color)
             let picture = pictures.picture(of: bot)
             expect(picture === pictures.picture(of: bot), true, "the same image:")
             let drawn = NSBitmapImageRep(data: picture.tiffRepresentation!)!
-            func at(_ share: Double) -> NSColor {
-                drawn.colorAt(x: Int(Double(drawn.pixelsWide) * share), y: drawn.pixelsHigh / 2)!
-                    .usingColorSpace(.sRGB)!
-            }
-            let edge = at(0.1), corner = drawn.colorAt(x: 0, y: 0)!
-            let main = [("red", edge.redComponent), ("green", edge.greenComponent), ("blue", edge.blueComponent)]
+            let there = drawn.colorAt(x: Int(Double(drawn.pixelsWide) * across), y: drawn.pixelsHigh / 2)!
+                .usingColorSpace(.sRGB)!
+            let corner = drawn.colorAt(x: 0, y: 0)!
+            let main = [("red", there.redComponent), ("green", there.greenComponent), ("blue", there.blueComponent)]
                 .max { $0.1 < $1.1 }!.0
             return [main, corner.alphaComponent < 0.1 ? "cut" : "square"]
         }
         expect(look("upload:1"), ["red", "cut"])
         expect(look("mascot:H2"), ["green", "cut"])
+        expect(look("mascot:H2", across: 0.9), ["red", "cut"], "its drawing, over the color:")
         expect(look("mascot:H2", color: ""), ["blue", "cut"], "with no color, the mascot's own:")
         expect(look("mascot:Z9"), ["green", "cut"], "a mascot Orca no longer has:")
         expect(look(""), ["green", "cut"], "its initial:")

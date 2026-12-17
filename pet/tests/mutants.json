@@ -144,12 +144,6 @@
     "why": "a session in its turn is not told as one that goes on by itself"
   },
   {
-    "file": "app/Processes.swift",
-    "from": "    guard session.pid > 0 else { return false }\n",
-    "to": "",
-    "why": "a session with no process is never ended, as a signal to the pid 0 would end the pet"
-  },
-  {
     "file": "app/Rows.swift",
     "from": "if let session = row.session, session.kept == nil {",
     "to": "if row.session != nil {",
