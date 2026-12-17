@@ -50,6 +50,9 @@ final class Orca: SessionHost {
         (name: Text.botRow, meaning: Text.botRowHelp), (name: Text.botAgentHelpName, meaning: Text.botAgentHelp),
     ]
 
+    var teamTab: TeamTab? { OrcaBotSetting.tab.isOn ? TeamTab(title: Text.botTab, empty: Text.botTabEmpty) : nil }
+    let tabHelp = (name: Text.botTab, meaning: Text.botTabHelp)
+
     let placesHelp = [
         (place: Orca.place(.terminal, ""), meaning: Text.placeOrcaHelp),
         (place: Orca.place(.chat, ""), meaning: Text.placeOrcaChatHelp),

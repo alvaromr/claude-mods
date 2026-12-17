@@ -17,6 +17,11 @@ extension MemberRow {
     var height: CGFloat { (session.isAgent ? 22 : 20) + (isLast ? 5 : 0) }
 }
 
+extension Session {
+    /// What the compact bubble's one line ends with: how long ago, after how it is where its tab does not say it.
+    func lineEnd(_ ago: String, at now: Date) -> String { hasOwnTab ? "\(briefState(at: now)) · \(ago)" : ago }
+}
+
 extension RowView {
     /// What an assistive app says of the row: its dot in words too.
     func label(of row: MemberRow) -> String {
@@ -27,10 +32,8 @@ extension RowView {
     /// What a line says after its name, in two, as the first is cut short where both do not fit.
     private func detail(of row: MemberRow) -> (what: String, when: String) {
         let session = row.session
-        let state = session.supervised > 0 ? Text.supervises(session.supervised)
-            : Mark.of(session)?.label(for: session)
-                ?? (session.isAgent || session.group(at: Date()) != .waiting ? "" : Text.waitsForYou)
-        // a chat's project is its team, which the heading names
+        // an agent's dot says how it is, but for its mark; a chat's project is its team, which the heading names
+        let state = session.isAgent ? Mark.of(session)?.label(for: session) ?? "" : session.state(at: Date())
         let what = [state, session.isAgent ? lines.other : ""].filter { !$0.isEmpty }.joined(separator: " · ")
         return (what, (what.isEmpty ? "" : " · ") + row.ago)
     }
@@ -52,14 +55,14 @@ extension RowView {
         }
         // how long ago always shows, and what is left is the name's first, but for a few words of an agent's
         // title, or how a chat is
-        let (what, when) = detail(of: row)
+        var (what, when) = detail(of: row)
+        if size == .compact { (what, when) = ("", isAgent ? row.ago : row.session.lineEnd(row.ago, at: Date())) }
         let whenWidth = width(when, smallFont), room = line.maxX - x - whenWidth - 8
-        let whatWidth = size == .compact ? 0 : width(what, smallFont)
+        let whatWidth = width(what, smallFont)
         let nameWidth = min(width(name, font), room - min(whatWidth, isAgent ? 36 : room / 2))
         write(name, in: NSRect(x: x, y: 2, width: nameWidth, height: 18), font: font, color: nameColor)
         guard size != .compact else {
-            return write(row.ago, in: NSRect(x: line.maxX - width(row.ago, smallFont), y: 4,
-                                             width: width(row.ago, smallFont), height: 16),
+            return write(when, in: NSRect(x: line.maxX - whenWidth, y: 4, width: whenWidth, height: 16),
                          font: smallFont, color: .secondaryLabelColor)
         }
         let y: CGFloat = isAgent ? 4 : 2, left = x + nameWidth + 8, shown = min(whatWidth, room - nameWidth)

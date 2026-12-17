@@ -571,6 +571,54 @@
   },
   {
     "file": "app/Teams.swift",
+    "from": "teams == nil ? entries : entries.filter { !$0.hasOwnTab }",
+    "to": "entries",
+    "why": "a team in the teams' tab is in none of the others"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "Group.allCases.flatMap { group in apart.filter { $0.group(at: now) == group } }",
+    "to": "apart",
+    "why": "the teams that wait come first in their tab"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "waiting.isEmpty ? nil : PetView",
+    "to": "PetView",
+    "why": "the teams' tab has a dot only while one waits"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "tabs[0].entries.isEmpty ? tabs.firstIndex { $0.label.dot != nil } ?? 0 : 0",
+    "to": "0",
+    "why": "the bubble opens on the teams' tab when only there something waits"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "        if tellsItsChat { return Text.done }\n",
+    "to": "",
+    "why": "an agent that ended says so, not that it rests"
+  },
+  {
+    "file": "app/TeamRows.swift",
+    "from": "hasOwnTab ? \"\\(briefState(at: now)) · \\(ago)\" : ago",
+    "to": "ago",
+    "why": "the compact bubble says how a team's session is, as its tab does not"
+  },
+  {
+    "file": "app/Bubble.swift",
+    "from": "max(Settings.bubbleSize.width, ceil(tabs.frame.width) + 16)",
+    "to": "Settings.bubbleSize.width",
+    "why": "the compact bubble fits a tab more"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "OrcaBotSetting.tab.isOn ? TeamTab(title: Text.botTab, empty: Text.botTabEmpty) : nil",
+    "to": "TeamTab(title: Text.botTab, empty: Text.botTabEmpty)",
+    "why": "the bots have no tab where Ajustes ask for none"
+  },
+  {
+    "file": "app/Teams.swift",
     "from": ".blocked ? chief : hidden ?? chief",
     "to": ".blocked ? chief : chief",
     "why": "an agent that needs the person is marked though its team is folded"

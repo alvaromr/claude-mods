@@ -91,7 +91,7 @@ final class RowView: NSView {
     /// and project, how long ago, and that it cannot be opened when it cannot.
     private var detail: String {
         guard case .session(let session, let ago, _, _, _) = row else { return "" }
-        let state = mark?.label ?? (session.supervised > 0 ? Text.supervises(session.supervised) : "")
+        let state = session.hasOwnTab || session.supervised > 0 ? session.state(at: Date()) : mark?.label ?? ""
         let chat = session.isAgent ? Text.agentOf(session.team?.team.name ?? "") : ""
         return ([state, chat, lines.other, ago].filter { !$0.isEmpty }
             + (row.isPressable ? [] : [Text.noWindow])).joined(separator: " · ")
@@ -286,12 +286,12 @@ final class RowView: NSView {
         }
         if !subviews.isEmpty { name.size.width -= 22 }
         guard size != .compact else {
-            // the one line it has is the headline's, less the room how long ago takes at its end
-            let room = subviews.isEmpty ? 0 : CGFloat(22)
-            let agoWidth = ceil((ago as NSString).size(withAttributes: [.font: smallFont]).width)
-            name.size.width -= agoWidth + 8
+            // the one line it has is the headline's, less the room what it ends with takes
+            let room = subviews.isEmpty ? 0 : CGFloat(22), end = row.marked?.lineEnd(ago, at: Date()) ?? ago
+            let endWidth = ceil((end as NSString).size(withAttributes: [.font: smallFont]).width)
+            name.size.width -= endWidth + 8
             write(headline, in: name, font: nameFont, color: nameColor)
-            write(ago, in: NSRect(x: line.maxX - room - agoWidth, y: top + 2, width: agoWidth, height: 16),
+            write(end, in: NSRect(x: line.maxX - room - endWidth, y: top + 2, width: endWidth, height: 16),
                   font: smallFont, color: .secondaryLabelColor)
             return
         }

@@ -56,6 +56,7 @@ private func helpRows() -> [[NSView]] {
         .map { NSWorkspace.shared.icon(forFile: $0.path) }
     var rows: [[NSView]] = [heading(Text.helpTabs)]
     rows += Group.allCases.map { named($0.title, $0.meaning) }
+    rows += hosts.map(\.tabHelp).map { named($0.name, $0.meaning) }
     rows.append(heading(Text.helpMarks))
     rows += Mark.allCases.map { explained(picture($0.image(), side: 14), $0.meaning) }
     rows.append(heading(Text.helpPlaces))

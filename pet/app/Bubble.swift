@@ -49,20 +49,24 @@ final class BubbleView: NSView {
     func update(_ gauges: [Gauge]) { limits.gauges = gauges }
 
     /// Replaces the tabs, the rows and the gauges at the foot, which show whichever the tab.
-    func show(tabs titles: [String], selected: Int, rows: [Row], gauges: [Gauge]) {
-        let width = Settings.bubbleSize.width
+    func show(tabs labels: [BubbleTab.Label], selected: Int, rows: [Row], gauges: [Gauge]) {
         if content.superview == nil { addSubview(content) }
         content.subviews.forEach { $0.removeFromSuperview() }
 
         tabs.target = self
         tabs.action = #selector(pick)
-        tabs.segmentCount = titles.count
-        for (segment, title) in titles.enumerated() { tabs.setLabel(title, forSegment: segment) }
+        tabs.segmentCount = labels.count
+        for (segment, label) in labels.enumerated() {
+            tabs.setLabel(label.title, forSegment: segment)
+            tabs.setImage(label.dot.map(Self.dot), forSegment: segment)
+        }
         tabs.selectedSegment = selected
         tabs.segmentDistribution = .fillProportionally
         tabs.controlSize = .small
         tabs.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
         tabs.sizeToFit()
+        // the smallest bubble grows as much as a tab more than usual needs
+        let width = max(Settings.bubbleSize.width, ceil(tabs.frame.width) + 16)
         tabs.frame = NSRect(x: 8, y: 9, width: width - 16, height: tabs.frame.height)
         content.addSubview(tabs)
 
@@ -82,6 +86,17 @@ final class BubbleView: NSView {
             y += limits.frame.height
         }
         content.setFrameSize(NSSize(width: width, height: y + 6))
+    }
+
+    /// The dot of a tab where something waits for the person.
+    private static func dot(_ color: NSColor) -> NSImage {
+        let dot = NSImage(size: NSSize(width: 7, height: 7), flipped: false) { box in
+            color.setFill()
+            NSBezierPath(ovalIn: box).fill()
+            return true
+        }
+        dot.accessibilityDescription = Text.waitsForYou
+        return dot
     }
 
     @objc private func pick() { onTab(tabs.selectedSegment) }

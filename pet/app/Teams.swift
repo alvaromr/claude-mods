@@ -17,6 +17,8 @@ struct Team: Equatable {
 struct TeamRules: Equatable {
     var showsChats = true
     var showsAgents = true
+    /// Its sessions are in the teams' tab, and in none of the others.
+    var hasOwnTab = true
     /// Its sessions go together under its name; each goes by itself otherwise.
     var isGrouped = true
     /// An agent's own row has the team's picture.
@@ -65,6 +67,26 @@ extension Session {
         return team.picture
     }
 
+    var hasOwnTab: Bool { team?.team.rules.hasOwnTab == true }
+
+    /// How a team's session is, as the teams' tab does not say it.
+    func briefState(at now: Date) -> String {
+        if phase == .blocked { return Text.reasonNeeded }
+        if tellsItsChat { return Text.done }
+        switch group(at: now) {
+        case .working: return Text.atWork
+        case .waiting: return Text.waitsForYou
+        case .inactive: return Text.inactive
+        }
+    }
+
+    /// The same with more detail: what its mark says, or whom it supervises.
+    func state(at now: Date) -> String {
+        if supervised > 0 && phase == .busy { return Text.supervises(supervised) }
+        guard let mark = Mark.of(self)?.label(for: self) else { return briefState(at: now) }
+        return phase == .idle ? "\(briefState(at: now)) · \(mark)" : mark
+    }
+
     /// Whether Ajustes have the bubble list it.
     var isListed: Bool {
         guard let rules = team?.team.rules else { return true }
@@ -104,6 +126,54 @@ enum Entry: Equatable {
     }
 
     var isBlocked: Bool { sessions.contains { $0.phase == .blocked } }
+    var hasOwnTab: Bool { sessions.contains(where: \.hasOwnTab) }
+}
+
+/// The tab a host has for its teams.
+struct TeamTab {
+    let title: String
+    /// What it says when no team has a session.
+    let empty: String
+}
+
+/// A tab of the bubble.
+struct BubbleTab: Equatable {
+    /// What its segment shows: its name with how many it holds and, for the teams' tab, the color of a dot that
+    /// says one of them waits for the person, the same as the pet's badge.
+    struct Label: Equatable {
+        let title: String
+        let dot: NSColor?
+    }
+
+    let label: Label
+    let empty: String
+    let entries: [Entry]
+}
+
+/// The bubble's tabs: the sessions by how they are and, where a host has a tab for its teams, those apart, the
+/// ones that wait for the person first.
+func bubbleTabs(of entries: [Entry], teams: TeamTab?, at now: Date) -> [BubbleTab] {
+    let apart = teams == nil ? [] : entries.filter(\.hasOwnTab)
+    let groups = Dictionary(grouping: teams == nil ? entries : entries.filter { !$0.hasOwnTab }) { $0.group(at: now) }
+    var tabs = Group.allCases.map { group in
+        let held = groups[group] ?? []
+        return BubbleTab(label: .init(title: "\(group.title) \(held.count)", dot: nil), empty: group.empty,
+                         entries: held)
+    }
+    if let teams {
+        let sorted = Group.allCases.flatMap { group in apart.filter { $0.group(at: now) == group } }
+        let waiting = apart.filter { $0.group(at: now) == .waiting }
+        let dot = waiting.isEmpty ? nil : PetView.badgeColor(isAnyBlocked: waiting.contains(where: \.isBlocked))
+        tabs.append(BubbleTab(label: .init(title: "\(teams.title) \(apart.count)", dot: dot), empty: teams.empty,
+                              entries: sorted))
+    }
+    return tabs
+}
+
+/// The tab to show when the bubble opens for what waits: the waiting sessions', or the teams' when only there one
+/// waits.
+func tabWaiting(in tabs: [BubbleTab]) -> Int {
+    tabs[0].entries.isEmpty ? tabs.firstIndex { $0.label.dot != nil } ?? 0 : 0
 }
 
 /// The sessions, with those of each grouped team as one where the first of them was.
@@ -211,17 +281,7 @@ private func headingDetail(chief: Session?, supervised: Int, agents: [Session], 
                            at now: Date) -> String {
     var parts: [String] = []
     let isSupervising = chief?.phase == .busy && supervised > 0
-    if let chief {
-        let mark = Mark.of(chief)?.label(for: chief)
-        if isSupervising {
-            parts = [Text.supervises(supervised)]
-        } else if chief.phase == .busy {
-            parts = [mark ?? Text.atWork]
-        } else {
-            parts = [chief.phase == .idle && chief.group(at: now) == .waiting ? Text.waitsForYou : nil, mark]
-                .compactMap { $0 }
-        }
-    }
+    if let chief { parts = [isSupervising ? Text.supervises(supervised) : chief.state(at: now)] }
     if chief == nil || isFolded && !isSupervising { parts.append(Text.agents(agents.count)) }
     if isFolded {
         let dots = agents.map(Dot.init(of:))

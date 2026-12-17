@@ -38,6 +38,9 @@ protocol SessionHost: AnyObject {
     /// What it adds to Ajustes about its teams, under their name, and to Ayuda, each with what it is of.
     var teamSettings: (title: String, settings: [HostSetting]) { get }
     var teamHelp: [(name: String, meaning: String)] { get }
+    /// The bubble's tab its teams are in, apart from the other sessions; nil where Ajustes ask for none.
+    var teamTab: TeamTab? { get }
+    var tabHelp: (name: String, meaning: String) { get }
     /// One place of each kind it has, with what pressing its row does, for the Ayuda window.
     var placesHelp: [(place: HostedPlace, meaning: String)] { get }
     /// The project of a session by what its file says, where the app names it better than its folder does.

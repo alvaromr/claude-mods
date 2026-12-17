@@ -30,7 +30,7 @@ func orcaWindowTests() {
         let with = told()
         for text in [
             Text.orcaIcons, Text.placeOrcaHelp, Text.placeOrcaChatHelp, Text.placeBotHelp, Text.botRowHelp,
-            Text.botAgentHelp, Text.bubbleHelp(hosts: ["Orca"]),
+            Text.botAgentHelp, Text.botTabHelp, Text.bubbleHelp(hosts: ["Orca"]),
         ] + OrcaBotSetting.allCases.map(\.setting.title) {
             expect(with.contains(text), true, text)
         }

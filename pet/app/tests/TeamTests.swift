@@ -137,6 +137,97 @@ func teamEntryTests() {
 
 }
 
+private let tab = TeamTab(title: "Teams", empty: "none")
+
+private func tabs(_ sessions: [Session], _ teams: TeamTab?) -> [BubbleTab] {
+    bubbleTabs(of: entries(of: sessions), teams: teams, at: now)
+}
+
+func teamTabTests() {
+    func titles(_ tabs: [BubbleTab]) -> [String] { tabs.map(\.label.title) }
+
+    test("the teams are in a tab of their own, those that wait first, and in none of the others") {
+        let idle = member(1, team("idle"), .chat("a"), minutesAgo: 90)
+        let busy = member(2, team("busy"), .chat("b"), .busy), waiting = member(3, team("waits"), .chat("c"))
+        let shown = tabs([idle, alone(4), busy, waiting], tab)
+        expect(titles(shown), ["Esperan 1", "Trabajando 0", "Inactivas 0", "Teams 3"])
+        expect(shown[0].entries, [.session(alone(4))])
+        expect(shown[3].entries, entries(of: [waiting, busy, idle]))
+        expect(shown.map(\.empty), Group.allCases.map(\.empty) + ["none"])
+        expect(titles(tabs([], tab)), ["Esperan 0", "Trabajando 0", "Inactivas 0", "Teams 0"], "with no team:")
+    }
+
+    test("the teams go among the other sessions with no tab for them, or where their rules ask for it") {
+        let sessions = [alone(4), member(1, team("idle"), .chat("a"), minutesAgo: 90), member(3, team(), .chat("c"))]
+        expect(titles(tabs(sessions, nil)), ["Esperan 2", "Trabajando 0", "Inactivas 1"])
+        let among = member(5, team("among") { $0.hasOwnTab = false }, .chat("d"), .busy)
+        expect(titles(tabs([among], tab)), ["Esperan 0", "Trabajando 1", "Inactivas 0", "Teams 0"])
+    }
+
+    test("a dot in the badge's color tells that a team waits, and the bubble opens on its tab if nothing else does") {
+        let nemo = team(), waiting = member(1, nemo, .chat("a")), busy = member(2, team("u"), .chat("b"), .busy)
+        let stuck = member(3, nemo, .agent(chat: "a"), .blocked)
+        func dots(_ sessions: [Session]) -> [NSColor?] { tabs(sessions, tab).map(\.label.dot) }
+        expect(dots([alone(4), busy]), [nil, nil, nil, nil])
+        expect(dots([waiting, busy]), [nil, nil, nil, PetView.badgeColor(isAnyBlocked: false)])
+        expect(dots([waiting, stuck]), [nil, nil, nil, PetView.badgeColor(isAnyBlocked: true)])
+        expect(tabWaiting(in: tabs([busy], tab)), 0, "nothing waits:")
+        expect(tabWaiting(in: tabs([waiting, alone(4, .busy)], tab)), 3)
+        expect(tabWaiting(in: tabs([waiting, alone(4)], tab)), 0, "another session waits too:")
+        expect(tabWaiting(in: tabs([waiting], nil)), 0)
+    }
+}
+
+func teamStateTests() {
+    test("a team's session says how it is, as its tab does not") {
+        let nemo = team(), chat = Membership.Role.chat("c"), agent = Membership.Role.agent(chat: "c")
+        func state(_ session: Session) -> String { session.state(at: now) }
+        expect(state(member(1, nemo, chat, .busy)), "trabajando")
+        expect(state(member(1, nemo, chat)), "te espera")
+        expect(state(member(1, nemo, chat, minutesAgo: 90)), "en reposo")
+        expect(state(member(1, nemo, chat, .blocked, reason: "aprobar Bash")), "aprobar Bash")
+        expect(state(member(1, nemo, agent)), "terminado")
+        expect(state(member(1, nemo, agent, minutesAgo: 90)), "terminado", "long ago:")
+        expect(supervising([member(1, nemo, chat), member(2, nemo, agent, .busy)]).map(state),
+               ["supervisa a 1 agente", "trabajando"])
+        var serving = member(1, nemo, agent)
+        serving.ports = [3000]
+        expect(state(serving), "terminado · servidor en marcha · puerto 3000")
+    }
+
+    test("the compact bubble's one line ends with how a team's session is, where its tab does not say it") {
+        let nemo = team(), chat = Membership.Role.chat("c"), agent = Membership.Role.agent(chat: "c")
+        func end(_ session: Session) -> String { session.lineEnd("hace 2 min", at: now) }
+        expect(end(member(1, nemo, chat, .busy)), "trabajando · hace 2 min")
+        expect(end(member(1, nemo, chat)), "te espera · hace 2 min")
+        expect(end(member(1, nemo, chat, minutesAgo: 90)), "en reposo · hace 2 min")
+        expect(end(member(1, nemo, chat, .blocked, reason: "aprobar Bash")), "te necesita · hace 2 min")
+        expect(end(member(1, nemo, agent)), "terminado · hace 2 min")
+        expect(end(member(1, team { $0.hasOwnTab = false }, chat)), "hace 2 min")
+        expect(end(alone(1)), "hace 2 min")
+    }
+
+    test("the bubble has a segment for each tab, with its dot, and grows to fit them all") {
+        let view = BubbleView()
+        func control() -> NSSegmentedControl? {
+            view.subviews.first?.subviews.compactMap { $0 as? NSSegmentedControl }.first
+        }
+        Settings.store.set(BubbleSize.compact.rawValue, forKey: "bubbleSize")
+        defer { Settings.store.removeObject(forKey: "bubbleSize") }
+        let shown = tabs([member(1, team(), .chat("a"))], tab)
+        view.show(tabs: shown.map(\.label), selected: 3, rows: [.note("none")], gauges: [])
+        expect(control()?.segmentCount, 4)
+        expect((0..<4).map { control()?.image(forSegment: $0)?.accessibilityDescription }, [nil, nil, nil, "te espera"])
+        let segments = control()?.frame.width ?? 0
+        control()?.sizeToFit()
+        expect(segments > 0 && segments >= control()?.frame.width ?? 0, true, "none is cut:")
+        expect(view.size(on: .above).width, segments + 16)
+        view.show(tabs: tabs([], nil).map(\.label), selected: 0, rows: [.note("none")], gauges: [])
+        expect(control()?.segmentCount, 3)
+        expect(control()?.image(forSegment: 2), nil)
+    }
+}
+
 func teamHeadingTests() {
     test("folded, a team is one row that sums up its agents; with nothing under it, it does not fold") {
         let nemo = team(), chat = member(1, nemo, .chat("c"), minutesAgo: 2)
@@ -162,7 +253,7 @@ func teamHeadingTests() {
         let stuck = member(1, nemo, .chat("a"), .blocked, minutesAgo: 1, reason: "aprobar Bash")
         expect(detail(member(2, nemo, .chat("b")), stuck), "Nemo: aprobar Bash · hace 1 min")
         expect(detail(member(1, nemo, .chat("a"), .busy, minutesAgo: 1)), "Nemo: trabajando · hace 1 min")
-        expect(detail(member(1, nemo, .chat("a"), minutesAgo: 90)), "Nemo: hace 1 h")
+        expect(detail(member(1, nemo, .chat("a"), minutesAgo: 90)), "Nemo: en reposo · hace 1 h")
         var serving = member(1, nemo, .chat("a"))
         serving.ports = [3000]
         expect(detail(serving), "Nemo: te espera · servidor en marcha · puerto 3000 · ahora")
@@ -199,7 +290,10 @@ func teamRowTests() {
         expect(RowView(shown[1], isFirst: false).accessibilityLabel(), "name 2, trabajando, project 2 · ahora")
         let flat = member(2, team { $0.isGrouped = false }, .agent(chat: "c"))
         expect(RowView(flatRow(flat), isFirst: true).accessibilityLabel(),
-               "name 2, agente de Nemo · project 2 · ahora. ")
+               "name 2, terminado · agente de Nemo · project 2 · ahora. ")
+        let among = member(2, team { ($0.isGrouped, $0.hasOwnTab) = (false, false) }, .agent(chat: "c"))
+        expect(RowView(flatRow(among), isFirst: true).accessibilityLabel(),
+               "name 2, agente de Nemo · project 2 · ahora. ", "in a tab that says how it is:")
         expect(flat.picture, picture)
         expect(member(2, team { $0.marksAgents = false }, .agent(chat: "c")).picture, nil, "an agent not marked:")
         expect(member(1, team { $0.marksAgents = false }, .chat("c")).picture, picture, "a chat is, all the same:")

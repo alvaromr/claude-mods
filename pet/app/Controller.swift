@@ -16,7 +16,6 @@ func makePanel() -> NSPanel {
 }
 
 final class Controller: NSObject, NSApplicationDelegate {
-    private let tabs = Group.allCases
     private let pet = makePanel()
     private let bubble = makePanel()
     let petView = PetView(frame: NSRect(x: 0, y: 0, width: petSide, height: petSide))
@@ -43,7 +42,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var tab = 0
     /// What the bubble last drew, so it is rebuilt only when that changes.
     private struct Drawing: Equatable {
-        let titles: [String]
+        let labels: [BubbleTab.Label]
         let tab: Int
         let rows: [Row]
         /// How tall its foot of gauges is, folded or not: they move every moment, and are drawn again in place.
@@ -218,7 +217,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let look = BubbleLook(isTold: isTold, isFirstLook: isFirstLook, waiting: waiting, isKeptOpen: isKeptOpen)
         switch look.change(opens: Settings.bubbleOpens) {
         case .open:
-            tab = 0
+            tab = tabWaiting(in: tabs(at: Date()))
             if !bubble.isVisible { showBubble() }
         case .close where bubble.isVisible:
             // nothing waits any more: the bubble goes, once the pointer is off it and the pet
@@ -227,10 +226,13 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func tabs(at now: Date) -> [BubbleTab] {
+        bubbleTabs(of: entries(of: sessions), teams: hosts.lazy.compactMap(\.teamTab).first, at: now)
+    }
+
     func render() {
         let now = Date()
-        let groups = Dictionary(grouping: entries(of: sessions)) { $0.group(at: now) }
-        let titles = tabs.map { "\($0.title) \(groups[$0]?.count ?? 0)" }
+        let tabs = tabs(at: now), shown = min(tab, tabs.count - 1), labels = tabs.map(\.label)
         let size = Settings.bubbleSize, headline = Settings.headline
         func place(of session: Session) -> Place { places[session.pid]?.place ?? .nowhere }
         func message(of session: Session) -> String { size == .large ? transcripts.message(of: session) : "" }
@@ -239,7 +241,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             guard headline == .project, let place = place(of: session).hosted else { return nil }
             return place.app?.projectIcon(of: session, at: place)
         }
-        var rows = (groups[tabs[tab]] ?? []).flatMap { entry -> [Row] in
+        var rows = tabs[shown].entries.flatMap { entry -> [Row] in
             switch entry {
             case .session(let session):
                 let row = Row.session(session, ago: ago(session.updated, from: now), place: place(of: session),
@@ -249,14 +251,14 @@ final class Controller: NSObject, NSApplicationDelegate {
                 return teamRows(of: team, members, at: now, place: place(of:), message: message(of:))
             }
         }
-        if rows.isEmpty { rows = [.note(tabs[tab].empty)] }
+        if rows.isEmpty { rows = [.note(tabs[shown].empty)] }
 
         let gauges = shownGauges(at: now)
-        let drawing = Drawing(titles: titles, tab: tab, rows: rows, gaugesHeight: LimitsView.height(of: gauges),
+        let drawing = Drawing(labels: labels, tab: shown, rows: rows, gaugesHeight: LimitsView.height(of: gauges),
                               size: size, side: Settings.bubbleSide, headline: headline)
         if drawing == drawn { return bubbleView.update(gauges) }
         drawn = drawing
-        bubbleView.show(tabs: titles, selected: tab, rows: rows, gauges: gauges)
+        bubbleView.show(tabs: labels, selected: shown, rows: rows, gauges: gauges)
         placeBubble()
     }
 }
@@ -268,7 +270,11 @@ extension Controller {
     private func answerPet() {
         petView.onClick = { [unowned self] in
             isKeptOpen = !bubble.isVisible && petView.waiting.count == 0
-            if bubble.isVisible { hideBubble() } else { showBubble() }
+            if bubble.isVisible { return hideBubble() }
+            // the badge may count only what waits in the teams' tab, with nothing in the first one to show for it
+            if tab == 0 { tab = tabWaiting(in: tabs(at: Date())) }
+            render()
+            showBubble()
         }
         petView.onMoved = { [unowned self] in
             Settings.store.set(NSStringFromPoint(pet.frame.origin), forKey: "origin")

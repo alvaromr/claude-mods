@@ -95,12 +95,14 @@ func botTeamTests() {
         let keys = OrcaBotSetting.allCases.map(\.rawValue)
         for key in keys { Settings.store.set(!Settings.store.bool(forKey: key), forKey: key) }
         let changed = orca.team(of: chat, at: Orca.place(.chat, "c1"))?.team
-        expect(changed?.rules, TeamRules(showsChats: false, showsAgents: false, isGrouped: false, marksAgents: false,
-                                         chatWorksWithAgents: false, callsWhenAgentEnds: true))
+        expect(changed?.rules, TeamRules(showsChats: false, showsAgents: false, hasOwnTab: false, isGrouped: false,
+                                         marksAgents: false, chatWorksWithAgents: false, callsWhenAgentEnds: true))
+        expect(orca.teamTab?.title, nil, "no tab either:")
         expect(changed?.picture, nil)
         expect(orca.openingFolders, [home.appendingPathComponent(".orca/bots").path])
         keys.forEach(Settings.store.removeObject(forKey:))
         expect(orca.openingFolders, [])
+        expect(orca.teamTab?.title, "Bots")
     }
 
 }

@@ -5,7 +5,7 @@ import AppKit
 /// What Ajustes ask of the bots, each kept by its key; how each starts is what the owner picked.
 enum OrcaBotSetting: String, CaseIterable {
     case chats = "orcaBotChats", agents = "orcaBotAgents", picture = "orcaBotPicture", marks = "orcaBotMarks"
-    case groups = "orcaBotGroups", supervises = "orcaBotSupervises", calls = "orcaBotAgentCalls"
+    case tab = "orcaBotTab", groups = "orcaBotGroups", supervises = "orcaBotSupervises", calls = "orcaBotAgentCalls"
     case opens = "orcaBotOpens"
 
     var isOn: Bool { Settings.store.bool(forKey: rawValue) }
@@ -16,6 +16,7 @@ enum OrcaBotSetting: String, CaseIterable {
         case .agents: (Text.botAgents, true)
         case .picture: (Text.botPicture, true)
         case .marks: (Text.botMarks, true)
+        case .tab: (Text.botOwnTab, true)
         case .groups: (Text.botGroups, true)
         case .supervises: (Text.botSupervises, true)
         case .calls: (Text.botAgentCalls, false)
@@ -25,8 +26,8 @@ enum OrcaBotSetting: String, CaseIterable {
     }
 
     static var rules: TeamRules {
-        TeamRules(showsChats: chats.isOn, showsAgents: agents.isOn, isGrouped: groups.isOn, marksAgents: marks.isOn,
-                  chatWorksWithAgents: supervises.isOn, callsWhenAgentEnds: calls.isOn)
+        TeamRules(showsChats: chats.isOn, showsAgents: agents.isOn, hasOwnTab: tab.isOn, isGrouped: groups.isOn,
+                  marksAgents: marks.isOn, chatWorksWithAgents: supervises.isOn, callsWhenAgentEnds: calls.isOn)
     }
 }
 
