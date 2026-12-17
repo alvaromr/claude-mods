@@ -11,7 +11,6 @@ func settingsTests() {
         expect(Settings.bubbleSide, .above)
         expect(Settings.closeOnPress, .onlyWaiting)
         expect(Settings.headline, .session)
-        expect(Settings.hasOrcaIcons, false)
         expect(Settings.petScale, 1)
         expect(Settings.bubbleOpens, .byItself)
         expect([Settings.showsSessionLimit, Settings.showsWeekLimit, Settings.showsModelLimits], [true, true, true])

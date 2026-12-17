@@ -1,0 +1,150 @@
+// Orca, the terminal app that runs agents in tabs, chats and bots, as a host of sessions (see Hosts.swift). All
+// the pet knows of Orca is in this folder.
+
+import AppKit
+
+let orcaBundleID = "com.stablyai.orca"
+
+/// Where Orca is installed, if it is.
+func orcaApp() -> URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: orcaBundleID) }
+
+final class Orca: SessionHost {
+    /// The kinds of place a session has in Orca.
+    enum Kind: String {
+        /// A terminal tab, by its handle.
+        case terminal
+        /// A chat Orca runs, a worker's or a bot's, in a tab of its own, by the id Orca gives the chat.
+        case chat
+        /// A bot, whose chats Orca shows apart from its terminals, by the bot's id: for a bot's
+        /// chat Orca exports no chat id to.
+        case bot
+    }
+
+    private static let iconsKey = "orcaIcons"
+    private let chats = OrcaChats()
+    private let icons = OrcaIcons()
+
+    static func place(_ kind: Kind, _ id: String) -> HostedPlace {
+        HostedPlace(host: Text.orca, kind: kind.rawValue, id: id)
+    }
+
+    let name = Text.orca
+    var icon: NSImage? { orcaApp().map { NSWorkspace.shared.icon(forFile: $0.path) } }
+
+    let headlineSettings = [HostSetting(title: Text.orcaIcons, key: Orca.iconsKey, isOn: false)]
+
+    let placesHelp = [
+        (place: Orca.place(.terminal, ""), meaning: Text.placeOrcaHelp),
+        (place: Orca.place(.chat, ""), meaning: Text.placeOrcaChatHelp),
+        (place: Orca.place(.bot, ""), meaning: Text.placeBotHelp),
+    ]
+
+    /// Orca starts a bot's chats in the bot's own folder, which its bot.json names.
+    private func bot(in cwd: String, entrypoint: String) -> (id: String, name: String)? {
+        entrypoint == "orca" ? orcaBot(in: cwd) : nil
+    }
+
+    func project(of cwd: String, entrypoint: String) -> String? { bot(in: cwd, entrypoint: entrypoint)?.name }
+
+    func place(of session: Session, environment: String) -> HostedPlace? {
+        if let handle = orcaHandle(in: environment) { return Orca.place(.terminal, handle) }
+        if let chat = orcaChatID(in: environment) { return Orca.place(.chat, chat) }
+        return bot(in: session.cwd, entrypoint: session.entrypoint).map { Orca.place(.bot, $0.id) }
+    }
+
+    /// A chat whose folder is gone: a worker that finished and removed its own worktree, whose process
+    /// waits only for Orca to close it. Orca drops the chat with its workspace, so there is nothing to
+    /// open, and it waits for nobody.
+    func hasLeft(_ session: Session, at place: HostedPlace) -> Bool {
+        guard place.kind == Kind.chat.rawValue, !session.cwd.isEmpty else { return false }
+        return !FileManager.default.fileExists(atPath: session.cwd)
+    }
+
+    func named(_ session: Session, at place: HostedPlace) -> Session {
+        place.kind == Kind.chat.rawValue ? session.named(by: chats.chat(place.id)) : session
+    }
+
+    func projectIcon(of session: Session, at place: HostedPlace) -> NSImage? {
+        guard place.kind != Kind.bot.rawValue, Settings.store.bool(forKey: Orca.iconsKey) else { return nil }
+        return icons.icon(of: session.cwd)
+    }
+
+    /// Orca's CLI switches to a terminal; a chat, which it does not take, is shown where Orca's agent
+    /// list last said it is, and a bot by its link. None for a chat Orca does not list.
+    func opening(_ session: Session, at place: HostedPlace) -> Opening? {
+        switch Kind(rawValue: place.kind) {
+        case .terminal:
+            return orcaApp().map { orca in
+                let cli = orca.appendingPathComponent("Contents/Resources/bin/orca").path
+                return .command([cli, "terminal", "switch", "--terminal", place.id, "--json"], app: orca)
+            }
+        case .chat:
+            guard let orca = orcaApp(), let chat = chats.chat(place.id),
+                  let script = Bundle.main.url(forResource: "orca-reveal", withExtension: "mjs") else { return nil }
+            let bot = bot(in: session.cwd, entrypoint: session.entrypoint)?.id ?? ""
+            return .command(["/usr/bin/env"] + revealCommand(chat, bot: bot, orca: orca, script: script), app: orca)
+        case .bot: return URL(string: "orca://bot/\(place.id)").map(Opening.link)
+        case nil: return nil
+        }
+    }
+
+    /// Known of its terminals alone.
+    func isShowing(_ places: [HostedPlace]) -> Bool {
+        guard places.allSatisfy({ $0.host == name && $0.kind == Kind.terminal.rawValue }) else { return false }
+        return Set(places.map(\.id)).isSubset(of: focusedOrcaHandles())
+    }
+}
+
+/// What Orca's CLI answers the command with, its `--json` result; nil when Orca is not installed,
+/// fails or does not answer within `timeout` seconds.
+func askOrca(_ arguments: [String], timeout: TimeInterval = 5) -> [String: Any]? {
+    guard let orca = orcaApp(),
+          let output = run(orca.appendingPathComponent("Contents/Resources/bin/orca").path, arguments + ["--json"],
+                           timeout: timeout),
+          let json = orNil("reading orca \(arguments.joined(separator: " "))", {
+              try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any]
+          }) ?? nil else { return nil }
+    return json["result"] as? [String: Any]
+}
+
+/// Orca exports ORCA_TERMINAL_HANDLE to every terminal it manages, so a claude
+/// launched there carries the handle of the tab it lives in, in its environment as `ps eww` says it.
+func orcaHandle(in environment: String) -> String? {
+    guard let match = environment.range(of: #"\bORCA_TERMINAL_HANDLE=term_[0-9a-f-]+"#, options: .regularExpression)
+    else { return nil }
+    return String(environment[match].split(separator: "=")[1])
+}
+
+/// The Orca terminals the person has in front of them: in the workspace Orca shows, the pane picked
+/// in the tab picked of each group. Orca does not say which group of a split has the keyboard, so
+/// each of them counts.
+func focusedHandles(worktrees: [[String: Any]], layouts: [[String: Any]]) -> Set<String> {
+    guard let shown = worktrees.first(where: { $0["isActive"] as? Bool == true })?["worktreeId"] as? String,
+          let layout = layouts.first(where: { $0["worktreeId"] as? String == shown }) else { return [] }
+    var handles: Set<String> = []
+    // a node is a group of tabs, a terminal pane, or something that holds nodes (a split)
+    func walk(_ node: Any?, leaf: String?) {
+        if let nodes = node as? [Any] { return nodes.forEach { walk($0, leaf: leaf) } }
+        guard let node = node as? [String: Any] else { return }
+        if let tabs = node["tabs"] as? [[String: Any]] {
+            for tab in tabs where tab["tabId"] as? String == node["activeTabId"] as? String {
+                walk(tab["panes"], leaf: tab["activeLeafId"] as? String)
+            }
+        } else if node["type"] as? String == "terminal" {
+            if node["leafId"] as? String == leaf, let handle = node["handle"] as? String { handles.insert(handle) }
+        } else {
+            node.values.forEach { walk($0, leaf: leaf) }
+        }
+    }
+    walk(layout["root"], leaf: nil)
+    return handles
+}
+
+/// The same, asked of Orca's CLI, while Orca is the app at the front; none while another one is.
+/// Asked on the main thread, so it waits briefly for an answer.
+func focusedOrcaHandles() -> Set<String> {
+    guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == orcaBundleID else { return [] }
+    let worktrees = askOrca(["worktree", "ps"], timeout: 2)?["worktrees"]
+    let layouts = askOrca(["terminal", "list", "--include-visual-layouts"], timeout: 2)?["visualLayouts"]
+    return focusedHandles(worktrees: worktrees as? [[String: Any]] ?? [], layouts: layouts as? [[String: Any]] ?? [])
+}

@@ -222,15 +222,13 @@ func processTests() {
         expect(place(of: session(.idle, desktopID: "local_f61c0690-f9ed")), .desktop("local_f61c0690-f9ed"))
         // an id of another shape is not put in the app's link
         expect(place(of: session(.idle, desktopID: "local_f6&x=1")) == .desktop("local_f6&x=1"), false)
+        expect(Place.desktopLink("local_f6")?.absoluteString, "claude://code/continue?session=local_f6")
     }
 
     test("a place that could not be found out is none, to be asked again, and not a place with no window") {
         // a process `ps` knows nothing of
         expect(place(of: Session(pid: 99_999_999, id: "", name: "", project: "", phase: .idle, reason: "",
                                  desktopID: "", updated: now)), nil)
-        let environment = "123 ttys001 S+ claude TERM=xterm ORCA_TERMINAL_HANDLE=term_1f-a2 HOME=/Users/me"
-        expect(orcaHandle(in: environment), "term_1f-a2")
-        expect(orcaHandle(in: "123 ttys001 S+ claude TERM=xterm HOME=/Users/me"), nil)
     }
 }
 
@@ -271,7 +269,7 @@ func programTests() {
         expect(Row.note("nothing").isPressable, false)
         expect(Row.note("nothing").isDismissible, false)
         expect(row(session(.idle), .nowhere).isPressable, false)
-        expect(row(session(.idle), .orca("term_1")).isPressable, true)
+        expect(row(session(.idle), .desktop("local_1")).isPressable, true)
         expect(row(session(.idle), .nowhere).isDismissible, true)
         expect(row(session(.idle, minutesAgo: 31), .nowhere).isDismissible, false)
         expect(row(session(.idle, isSeen: true), .nowhere).isDismissible, false)

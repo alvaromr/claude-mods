@@ -6,22 +6,10 @@ extension Controller {
     /// Takes the person to the session, wherever it lives.
     func open(_ session: Session) {
         switch places[session.pid]?.place ?? .nowhere {
-        case .orca, .orcaChat:
-            guard let orca = NSWorkspace.shared.urlForApplication(withBundleIdentifier: orcaBundleID),
-                  let command = orcaCommand(for: session, orca: orca) else {
-                return refuse(session)
-            }
-            DispatchQueue.global(qos: .userInitiated).async { [self] in
-                // a chat waits for Orca to show its workspace, which takes it up to 3 s
-                if run(command[0], Array(command.dropFirst()), timeout: 10) == nil {
-                    DispatchQueue.main.async { self.refuse(session) }
-                } else {
-                    NSWorkspace.shared.openApplication(at: orca, configuration: NSWorkspace.OpenConfiguration())
-                }
-            }
-        case .bot, .desktop:
-            let place = places[session.pid]?.place ?? .nowhere
-            guard let url = place.link, NSWorkspace.shared.open(url) else { return refuse(session) }
+        case .hosted(let place):
+            guard show(session, at: place) else { return refuse(session) }
+        case .desktop(let id):
+            guard let url = Place.desktopLink(id), NSWorkspace.shared.open(url) else { return refuse(session) }
         case .app(let pid):
             guard NSRunningApplication(processIdentifier: pid)?.activate() == true else { return refuse(session) }
         case .nowhere:
@@ -51,24 +39,30 @@ extension Controller {
         guard isEndable(session), kill(session.pid, SIGTERM) == 0 else { return NSSound.beep() }
     }
 
-    /// The command that brings the session's Orca tab forward: Orca's CLI switches to a terminal; a
-    /// chat, which it does not take, is shown where Orca's agent list last said it is. None for a chat
-    /// Orca does not list.
-    private func orcaCommand(for session: Session, orca: URL) -> [String]? {
-        switch places[session.pid]?.place ?? .nowhere {
-        case .orca(let handle):
-            let cli = orca.appendingPathComponent("Contents/Resources/bin/orca").path
-            return [cli, "terminal", "switch", "--terminal", handle, "--json"]
-        case .orcaChat(let id):
-            guard let chat = orcaChats.chat(id),
-                  let script = Bundle.main.url(forResource: "orca-reveal", withExtension: "mjs") else { return nil }
-            return ["/usr/bin/env"] + revealCommand(chat, bot: session.botID, orca: orca, script: script)
-        case .bot, .desktop, .app, .nowhere:
-            return nil
+    /// Has its host show the session, as far as can be told at once: a command may fail later.
+    private func show(_ session: Session, at place: HostedPlace) -> Bool {
+        switch place.app?.opening(session, at: place) {
+        case .command(let command, let app):
+            bringForward(session, by: command, in: app)
+            return true
+        case .link(let url): return NSWorkspace.shared.open(url)
+        case nil: return false
         }
     }
 
-    /// The session's place did not take the person there, as a tab closed under it or Orca
+    /// Runs its host's command that shows the session, off the main thread, and brings the host forward.
+    private func bringForward(_ session: Session, by command: [String], in app: URL) {
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            // a host can take some seconds to show a place that is out of its sight
+            if run(command[0], Array(command.dropFirst()), timeout: 10) == nil {
+                DispatchQueue.main.async { self.refuse(session) }
+            } else {
+                NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+            }
+        }
+    }
+
+    /// The session's place did not take the person there, as a tab closed under it or its host
     /// restarting: the row dims until the next look finds where it lives again.
     private func refuse(_ session: Session) {
         places[session.pid] = nil

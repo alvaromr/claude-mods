@@ -75,7 +75,16 @@ if [ "$(uname)" = Darwin ]; then
   fresh
   printf 'let text = try! String(contentsOfFile: "a")\n' >"$tmp/repo/pet/app/Unlinted.swift"
   expect_failure 'a swiftlint finding in the pet stops the gate' 'force_try' --only pet
+
+  # Defined in a host's folder, and named without the host's name, so only the build without hosts tells.
+  fresh
+  printf 'let drawings = lucideDrawings(in: "")\n' >"$tmp/repo/pet/app/Leak.swift"
+  expect_failure 'a pet that needs a host to build stops the gate' "cannot find 'lucideDrawings'" --only pet
 fi
+
+fresh
+printf '// Orca\n' >>"$tmp/repo/pet/app/Text.swift"
+expect_failure 'a file of the pet that names Orca outside its folder stops the gate' 'app/Text.swift:.*Orca' --only pet
 
 fresh
 printf "import { expect, test } from 'claude-code/testing'\n\ntest('broken on purpose', () => {\n  expect(1).toBe(2)\n})\n" \

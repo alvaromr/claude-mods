@@ -21,13 +21,19 @@ export const mutated = (source, mutant) => {
 }
 
 /**
- * The command that runs the tests a mutant of `file` must fail, in the copy of the mod at `folder`: the `test.sh` in
- * the file's folder, as the pet's Swift has to compile its own; else the mod's plugin tests.
+ * The command that runs the tests a mutant of `file` must fail, in the copy of the mod at `folder`: the nearest
+ * `test.sh` from the file's folder up to the mod's, as the pet's Swift has to compile its own; else the mod's plugin
+ * tests.
  */
 export const testOf = (folder, file) => {
-  const script = join(folder, dirname(file), 'test.sh')
+  const up = dirname(file)
+  const script = join(folder, up, 'test.sh')
 
-  return existsSync(script) ? ['sh', script] : ['claude', 'plugin', 'test', folder]
+  if (existsSync(script)) {
+    return ['sh', script]
+  }
+
+  return up === '.' ? ['claude', 'plugin', 'test', folder] : testOf(folder, up)
 }
 
 /**

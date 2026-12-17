@@ -31,9 +31,11 @@ contended() { compiling && [ "$(sort -u "$LOG.waits" | grep -c .)" -ge 3 ]; }
 
 export HOME="$tmp/home"
 dir="$HOME/Library/Application Support/claude-pet"
-mkdir -p "$HOME" "$tmp/bin" "$tmp/src"
+mkdir -p "$HOME" "$tmp/bin" "$tmp/src/Host" "$tmp/src/tests"
 : >"$tmp/log"
-for file in main.swift Controller.swift Text.swift Info.plist orca-reveal.mjs; do echo "$file" >"$tmp/src/$file"; done
+for file in main.swift Controller.swift Text.swift Info.plist Host/Host.swift Host/reveal.mjs tests/Tests.swift; do
+	echo "$file" >"$tmp/src/$file"
+done
 cp "$here/launch.sh" "$tmp/src/launch.sh"
 launch() { sh "$tmp/src/launch.sh" "$@"; }
 
@@ -47,6 +49,8 @@ while [ "$1" != -o ]; do shift; done
 [ -z "${GATE:-}" ] || read -r _ <"$GATE"
 echo built >"$2"
 chmod +x "$2"
+shift 2
+for file; do echo "${file#*/src/}"; done >"$LOG.compiled"
 EOF
 # a launcher waiting for the lock sleeps between tries: the stand-in says which one
 # shellcheck disable=SC2016
@@ -64,8 +68,10 @@ export LOG="$tmp/log" PATH="$tmp/bin:$PATH"
 launch open
 expect "$(count swiftc)" 1 "first launch compiles:"
 expect "$(count open)" 1 "first launch opens:"
-script="$dir/Pet.app/Contents/Resources/orca-reveal.mjs"
-expect "$(cat "$script")" orca-reveal.mjs "the script it runs in Orca is in the app:"
+expect "$(paste -sd ' ' - <"$LOG.compiled")" "Controller.swift Text.swift main.swift Host/Host.swift" \
+	"its own files and its hosts', not the tests:"
+script="$dir/Pet.app/Contents/Resources/reveal.mjs"
+expect "$(cat "$script")" Host/reveal.mjs "the script a host has is in the app:"
 touch "$tmp/src/Controller.swift"
 launch open
 expect "$(count swiftc)" 1 "same sources, newer date:"
@@ -79,11 +85,17 @@ launch open
 expect "$(count swiftc)" 2 "other sources, old date:"
 expect "$(count pkill)" $((closed + 1)) "the old pet is closed:"
 
-# another script for Orca builds the app again, with it
-echo changed >"$tmp/src/orca-reveal.mjs"
+# another script of a host builds the app again, with it, and so does another source of one; a test does not
+echo changed >"$tmp/src/Host/reveal.mjs"
 launch open
 expect "$(count swiftc)" 3 "another script:"
 expect "$(cat "$script")" changed "the app has it:"
+echo changed >"$tmp/src/Host/Host.swift"
+launch open
+expect "$(count swiftc)" 4 "another source of a host:"
+echo changed >"$tmp/src/tests/Tests.swift"
+launch open
+expect "$(count swiftc)" 4 "another test:"
 
 # closing it keeps it closed for the sessions that start, until someone opens it
 launch quit

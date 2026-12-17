@@ -25,8 +25,6 @@ final class Controller: NSObject, NSApplicationDelegate {
     private lazy var help = makeHelpWindow()
 
     private let transcripts = Transcripts()
-    private let orcaIcons = OrcaIcons()
-    let orcaChats = OrcaChats()
     /// The sessions the bubble lists.
     private var sessions: [Session] = []
     /// Every live session, those the bubble leaves out too, which keep their place.
@@ -150,12 +148,15 @@ final class Controller: NSObject, NSApplicationDelegate {
     /// The sessions alive now that the bubble lists, each with what its transcript and its processes tell of it.
     private func currentSessions() -> [Session] {
         // seen for as long as it stays as it was when the person said so
-        let listed = alive.filter { !$0.isLeftByOrca(at: places[$0.pid]?.place) }
+        let listed = alive.filter { session in
+            guard let place = places[session.pid]?.place.hosted else { return true }
+            return place.app?.hasLeft(session, at: place) != true
+        }
         return withWork(listed, from: transcripts, servers: servers(of:)).map { session in
             var session = session
             session.isSeen = seen[session.pid] == session.updated
-            if case .orcaChat(let id) = places[session.pid]?.place { session = session.named(by: orcaChats.chat(id)) }
-            return session
+            guard let place = places[session.pid]?.place.hosted else { return session }
+            return place.app?.named(session, at: place) ?? session
         }
     }
 
@@ -233,14 +234,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         let groups = Dictionary(grouping: sessions) { $0.group(at: now) }
         let titles = tabs.map { "\($0.title) \(groups[$0]?.count ?? 0)" }
         let size = Settings.bubbleSize, headline = Settings.headline
-        let hasOrcaIcons = Settings.hasOrcaIcons && headline == .project
         var rows: [Row] = (groups[tabs[tab]] ?? []).map { session in
             let place = places[session.pid]?.place ?? .nowhere
-            var icon: NSImage?
-            switch place {
-            case .orca, .orcaChat: if hasOrcaIcons { icon = orcaIcons.icon(of: session.cwd) }
-            default: break
-            }
+            let icon = headline == .project
+                ? place.hosted.flatMap { $0.app?.projectIcon(of: session, at: $0) } : nil
             return .session(session, ago: ago(session.updated, from: now), place: place,
                             message: size == .large ? transcripts.message(of: session) : "", icon: icon)
         }
@@ -376,14 +373,11 @@ extension Controller {
     }
 
     /// Whether the person already has every one of those sessions in front of them, so the bubble
-    /// has nothing to tell them. Known of an Orca tab alone: of another app's window, only that it
-    /// is at the front, not which of its tabs.
+    /// has nothing to tell them. Known of a place in a host alone: of another app's window, only
+    /// that it is at the front, not which of its tabs.
     private func isInFront(_ pids: [Int32]) -> Bool {
-        let handles = pids.compactMap { pid -> String? in
-            if case .orca(let handle) = places[pid]?.place { return handle }
-            return nil
-        }
-        guard !handles.isEmpty, handles.count == pids.count else { return false }
-        return Set(handles).isSubset(of: focusedOrcaHandles())
+        let hosted = pids.compactMap { places[$0]?.place.hosted }
+        guard let host = hosted.first?.app, hosted.count == pids.count else { return false }
+        return host.isShowing(hosted)
     }
 }

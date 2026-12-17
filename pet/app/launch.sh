@@ -35,9 +35,24 @@ start)
 	;;
 esac
 
-# Every Swift file of the folder, in the order of their names' bytes whatever the locale, and the scripts
-# the app runs in Orca's Node.
-sources() { (LC_ALL=C; cat "$src"/*.swift "$src/Info.plist" "$src"/*.mjs | shasum -a 256); }
+# The files of that kind the app is made of, here and in its hosts' folders (Hosts.swift), in the order of their
+# names' bytes whatever the locale; tests/ is not the app's.
+files() { # files <extension>
+	(
+		LC_ALL=C
+		for file in "$src"/*."$1" "$src"/*/*."$1"; do
+			case "$file" in "$src"/tests/*) ;; *) [ ! -e "$file" ] || echo "$file" ;; esac
+		done
+	)
+}
+# Every Swift file and the scripts the app runs.
+sources() {
+	{
+		files swift
+		echo "$src/Info.plist"
+		files mjs
+	} | while IFS= read -r file; do cat "$file"; done | shasum -a 256
+}
 is_built() { [ -x "$bin" ] && [ "$(cat "$built" 2>/dev/null || true)" = "$(sources)" ]; }
 
 holds_lock=
@@ -76,9 +91,13 @@ if ! is_built; then
 		mkdir -p "$app/Contents/MacOS"
 		cp "$src/Info.plist" "$app/Contents/Info.plist"
 		mkdir -p "$app/Contents/Resources"
-		cp "$src"/*.mjs "$app/Contents/Resources/"
+		files mjs | while IFS= read -r file; do cp "$file" "$app/Contents/Resources/"; done
+		set --
+		while IFS= read -r file; do set -- "$@" "$file"; done <<-EOF
+			$(files swift)
+		EOF
 		# built aside and moved in, so a second session starting meanwhile never opens half a binary
-		swiftc -O -o "$bin.$$" "$src"/*.swift &
+		swiftc -O -o "$bin.$$" "$@" &
 		child=$!
 		wait "$child"
 		child=

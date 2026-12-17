@@ -32,7 +32,8 @@ test("a mod's shell tests leave the repository git hands its hooks as it was", (
     const env = { ...clean, GIT_DIR: join(decoy, '.git'), GIT_INDEX_FILE: join(decoy, '.git/index') }
 
     for (const script of globSync('*/tests/*.test.sh')) {
-      execFileSync('sh', [script], { env, stdio: 'ignore' })
+      // piped, so a failure's error carries what the script said
+      execFileSync('sh', [script], { env, stdio: 'pipe' })
       assert.deepEqual(state(), before, script)
     }
   } finally {

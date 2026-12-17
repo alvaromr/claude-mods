@@ -235,7 +235,7 @@
   },
   {
     "file": "app/Sessions.swift",
-    "from": "let project = bot?.name ?? project(of: cwd)",
+    "from": "let project = hosted ?? project(of: cwd)",
     "to": "let project = project(of: cwd)",
     "why": "an Orca bot's chat goes by the bot's name"
   },
@@ -330,9 +330,9 @@
     "why": "a desktop session is opened only by an id of the shape the app gives"
   },
   {
-    "file": "app/Places.swift",
-    "from": "if !session.botID.isEmpty { return .bot(session.botID) }",
-    "to": "",
+    "file": "app/Orca/Orca.swift",
+    "from": "return bot(in: session.cwd, entrypoint: session.entrypoint).map { Orca.place(.bot, $0.id) }",
+    "to": "return nil",
     "why": "an Orca bot's chat is opened in Orca, by the bot's id"
   },
   {
@@ -348,15 +348,15 @@
     "why": "a desktop session's link names it as the app reads it"
   },
   {
-    "file": "app/Places.swift",
+    "file": "app/Orca/Orca.swift",
     "from": "orca://bot/",
     "to": "orca://bots/",
     "why": "a bot's link is the one Orca opens it by"
   },
   {
     "file": "app/Sessions.swift",
-    "from": "let project = bot?.name ?? project(of: cwd)",
-    "to": "let project = bot?.name ?? URL(fileURLWithPath: cwd).lastPathComponent",
+    "from": "let project = hosted ?? project(of: cwd)",
+    "to": "let project = hosted ?? URL(fileURLWithPath: cwd).lastPathComponent",
     "why": "a session in a git worktree goes by the project the worktree was made from"
   },
   {
@@ -384,157 +384,181 @@
     "why": "git is not asked of a session with no folder"
   },
   {
-    "file": "app/Places.swift",
-    "from": "    if let chat = orcaChatID(in: environment) { return .orcaChat(chat) }\n",
+    "file": "app/Orca/Orca.swift",
+    "from": "        if let chat = orcaChatID(in: environment) { return Orca.place(.chat, chat) }\n",
     "to": "",
     "why": "an Orca chat's row opens its tab in Orca, rather than the bot whose chat it may be"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/Orca.swift",
+    "from": "entrypoint == \"orca\" ? orcaBot(in: cwd) : nil",
+    "to": "orcaBot(in: cwd)",
+    "why": "a bot's folder worked in from a terminal is no bot's chat"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "guard place.kind == Kind.chat.rawValue, !session.cwd.isEmpty",
+    "to": "guard !session.cwd.isEmpty",
+    "why": "only a chat whose folder is gone is left out, not a terminal tab, which still opens"
+  },
+  {
+    "file": "app/SettingsWindow.swift",
+    "from": "hosts.flatMap(\\.headlineSettings).map",
+    "to": "[HostSetting]().map",
+    "why": "a host's settings are in Ajustes while it is registered"
+  },
+  {
+    "file": "app/Places.swift",
+    "from": "hosts.flatMap(\\.placesHelp).map",
+    "to": "[(place: HostedPlace, meaning: String)]().map",
+    "why": "a host's places are in Ayuda while it is registered"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
     "from": "ORCA_AGENT_SESSION_ID=[A-Za-z0-9_-]",
     "to": "ORCA_AGENT_SESSION_ID=[A-Za-z0-9_./-]",
     "why": "an id Orca's CLI cannot take is no chat's"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/OrcaChats.swift",
     "from": "agent[\"kind\"] as? String == \"chat\"",
     "to": "true",
     "why": "a terminal of Orca's agent list is no chat"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/OrcaChats.swift",
     "from": "as? String, chats[id] == nil,",
     "to": "as? String,",
     "why": "a chat open in two places is where Orca lists it first"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/OrcaChats.swift",
     "from": "repo.isEmpty ? agent[\"workspace\"] as? String ?? \"\" : repo",
     "to": "repo",
     "why": "a chat in a folder workspace, as a bot's, goes by the workspace's name"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/OrcaChats.swift",
     "from": "!chat.title.isEmpty && chat.title",
     "to": "chat.title",
     "why": "a chat Orca gives no title keeps its own name"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/OrcaChats.swift",
     "from": " && chat.title != chat.project",
     "to": "",
     "why": "a bot's chat, which Orca titles by the bot's name, keeps its own name"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/OrcaChats.swift",
     "from": "if !chat.project.isEmpty { named.project = chat.project }",
     "to": "named.project = chat.project",
     "why": "a chat Orca gives no project keeps its own"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/OrcaChats.swift",
     "from": "chat.worktree, chat.id,",
     "to": "chat.id, chat.worktree,",
     "why": "the script is told the chat's workspace, then its id"
   },
   {
-    "file": "app/Orca.swift",
+    "file": "app/Orca/OrcaChats.swift",
     "from": " + (bot.isEmpty ? [] : [bot])",
     "to": "",
     "why": "a bot's chat is told its bot"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "worktree: `id:${worktreeId}`,\n    tabId",
     "to": "worktree: worktreeId,\n    tabId",
     "why": "the chat's workspace is named as Orca takes a workspace by its id"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "tabId: `agent-session:${chatId}`",
     "to": "tabId: chatId",
     "why": "a chat's tab is Orca's agent session of the chat's id"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "navigation: 'host',\n    intent",
     "to": "navigation: 'caller',\n    intent",
     "why": "the chat is shown in Orca's own window"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "if (!(await isShown())) {",
     "to": "if (true) {",
     "why": "a workspace Orca shows is not shown again"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "worktree.worktreeId === worktreeId && worktree.isActive === true",
     "to": "worktree.worktreeId === worktreeId",
     "why": "only the workspace Orca shows is shown"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "if (!worktreeId.startsWith('folder:')) {",
     "to": "if (true) {",
     "why": "a folder is not shown as a repo's workspace"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "{ worktree: `id:${worktreeId}`, navigation: 'host' }",
     "to": "{ worktree: `id:${worktreeId}` }",
     "why": "a repo's workspace is shown in Orca's own window"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "} else if (botId) {",
     "to": "} else if (true) {",
     "why": "a folder no bot has is not shown by a link"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "[`orca://bot/${botId}`]",
     "to": "[`orca://bot/`]",
     "why": "a bot's folder is shown by the bot's link"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "if (waited >= Number(deadline)) throw",
     "to": "if (false) throw",
     "why": "a workspace Orca does not show is waited for no longer than the deadline"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "deadline = '3000'",
     "to": "deadline = '0'",
     "why": "Orca's window is given 3 s to show the workspace unless told otherwise"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "if (!/^\\d+$/.test(deadline)) fail",
     "to": "if (false) fail",
     "why": "a deadline that is no number of milliseconds is a failure, not a wait that never ends"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "await setTimeout(100)",
     "to": "await Promise.resolve()",
     "why": "Orca's window is given a moment to show the workspace"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "process.exit(1)",
     "to": "process.exit(0)",
     "why": "a chat Orca does not take is a row that took the person nowhere"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "undefined, null, null)",
     "to": "undefined)",
     "why": "the script asks this machine's Orca, not one it is paired with"
   },
   {
-    "file": "app/orca-reveal.mjs",
+    "file": "app/Orca/orca-reveal.mjs",
     "from": "process.exit(0)",
     "to": "process.exit(1)",
     "why": "a chat Orca shows is a row that took the person there"

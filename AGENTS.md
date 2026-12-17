@@ -43,6 +43,8 @@ Run each from the repo root:
   it to `$`, the state and the screen.
 - `pet` is a native macOS app (`pet/app/`) that the mod opens and closes, and leaves the usage limits for in two files
   of the app's folder, as the app has no engine to read them.
+- What the pet does with an app that hosts sessions is in that app's own folder, behind `SessionHost`
+  (`pet/app/Hosts.swift`); Orca's is `pet/app/Orca/`.
 - How mods look, draw, store settings and notify: [DESIGN.md](DESIGN.md). Follow it when creating or changing a mod.
 
 ## Non-negotiables
@@ -70,6 +72,8 @@ who decided and what was rejected. The rules they leave for contributors:
 - A hook on the engine's own `state.set` has no test, as no test can raise it, so it only hands the event to a
   function a test reaches ([engine-state-hooks](docs/decisions/engine-state-hooks.md)).
 - TypeScript stays on 6 until typescript-eslint supports 7 ([typescript-6](docs/decisions/typescript-6.md)).
+- No file of the pet's code outside the `Orca` folders names Orca, and the pet builds and passes its general tests
+  without them ([pet-hosts](docs/decisions/pet-hosts.md)).
 - The pet app shows the Claude mark; listing icons never do ([claude-mark](docs/decisions/claude-mark.md)).
 
 ## Where things live

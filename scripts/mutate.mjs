@@ -1,9 +1,9 @@
 // Mutation tests for the mods: `node scripts/mutate.mjs [--all] [<mod>...]`, every mod that lists mutants when none is
 // named. Each mutant in `<mod>/tests/mutants.json` breaks one behaviour of the mod, `{ "file", "from", "to", "why" }`:
-// in a copy of the mod, `from` is replaced by `to` in that file and the mod's tests run (the `test.sh` next to the
-// file, when there is one, as for the pet's Swift); they must fail (scripts/mutant.mjs). A mutant they let through
-// means a behaviour no test holds. A mutant whose `from` is gone, or found more than once, fails too, so the list
-// cannot rot as the code changes.
+// in a copy of the mod, `from` is replaced by `to` in that file and the mod's tests run (the nearest `test.sh` from
+// the file's folder up, when there is one, as for the pet's Swift); they must fail (scripts/mutant.mjs). A mutant they
+// let through means a behaviour no test holds. A mutant whose `from` is gone, or found more than once, fails too, so
+// the list cannot rot as the code changes.
 // A mod whose mutants were all killed on the same files is not run again: RECORD keeps, per mod, the fingerprint of
 // what its run read, the timeout it ran under and which mutants ran out of it, so a new timeout re-runs only the
 // mutants it can flip. `--all` runs them all whatever the record says. `--verified <commit> <mod>...` records a run

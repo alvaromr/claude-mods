@@ -4,6 +4,8 @@
 
 import AppKit
 
+hosts = [Orca()]
+
 let controller = Controller()
 NSApplication.shared.delegate = controller
 NSApplication.shared.setActivationPolicy(.accessory)

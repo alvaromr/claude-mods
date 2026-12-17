@@ -1,52 +1,43 @@
-// The tests of what the pet reads of the system around a session: its servers, and Orca's terminals and icons.
+// The tests of Orca as a host: its terminals, chats and bots, its icons, and what it adds to the pet's windows.
 
 import AppKit
 
-func serverTests() {
-    test("a background command that listens on a port, itself or a process under it, is a server") {
-        let shell = "/bin/zsh -c source /Users/x/.claude/shell-snapshots/snapshot-zsh-1.sh && eval"
-        let table = """
-              1     0 /sbin/launchd
-            100     1 claude
-            101   100 \(shell) 'pnpm serve'
-            102   101 pnpm serve
-            103   102 node vite --port 5173
-            104   100 \(shell) 'pnpm check'
-            105   100 node shop-mcp.mjs
-            106   100 \(shell) 'python3 -m http.server 8765'
-            200     1 claude
-            201   200 \(shell) 'pnpm test'
-            """
-        // the session's own port and an MCP server's are not a command's
-        let open = "p100\nf27\nn127.0.0.1:50571\np103\nf20\nn[::1]:5173\nf21\nn*:5173\np105\nn*:3100\n"
-            + "p106\nn127.0.0.1:8765\n"
-        let handedOut = 49152...65535
-        let found = servers(of: [100, 200], in: table, listening: open, handedOut: handedOut)
-        expect(found[100], Servers(commands: 2, ports: [5173, 8765]))
-        expect(found[200], nil, "a session whose commands listen on nothing")
-        expect(servers(of: [100], in: table, listening: "", handedOut: handedOut)[100], nil, "nothing listening")
+func orcaSuite() {
+    orcaWindowTests()
+    orcaTests()
+    orcaChatTests()
+    orcaLeftTests()
+    orcaOpenTests()
+    orcaRevealTests()
+    botTests()
+}
 
-        // a test run or a debugger listens too, on ports the system hands out, to talk to its own
-        // processes: it is still at work, as a server is not
-        let runs = """
-            300     1 claude
-            301   300 \(shell) 'pnpm mutation'
-            302   301 stryker
-            303   302 node --inspect --test
-            304   300 \(shell) 'pnpm dev'
-            305   304 node --inspect vite --port 5173
-            """
-        let picked = "p302\nn*:51782\np303\nn127.0.0.1:65475\np305\nn*:5173\nn127.0.0.1:49329\n"
-        expect(servers(of: [300], in: runs, listening: picked, handedOut: handedOut)[300],
-               Servers(commands: 1, ports: [5173]), "only the port a server was told to listen on")
+/// Every text in the view, whatever draws it.
+private func texts(in view: NSView) -> [String] {
+    let own = (view as? NSTextField)?.stringValue ?? (view as? NSButton)?.title
+    return (own.map { [$0] } ?? []) + view.subviews.flatMap(texts(in:))
+}
 
-        var serving = session(.idle)
-        serving.ports = [5173, 8765]
-        expect(Mark.of(serving), .server)
-        expect(Mark.server.goesOnByItself, false)
-        expect(Mark.server.label(for: serving), "servidor en marcha · puertos 5173, 8765")
-        serving.isRunningCommand = true
-        expect(Mark.of(serving), .command, "a command at work besides it")
+func orcaWindowTests() {
+    test("Ajustes and Ayuda tell of Orca while it is a host, and name it nowhere when it is not") {
+        func told() -> [String] {
+            [makeSettingsWindow(target: Controller()), makeHelpWindow()].flatMap { texts(in: $0.contentView!) }
+        }
+        let with = told()
+        for text in [
+            Text.orcaIcons, Text.placeOrcaHelp, Text.placeOrcaChatHelp, Text.placeBotHelp,
+            Text.bubbleHelp(hosts: ["Orca"]),
+        ] {
+            expect(with.contains(text), true, text)
+        }
+        expect(Settings.defaults["orcaIcons"] as? Bool, false)
+        let registered = hosts
+        hosts = []
+        defer { hosts = registered }
+        let without = told()
+        expect(without.filter { $0.localizedCaseInsensitiveContains("orca") }, [])
+        expect(without.contains(Text.bubbleHelp(hosts: [])), true, "the rest of the help:")
+        expect(Settings.defaults.keys.filter { $0.localizedCaseInsensitiveContains("orca") }, [])
     }
 }
 
@@ -68,16 +59,18 @@ func botTests() {
         let sessions = Dictionary(liveSessions().map { ($0.id, $0) }) { first, _ in first }
         expect(sessions["bot"]?.project, "Casper")
         expect(sessions["bot"]?.name, "Home")
-        expect(sessions["bot"]?.botID, "aef56e62-1634")
         expect(sessions["term"]?.project, "new-bot")
-        expect(sessions["term"]?.botID, "")
         expect(sessions["bad"]?.project, "bad")
-        expect(sessions["bad"]?.botID, "")
-        expect(sessions["bot"].flatMap(place(of:)), .bot("aef56e62-1634"))
-        expect(Place.bot("aef56e62-1634").appName, "Orca")
-        expect(Place.bot("aef56e62-1634").link?.absoluteString, "orca://bot/aef56e62-1634")
-        expect(Place.desktop("local_f6").link?.absoluteString, "claude://code/continue?session=local_f6")
-        expect(Place.orca("term_1").link, nil)
+        let orca = Orca(), inBot = Orca.place(.bot, "aef56e62-1634")
+        func found(_ id: String) -> HostedPlace? {
+            sessions[id].flatMap { orca.place(of: $0, environment: "123 claude TERM=xterm") }
+        }
+        expect(found("bot"), inBot)
+        expect(found("term"), nil)
+        expect(found("bad"), nil)
+        expect(sessions["bot"].flatMap(place(of:)), .hosted(inBot))
+        expect(Place.hosted(inBot).appName, "Orca")
+        expect(orca.opening(session(.idle), at: inBot), .link(URL(string: "orca://bot/aef56e62-1634")!))
         for file in ["20", "21", "22"] {
             try? FileManager.default.removeItem(at: home.appendingPathComponent(".claude/sessions/\(file).json"))
         }
@@ -93,6 +86,8 @@ func orcaChatTests() {
         expect(orcaChatID(in: "123 claude TERM=xterm"), nil)
         // a chat worker's handle is no terminal's, which Orca's CLI switches to
         expect(orcaHandle(in: environment), nil)
+        expect(orcaHandle(in: "123 claude TERM=xterm ORCA_TERMINAL_HANDLE=term_1f-a2 HOME=/Users/me"), "term_1f-a2")
+        expect(orcaHandle(in: "123 claude TERM=xterm HOME=/Users/me"), nil)
 
         let agents: [[String: Any]] = [
             [
@@ -141,16 +136,16 @@ func orcaChatTests() {
 
 func orcaLeftTests() {
     test("an Orca chat whose folder is gone, a finished worker's, is left out; any other session stays") {
+        let orca = Orca()
         var worker = session(.idle)
         worker.cwd = home.appendingPathComponent("removed-worktree").path
-        expect(worker.isLeftByOrca(at: .orcaChat("c")), true, "a chat in a folder that is gone")
-        expect(worker.isLeftByOrca(at: .orca("term_t")), false, "a terminal tab, which still opens")
-        expect(worker.isLeftByOrca(at: .bot("b")), false, "a bot's chat")
-        expect(worker.isLeftByOrca(at: nil), false, "a session whose place is not known yet")
+        expect(orca.hasLeft(worker, at: Orca.place(.chat, "c")), true, "a chat in a folder that is gone")
+        expect(orca.hasLeft(worker, at: Orca.place(.terminal, "term_t")), false, "a terminal tab, which still opens")
+        expect(orca.hasLeft(worker, at: Orca.place(.bot, "b")), false, "a bot's chat")
         worker.cwd = home.path
-        expect(worker.isLeftByOrca(at: .orcaChat("c")), false, "a chat whose folder is there")
+        expect(orca.hasLeft(worker, at: Orca.place(.chat, "c")), false, "a chat whose folder is there")
         worker.cwd = ""
-        expect(worker.isLeftByOrca(at: .orcaChat("c")), false, "a chat that tells no folder")
+        expect(orca.hasLeft(worker, at: Orca.place(.chat, "c")), false, "a chat that tells no folder")
     }
 }
 
@@ -164,11 +159,18 @@ func orcaOpenTests() {
         chat.environment = ["ORCA_AGENT_SESSION_ID": "9f63e272-d66b"]
         try! chat.run()
         defer { chat.terminate() }
-        let session = Session(pid: chat.processIdentifier, id: "chat", name: "", project: "", phase: .idle,
-                              reason: "", desktopID: "", updated: now, botID: "aef56e62-1634")
-        expect(place(of: session), .orcaChat("9f63e272-d66b"))
-        expect(Place.orcaChat("9f63e272-d66b").appName, "Orca")
-        expect(Place.orcaChat("9f63e272-d66b").link, nil)
+        let session = Session(pid: chat.processIdentifier, id: "chat", name: "", project: "",
+                              cwd: home.appendingPathComponent("bots/new-bot").path, phase: .idle, reason: "",
+                              desktopID: "", updated: now, entrypoint: "orca")
+        write(["id": "aef56e62-1634", "name": "Casper", "agent": "claude"], to: "bots/new-bot/bot.json")
+        expect(place(of: session), .hosted(Orca.place(.chat, "9f63e272-d66b")))
+        expect(Orca().opening(session, at: Orca.place(.chat, "9f63e272-d66b")), nil, "one Orca does not list")
+    }
+
+    test("Orca tells what is in front of the person for its terminals alone") {
+        let orca = Orca(), terminal = Orca.place(.terminal, "term_1")
+        expect(orca.isShowing([terminal, Orca.place(.chat, "c")]), false)
+        expect(orca.isShowing([HostedPlace(host: "other", kind: "terminal", id: "term_1")]), false)
     }
 
     test("Orca's own Node brings a chat's tab forward, by the script that asks Orca's runtime for it") {
@@ -236,8 +238,7 @@ private func writeStandIns() {
 /// milliseconds, replaces the 3 s the script waits for Orca to show the workspace.
 private func reveal(_ worktree: String, bot: String = "", showing: String, obeyed: Bool = true,
                     refused: Bool = false, deadline: String? = nil) -> (taken: Bool, calls: [String]) {
-    let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("orca-reveal.mjs").path
+    let script = URL(fileURLWithPath: #filePath + "/../../../Orca/orca-reveal.mjs").standardized.path
     try? FileManager.default.removeItem(atPath: standIns.calls)
     try! showing.write(toFile: standIns.shown, atomically: true, encoding: .utf8)
     let path = standIns.stubs.path + ":" + (ProcessInfo.processInfo.environment["PATH"] ?? "")

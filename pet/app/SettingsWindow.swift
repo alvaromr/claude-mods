@@ -112,7 +112,7 @@ private func bubbleRows() -> [[NSView]] {
         heading(Text.bubble, font: bold),
         choice(Text.bubbleSize, Text.bubbleSizes, key: "bubbleSize"),
         choice(Text.headline, Text.headlines, key: "headline"),
-        checkbox(Text.orcaIcons, key: "orcaIcons"),
+    ] + hosts.flatMap(\.headlineSettings).map { checkbox($0.title, key: $0.key) } + [
         choice(Text.bubbleSide, Text.bubbleSides, key: "bubbleSide"),
         choice(Text.closeOnPress, Text.closeOnPressOptions, key: "closeOnPress"),
         choice(Text.bubbleOpens, Text.bubbleOpensOptions, key: "bubbleOpens"),

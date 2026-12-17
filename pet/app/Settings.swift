@@ -10,7 +10,7 @@ enum Settings {
     static var defaults: [String: Any] {
         var defaults: [String: Any] = [
             "inactiveMinutes": 30, "sound": true, "needSound": true, "bubbleSize": 1,
-            "bubbleSide": 0, "closeOnPress": 1, "headline": 0, "orcaIcons": false,
+            "bubbleSide": 0, "closeOnPress": 1, "headline": 0,
             "petScale": 1.0, "bubbleOpens": 0, "limitsSession": true, "limitsWeek": true, "limitsModels": true,
             // bar-limits' defaults (bar-limits/hooks/preferences.ts), set apart from them
             "paceMidFrom": 95, "paceHighAbove": 105,
@@ -18,6 +18,7 @@ enum Settings {
         for key in Mood.allCases.map(\.animationKey) + Event.allCases.map(\.animationKey) {
             defaults[key] = noAnimation
         }
+        for setting in hosts.flatMap(\.headlineSettings) { defaults[setting.key] = setting.isOn }
         return defaults
     }
 
@@ -53,8 +54,6 @@ enum Settings {
         set { store.set(newValue, forKey: "limitsFolded") }
     }
     static var headline: Headline { Headline(rawValue: store.integer(forKey: "headline")) ?? .session }
-    /// Whether a session in Orca has its project's icon there before the project, where that is the headline.
-    static var hasOrcaIcons: Bool { store.bool(forKey: "orcaIcons") }
     /// How much larger than as designed the pet is drawn, within what the slider offers.
     static var petScale: CGFloat {
         min(max(store.double(forKey: "petScale"), petScales.lowerBound), petScales.upperBound)

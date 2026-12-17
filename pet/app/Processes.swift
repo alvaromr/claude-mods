@@ -9,7 +9,7 @@ import Foundation
 /// `log stream --process claude-pet` shows. The tests keep the lines instead.
 var report: (String) -> Void = { NSLog("%@", $0) }
 private var reported: Set<String> = []
-private let reporting = NSLock()  // a command for Orca runs off the main thread
+private let reporting = NSLock()  // a command for a host runs off the main thread
 
 /// What `body` gives, or nil when it throws, its cause reported once: the pet reads the same
 /// files every second, and a cause told each time would bury every other line.
@@ -43,7 +43,7 @@ private struct Failed: LocalizedError {
 }
 
 /// What the program prints, or nil when it cannot run, fails or does not end within `timeout`
-/// seconds, which it is stopped at: the pet asks `ps` and Orca, and one that hangs must not
+/// seconds, which it is stopped at: the pet asks `ps` and the hosts, and one that hangs must not
 /// hold the pet with it. One that fails says why, with what it wrote to its errors.
 /// A program that fails with a status in `allowing` still gives what it printed, and says nothing.
 func run(_ path: String, _ arguments: [String], timeout: TimeInterval = 5, allowing: Set<Int32> = [0]) -> String? {

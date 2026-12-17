@@ -5,7 +5,7 @@ import AppKit
 enum Row: Equatable {
     case note(String)
     /// `ago` is how long since it last changed, `message` what the large bubble shows under it,
-    /// `icon` the one Orca gives its project, when Ajustes asks for it before the project.
+    /// `icon` the one its host gives its project, when Ajustes asks for it before the project.
     case session(Session, ago: String, place: Place, message: String, icon: NSImage?)
 
     var isPressable: Bool {
@@ -195,7 +195,7 @@ final class RowView: NSView {
                                         respectFlipped: true, hints: nil)
                 name = NSRect(x: line.minX + 16, y: top, width: line.width - 16, height: 18)
             }
-            // after the mark, the icon Orca gives the project the line starts with
+            // after the mark, the icon its host gives the project the line starts with
             if let icon {
                 icon.draw(in: NSRect(x: name.minX, y: top + 2, width: 14, height: 14), from: .zero,
                           operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)

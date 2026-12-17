@@ -56,7 +56,7 @@ func windowTests() {
             ((view as? NSTextField).map { [$0.stringValue] } ?? []) + view.subviews.flatMap(texts(in:))
         }
         let told = texts(in: makeHelpWindow().contentView!)
-        for meaning in Group.allCases.map(\.meaning) + Mark.allCases.map(\.meaning) + Place.kinds.map(\.meaning)
+        for meaning in Group.allCases.map(\.meaning) + Mark.allCases.map(\.meaning) + Place.help.map(\.meaning)
             + [Text.limitsHelp] {
             expect(told.contains(meaning), true, meaning)
         }

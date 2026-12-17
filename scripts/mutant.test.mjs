@@ -25,6 +25,7 @@ test('the runs go to the background on macOS, and behind nice elsewhere', () => 
 
 test("a mutant runs the test.sh next to its file, as the pet's Swift has, and the mod's plugin tests otherwise", () => {
   assert.deepEqual(testOf('pet', 'app/Sessions.swift'), ['sh', join('pet', 'app', 'test.sh')])
+  assert.deepEqual(testOf('pet', 'app/Orca/Orca.swift'), ['sh', join('pet', 'app', 'test.sh')])
   assert.deepEqual(testOf('no-such-mod', 'app/Sessions.swift'), ['claude', 'plugin', 'test', 'no-such-mod'])
   assert.deepEqual(testOf('pet', 'hooks/register.ts'), ['claude', 'plugin', 'test', 'pet'])
 })

@@ -1,5 +1,5 @@
 // Every text the pet shows the person, in Spanish, kept together for the
-// planned translation. What is not copy (bundle ids, defaults keys, symbol
+// planned translation, but a host's own, which is in its folder. What is not copy (bundle ids, defaults keys, symbol
 // names, patterns, Claude Code's own words) stays where it is used.
 
 import Foundation
@@ -94,7 +94,6 @@ enum Text {
     static let bubbleSizes = ["Compacto", "Normal", "Grande"]
     static let headline = "Destacar"
     static let headlines = ["Sesión", "Proyecto"]
-    static let orcaIcons = "Con el icono que le da Orca, si destaca el proyecto"
     static let bubbleSide = "Posición"
     static let bubbleSides = ["Arriba", "Abajo", "Izquierda", "Derecha"]
     static let closeOnPress = "Cerrarlo al abrir una sesión"
@@ -150,9 +149,6 @@ enum Text {
         + "no acaba solo, así que la sesión espera por ti como cualquier otra."
     static let markFailedHelp = "Su último turno acabó con un error de la API (un límite, la conexión perdida); "
         + "se quita al volver a escribirle."
-    static let placeOrcaHelp = "Te lleva a su pestaña de Orca."
-    static let placeOrcaChatHelp = "Es un chat de Orca, como el de un agente o un bot: te lleva a su pestaña."
-    static let placeBotHelp = "Es el chat de un bot de Orca: te lleva a ese bot en Orca."
     static let placeDesktopHelp = "Te lleva a la sesión en la app de Claude."
     static let placeAppHelp = "Trae al frente la app donde corre, como su terminal; no sabe llegar a la pestaña."
     static let placeNowhereHelp = "Sin icono: no hay ventana a la que llevarte."
@@ -160,9 +156,13 @@ enum Text {
     static let badgeBlockedHelp = "Igual, en rojo cuando alguna te necesita para seguir."
     static let soundHelp = "Uno cuando una sesión pasa a esperarte y otro cuando te necesita; "
         + "cada uno se apaga en Ajustes."
-    static let bubbleHelp = "Se abre solo cuando una sesión acaba o te necesita, salvo que ya la tengas delante en "
-        + "Orca. Se cierra solo cuando ya no espera ninguna, salvo que lo abrieras tú sin que esperara ninguna. "
-        + "Con «Abrirlo» en Ajustes puedes dejar que solo lo abra y lo cierre tu clic."
+    /// `hosts` are the apps that tell the pet which session the person has in front of them.
+    static func bubbleHelp(hosts: [String]) -> String {
+        let unless = hosts.isEmpty ? "" : ", salvo que ya la tengas delante en \(hosts.joined(separator: " o "))"
+        return "Se abre solo cuando una sesión acaba o te necesita\(unless). Se cierra solo cuando ya no espera "
+            + "ninguna, salvo que lo abrieras tú sin que esperara ninguna. Con «Abrirlo» en Ajustes puedes dejar que "
+            + "solo lo abra y lo cierre tu clic."
+    }
     static let limitsHelp = "Al pie del bocadillo, en cualquier pestaña, lo que llevas gastado de cada límite de uso, "
         + "como lo cuenta bar-limits. El rombo marca cuánto ha pasado de su ventana: si la barra lo adelanta, gastas "
         + "más rápido de lo que pasa el tiempo. Cada uno toma el color de su ritmo, lo gastado frente al tiempo "

@@ -9,7 +9,8 @@ are in Spanish only. Code, comments, docs, manifests and commits stay in English
 (simplicity wins until a second language is planned for real).
 
 **How a translation stays cheap:** each mod keeps its strings in one `TEXT` object in `hooks/text.ts`, and the pet in
-`enum Text` in `pet/app/Text.swift`, so a translation replaces one file. Values that are also stored or matched (the
+`enum Text` in `pet/app/Text.swift`, so a translation replaces one file; what the pet says of an app that hosts
+sessions is in that app's folder ([pet-hosts](pet-hosts.md)). Values that are also stored or matched (the
 companion's mode ids, the pet's moods, events and animations) stay as ids in the code, so a translation does not
 change what is saved.
 

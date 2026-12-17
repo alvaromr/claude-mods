@@ -58,8 +58,8 @@ private func helpRows() -> [[NSView]] {
     rows.append(heading(Text.helpMarks))
     rows += Mark.allCases.map { explained(picture($0.image(), side: 14), $0.meaning) }
     rows.append(heading(Text.helpPlaces))
-    rows += Place.kinds.map { place in
-        explained(picture(place == .app(0) ? terminal : place.icon, side: 18), place.meaning)
+    rows += Place.help.map { place, meaning in
+        explained(picture(place == .app(0) ? terminal : place.icon, side: 18), meaning)
     }
     rows.append(heading(Text.helpPet))
     rows.append(explained(badge(isAnyBlocked: false), Text.badgeHelp))
@@ -68,7 +68,7 @@ private func helpRows() -> [[NSView]] {
     // when it speaks up, as Controller.refresh does it
     rows.append(heading(Text.helpAlerts))
     rows.append(named(Text.helpSound, Text.soundHelp))
-    rows.append(named(Text.bubble, Text.bubbleHelp))
+    rows.append(named(Text.bubble, Text.bubbleHelp(hosts: hosts.map(\.name))))
     // what the mouse does, as PetView and RowView answer it
     rows.append(heading(Text.helpMouse))
     rows.append(named(Text.helpClick, Text.clickHelp))
