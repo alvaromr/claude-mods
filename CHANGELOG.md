@@ -6,6 +6,13 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Fixed
+
+- `pet`: the usage limits at the bubble's foot stay current while only headless sessions spend them, such as `-p`
+  runs, the SDK or Orca's bot and workers, where they waited for a session in a terminal. Every session leaves them
+  now, and only one in a terminal opens the pet; the sessions running at once read the usage endpoint once a minute
+  between them, not each its own.
+
 ## [bar-limits 0.6.0] - 2026-12-16
 
 ### Changed

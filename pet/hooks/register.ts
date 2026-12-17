@@ -24,17 +24,21 @@ const logFailure = ($: EngineInterface, doing: string) => (failure: unknown) => 
   $.ui.log(`${doing} failed: ${reasonOf(failure)}`, { to: 'debug' })
 }
 
+const pathOf = async ($: EngineInterface, which: 'windows' | 'models') => {
+  const home = await $.env.get('HOME')
+
+  if (home === undefined) {
+    throw new Error('HOME is not set')
+  }
+
+  return filesIn(home)[which]
+}
+
 // Written beside and moved into place, so the app never reads a file half written;
 // the session's id keeps two sessions from writing the same one beside it.
 const leave = async ($: EngineInterface, which: 'windows' | 'models', found: Limit[]) => {
   try {
-    const home = await $.env.get('HOME')
-
-    if (home === undefined) {
-      throw new Error('HOME is not set')
-    }
-
-    const path = filesIn(home)[which]
+    const path = await pathOf($, which)
     const beside = `${path}.${await $.session.id()}`
 
     await $.fs.write(beside, JSON.stringify(found))
@@ -44,23 +48,50 @@ const leave = async ($: EngineInterface, which: 'windows' | 'models', found: Lim
   }
 }
 
-// Only a session that shows the pet leaves the limits it draws.
-let isShown = false
+// Every session leaves the limits, whether it shows the pet or not: a headless one
+// (`-p`, the SDK, a bot) spends them too.
 let fetchedAt = -Infinity
-// A read asked for too soon after the last one is made once that wait is over,
-// so the last change of the windows is read too.
+// When the latest read was asked for. A read asked for too soon after the last one
+// is made once that wait is over, so the last change of the windows is read too.
+let askedAt = -Infinity
 let trailing: Timer | undefined
+
+// When any session last read the endpoint: each writes the models file after its
+// read, so its age shares the minute's wait among every session running. One
+// whose age cannot be read leaves this session to its own wait.
+const lastReadAt = async ($: EngineInterface) => {
+  try {
+    const path = await pathOf($, 'models')
+
+    return Math.max(fetchedAt, (await $.fs.exists(path)) ? (await $.fs.stat(path)).mtimeMs : -Infinity)
+  } catch (failure) {
+    logFailure($, 'reading when the models were last read')(failure)
+
+    return fetchedAt
+  }
+}
+
+const fetchModels = async ($: EngineInterface) => {
+  askedAt = await $.clock.now()
+  await readModels($)
+}
 
 // The engine holds the session's credential: off a subscription it has none, and
 // the endpoint is not read.
-const fetchModels = async ($: EngineInterface) => {
+const readModels = async ($: EngineInterface) => {
+  const lastRead = await lastReadAt($)
+
+  if (lastRead >= askedAt) {
+    return
+  }
+
   const now = await $.clock.now()
-  const wait = fetchWait(now, fetchedAt)
+  const wait = fetchWait(now, lastRead)
 
   if (wait > 0) {
     trailing ??= $.clock.after(wait, () => {
       trailing = undefined
-      void fetchModels($)
+      void readModels($)
     })
 
     return
@@ -113,12 +144,12 @@ export const register: Register = on => {
     }
 
     // Not awaited: the session waits neither for the limits nor for the pet to compile.
+    void $.session
+      .usage()
+      .then(usage => leaveWindows($, usage.rateLimits), logFailure($, "reading the session's usage"))
+    void fetchModels($)
+
     if (e.isInteractive) {
-      isShown = true
-      void $.session
-        .usage()
-        .then(usage => leaveWindows($, usage.rateLimits), logFailure($, "reading the session's usage"))
-      void fetchModels($)
       void pet($, 'start').then(
         ran => {
           const failure = startFailure(ran)
@@ -137,7 +168,7 @@ export const register: Register = on => {
   })
 
   on('session.measure', async ($, e, next) => {
-    if (isShown && e.changed.includes('rateLimits')) {
+    if (e.changed.includes('rateLimits')) {
       await leaveWindows($, e.rateLimits)
       void fetchModels($)
     }

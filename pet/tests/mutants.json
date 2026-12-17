@@ -613,15 +613,15 @@
   },
   {
     "file": "hooks/register.ts",
-    "from": "      isShown = true\n",
-    "to": "",
-    "why": "a session that shows the pet leaves the limits each measure brings"
+    "from": "(await $.fs.exists(path)) ? (await $.fs.stat(path)).mtimeMs : -Infinity",
+    "to": "-Infinity",
+    "why": "a read of the endpoint by another session within the minute is this one's wait too"
   },
   {
     "file": "hooks/register.ts",
-    "from": "isShown && e.changed.includes('rateLimits')",
-    "to": "e.changed.includes('rateLimits')",
-    "why": "a headless session leaves no limits"
+    "from": "  if (lastRead >= askedAt) {\n    return\n  }\n",
+    "to": "",
+    "why": "a read made by another session while this one waits is the read it waited for"
   },
   {
     "file": "hooks/register.ts",
@@ -637,7 +637,7 @@
   },
   {
     "file": "hooks/register.ts",
-    "from": "    if (home === undefined) {\n      throw new Error('HOME is not set')\n    }\n",
+    "from": "  if (home === undefined) {\n    throw new Error('HOME is not set')\n  }\n",
     "to": "",
     "why": "a session with no home folder writes nowhere and says why"
   },
