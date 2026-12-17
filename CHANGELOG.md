@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [pet 0.6.0] - 2026-12-17
+
 ### Added
 
 - `pet`: each of Orca's bots has its own row, with its picture, and under it its chats, its Home Chat first, each with
