@@ -18,7 +18,7 @@ test('a whole ticket key is a ticket, anything else is not', () => {
 
 test('a reply becomes a phrase, in sentence case, its words parted by spaces', () => {
   expect(titleOf('Comparar facturas de luz')).toBe('Comparar facturas de luz')
-  expect(titleOf('comparar facturas de MTX')).toBe('Comparar facturas de MTX')
+  expect(titleOf('comparar facturas de ACME')).toBe('Comparar facturas de ACME')
   expect(titleOf('¿cuál tarifa conviene?')).toBe('¿Cuál tarifa conviene?')
 })
 
@@ -49,7 +49,7 @@ test('a title drops what reads as an id: a hash, a uuid, a long number', () => {
 
 test('a date, a version, a ticket or a word of letters a to f is not an id', () => {
   expect(titleOf('Informe del 2026-11-24 en Node 26.13.1')).toBe('Informe del 2026-11-24 en Node 26.13.1')
-  expect(titleOf('RAD-26249: facade del pedido 12345')).toBe('RAD-26249: facade del pedido 12345')
+  expect(titleOf('ABC-12345: revisar el pedido 67890')).toBe('ABC-12345: revisar el pedido 67890')
   expect(titleOf('Cerrar el ABC-12 y el fe-123456')).toBe('Cerrar el ABC-12 y el fe-123456')
 })
 

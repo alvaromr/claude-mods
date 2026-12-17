@@ -51,8 +51,8 @@ func orcaWindowTests() {
 
 func botTests() {
     test("an Orca bot's chat goes by the bot's name, and is opened in Orca, by the bot's id") {
-        let pid = Int(getpid()), folder = home.appendingPathComponent("bots/new-bot").path
-        write(["id": "aef56e62-1634", "name": "Casper", "agent": "claude"], to: "bots/new-bot/bot.json")
+        let pid = Int(getpid()), folder = home.appendingPathComponent("bots/clownfish").path
+        write(["id": "b0b1b2b3-1234", "name": "Marlin", "agent": "claude"], to: "bots/clownfish/bot.json")
         write(["id": "../../x", "name": "Bad"], to: "bots/bad/bot.json")
         write([
             "pid": pid, "sessionId": "bot", "name": "Home", "cwd": folder, "entrypoint": "orca", "status": "idle",
@@ -65,11 +65,11 @@ func botTests() {
             "entrypoint": "orca", "status": "idle",
         ], to: ".claude/sessions/22.json")
         let sessions = Dictionary(liveSessions().map { ($0.id, $0) }) { first, _ in first }
-        expect(sessions["bot"]?.project, "Casper")
+        expect(sessions["bot"]?.project, "Marlin")
         expect(sessions["bot"]?.name, "Home")
-        expect(sessions["term"]?.project, "new-bot")
+        expect(sessions["term"]?.project, "clownfish")
         expect(sessions["bad"]?.project, "bad")
-        let orca = Orca(), inBot = Orca.place(.bot, "aef56e62-1634")
+        let orca = Orca(), inBot = Orca.place(.bot, "b0b1b2b3-1234")
         func found(_ id: String) -> HostedPlace? {
             sessions[id].flatMap { orca.place(of: $0, environment: "123 claude TERM=xterm") }
         }
@@ -78,7 +78,7 @@ func botTests() {
         expect(found("bad"), nil)
         expect(sessions["bot"].flatMap(place(of:)), .hosted(inBot))
         expect(Place.hosted(inBot).appName, "Orca")
-        expect(orca.opening(session(.idle), at: inBot), .link(URL(string: "orca://bot/aef56e62-1634")!))
+        expect(orca.opening(session(.idle), at: inBot), .link(URL(string: "orca://bot/b0b1b2b3-1234")!))
         for file in ["20", "21", "22"] {
             try? FileManager.default.removeItem(at: home.appendingPathComponent(".claude/sessions/\(file).json"))
         }
@@ -88,8 +88,8 @@ func botTests() {
 func orcaChatTests() {
     test("an Orca chat is known by the id Orca exports to it, and found in Orca's workspaces") {
         let environment = "123 ?? S claude TERM=xterm ORCA_TERMINAL_HANDLE=structworker_aa-7f "
-            + "ORCA_AGENT_SESSION_ID=9f63e272-d66b HOME=/Users/me"
-        expect(orcaChatID(in: environment), "9f63e272-d66b")
+            + "ORCA_AGENT_SESSION_ID=c0c1c2c3-5678 HOME=/Users/me"
+        expect(orcaChatID(in: environment), "c0c1c2c3-5678")
         expect(orcaChatID(in: "123 claude ORCA_AGENT_SESSION_ID=../x HOME=/"), nil, "an id Orca's CLI cannot take")
         expect(orcaChatID(in: "123 claude TERM=xterm"), nil)
         // a chat worker's handle is no terminal's, which Orca's CLI switches to
@@ -165,15 +165,15 @@ func orcaOpenTests() {
         chat.executableURL = URL(fileURLWithPath: run("/usr/bin/which", ["node"])!
             .trimmingCharacters(in: .whitespacesAndNewlines))
         chat.arguments = ["-e", "setTimeout(() => {}, 30000)"]
-        chat.environment = ["ORCA_AGENT_SESSION_ID": "9f63e272-d66b"]
+        chat.environment = ["ORCA_AGENT_SESSION_ID": "c0c1c2c3-5678"]
         try! chat.run()
         defer { chat.terminate() }
         let session = Session(pid: chat.processIdentifier, id: "chat", name: "", project: "",
-                              cwd: home.appendingPathComponent("bots/new-bot").path, phase: .idle, reason: "",
+                              cwd: home.appendingPathComponent("bots/clownfish").path, phase: .idle, reason: "",
                               desktopID: "", updated: now, entrypoint: "orca")
-        write(["id": "aef56e62-1634", "name": "Casper", "agent": "claude"], to: "bots/new-bot/bot.json")
-        expect(place(of: session), .hosted(Orca.place(.chat, "9f63e272-d66b")))
-        expect(Orca().opening(session, at: Orca.place(.chat, "9f63e272-d66b")), nil, "one Orca does not list")
+        write(["id": "b0b1b2b3-1234", "name": "Marlin", "agent": "claude"], to: "bots/clownfish/bot.json")
+        expect(place(of: session), .hosted(Orca.place(.chat, "c0c1c2c3-5678")))
+        expect(Orca().opening(session, at: Orca.place(.chat, "c0c1c2c3-5678")), nil, "one Orca does not list")
     }
 
     test("Orca tells what is in front of the person for its terminals alone") {
