@@ -53,7 +53,9 @@ final class Controller: NSObject, NSApplicationDelegate {
         let headline: Headline
     }
     private var drawn: Drawing?
+    /// The first look is over: from the next one on, what changes is an event.
     private var hasRefreshed = false
+    private let started = Date()
     /// The person opened the bubble with no session waiting, so it stays until they close it.
     private var isKeptOpen = false
 
@@ -130,9 +132,9 @@ final class Controller: NSObject, NSApplicationDelegate {
         let (events, calling) = changesSinceLastLook()
         locatePlaces()
 
-        let now = Date()
-        let waiting = sessions.filter { $0.group(at: now) == .waiting }.count
-        let blocked = sessions.filter { $0.phase == .blocked }.count
+        let now = Date(), entries = entries(of: sessions)
+        let waiting = entries.filter { $0.group(at: now) == .waiting }.count
+        let blocked = entries.filter(\.isBlocked).count
         petView.waiting = (waiting, blocked)
         let mood: Mood = blocked > 0 ? .blocked : waiting > 0 ? .waiting
             : sessions.contains { $0.phase == .busy } ? .working : .resting
@@ -140,49 +142,44 @@ final class Controller: NSObject, NSApplicationDelegate {
         events.forEach { petView.react(to: $0) }
 
         playSound(for: events)
-        updateBubble(events: events, calling: calling, waiting: waiting)
-        hasRefreshed = true
+        let isSettling = isSettling(at: now)
+        updateBubble(events: events, calling: calling, waiting: waiting, isFirstLook: !hasRefreshed && !isSettling)
+        hasRefreshed = !isSettling
         render()
+        leaveOpeners(hosts.flatMap(\.openingFolders))
     }
 
-    /// The sessions alive now that the bubble lists, each with what its transcript and its processes tell of it.
+    /// Whether the pet just started and a host has yet to tell of its sessions: one at work or that calls nobody,
+    /// as its team says, would pass for one that waits. With no host there is nothing to wait for.
+    private func isSettling(at now: Date) -> Bool {
+        guard !hasRefreshed, !hosts.isEmpty, now.timeIntervalSince(started) < 6 else { return false }
+        return alive.contains { places[$0.pid] == nil } || hosts.contains(where: \.isAsking)
+    }
+
+    /// The sessions alive now that the bubble lists, each with what its transcript and its processes tell of it,
+    /// and its host.
     private func currentSessions() -> [Session] {
         // seen for as long as it stays as it was when the person said so
         let listed = alive.filter { session in
             guard let place = places[session.pid]?.place.hosted else { return true }
             return place.app?.hasLeft(session, at: place) != true
         }
-        return withWork(listed, from: transcripts, servers: servers(of:)).map { session in
+        let told = withWork(listed, from: transcripts, servers: servers(of:)).map { session in
             var session = session
             session.isSeen = seen[session.pid] == session.updated
-            guard let place = places[session.pid]?.place.hosted else { return session }
-            return place.app?.named(session, at: place) ?? session
+            guard let place = places[session.pid]?.place.hosted, let host = place.app else { return session }
+            session = host.named(session, at: place)
+            session.team = host.team(of: session, at: place)
+            return session
         }
+        // a chat is at work with its agents, whether the bubble lists them or not
+        return supervising(told).filter(\.isListed)
     }
 
-    /// What changed since the last look, from the least telling to the most: of the ones that have
-    /// an animation, the last one is the one that plays; and the sessions that just ended their turn
-    /// or stopped on a dialog.
+    /// What changed since the last look, nothing until the first is over.
     private func changesSinceLastLook() -> (events: [Event], calling: [Int32]) {
-        let phases = Dictionary(sessions.map { ($0.pid, $0.phase) }) { first, _ in first }
-        var events: [Event] = []
-        var calling: [Int32] = []
-        if hasRefreshed {
-            /// The sessions now in the phase having been in one of the others.
-            func turned(_ phase: Phase, from others: Phase...) -> [Int32] {
-                phases.filter { pid, now in now == phase && others.contains { $0 == was[pid] } }.map(\.key)
-            }
-            if was.keys.contains(where: { phases[$0] == nil }) { events.append(.closed) }
-            if phases.keys.contains(where: { was[$0] == nil }) { events.append(.appeared) }
-            // going on after an answer is no start: only leaving idle is
-            if !turned(.busy, from: .idle).isEmpty { events.append(.started) }
-            let finished = turned(.idle, from: .busy, .blocked), needed = turned(.blocked, from: .busy, .idle)
-            if !finished.isEmpty { events.append(.finished) }
-            if !needed.isEmpty { events.append(.needed) }
-            calling = finished + needed
-        }
-        was = phases
-        return (events, calling)
+        defer { was = Dictionary(sessions.map { ($0.pid, $0.phase) }) { first, _ in first } }
+        return hasRefreshed ? changes(to: sessions, from: was) : ([], [])
     }
 
     /// Looks for where each session lives, off the main thread, for those not found yet.
@@ -197,7 +194,8 @@ final class Controller: NSObject, NSApplicationDelegate {
                     guard let found,
                           alive.contains(where: { $0.pid == session.pid && $0.id == session.id }) else { return }
                     places[session.pid] = (session.id, found)
-                    render()
+                    // at the start, the hosts are asked of every session as soon as it is known where they are
+                    if hasRefreshed || !locating.isEmpty { render() } else { refresh() }
                 }
             }
         }
@@ -214,10 +212,10 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     /// Opens the bubble for what just happened, unless the person already has it in front of them,
     /// and closes it once nothing waits any more; neither where Ajustes leave it to a click.
-    private func updateBubble(events: [Event], calling: [Int32], waiting: Int) {
+    private func updateBubble(events: [Event], calling: [Int32], waiting: Int, isFirstLook: Bool) {
         if waiting > 0 { isKeptOpen = false }
         let isTold = (events.contains(.needed) || events.contains(.finished)) && !isInFront(calling)
-        let look = BubbleLook(isTold: isTold, isFirstLook: !hasRefreshed, waiting: waiting, isKeptOpen: isKeptOpen)
+        let look = BubbleLook(isTold: isTold, isFirstLook: isFirstLook, waiting: waiting, isKeptOpen: isKeptOpen)
         switch look.change(opens: Settings.bubbleOpens) {
         case .open:
             tab = 0
@@ -231,15 +229,25 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     func render() {
         let now = Date()
-        let groups = Dictionary(grouping: sessions) { $0.group(at: now) }
+        let groups = Dictionary(grouping: entries(of: sessions)) { $0.group(at: now) }
         let titles = tabs.map { "\($0.title) \(groups[$0]?.count ?? 0)" }
         let size = Settings.bubbleSize, headline = Settings.headline
-        var rows: [Row] = (groups[tabs[tab]] ?? []).map { session in
-            let place = places[session.pid]?.place ?? .nowhere
-            let icon = headline == .project
-                ? place.hosted.flatMap { $0.app?.projectIcon(of: session, at: $0) } : nil
-            return .session(session, ago: ago(session.updated, from: now), place: place,
-                            message: size == .large ? transcripts.message(of: session) : "", icon: icon)
+        func place(of session: Session) -> Place { places[session.pid]?.place ?? .nowhere }
+        func message(of session: Session) -> String { size == .large ? transcripts.message(of: session) : "" }
+        func icon(of session: Session) -> NSImage? {
+            if let picture = session.picture { return picture }
+            guard headline == .project, let place = place(of: session).hosted else { return nil }
+            return place.app?.projectIcon(of: session, at: place)
+        }
+        var rows = (groups[tabs[tab]] ?? []).flatMap { entry -> [Row] in
+            switch entry {
+            case .session(let session):
+                let row = Row.session(session, ago: ago(session.updated, from: now), place: place(of: session),
+                                      message: message(of: session), icon: icon(of: session))
+                return [row]
+            case .team(let team, let members):
+                return teamRows(of: team, members, at: now, place: place(of:), message: message(of:))
+            }
         }
         if rows.isEmpty { rows = [.note(tabs[tab].empty)] }
 
@@ -289,15 +297,15 @@ extension Controller {
         bubbleView.onPress = { [unowned self] row, isDouble in
             // a double click's first one took the person there; its second closes the bubble
             if isDouble { return hideBubble() }
-            if case .session(let session, _, _, _, _) = row { open(session) }
+            if let session = row.session { open(session) } else if case .team(let row) = row { open(row.team) }
         }
         bubbleView.onSeen = { [unowned self] row in
-            guard case .session(let session, _, _, _, _) = row else { return }
+            guard let session = row.session else { return }
             seen[session.pid] = session.updated
             refresh()
         }
         bubbleView.onClose = { [unowned self] row in
-            if case .session(let session, _, _, _, _) = row { close(session) }
+            if let session = row.session { close(session) }
         }
     }
 

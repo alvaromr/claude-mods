@@ -10,6 +10,10 @@ func orcaSuite() {
     orcaOpenTests()
     orcaRevealTests()
     botTests()
+    botRoleTests()
+    botTeamTests()
+    orcaAskingTests()
+    botPictureTests()
 }
 
 /// Every text in the view, whatever draws it.
@@ -25,9 +29,9 @@ func orcaWindowTests() {
         }
         let with = told()
         for text in [
-            Text.orcaIcons, Text.placeOrcaHelp, Text.placeOrcaChatHelp, Text.placeBotHelp,
-            Text.bubbleHelp(hosts: ["Orca"]),
-        ] {
+            Text.orcaIcons, Text.placeOrcaHelp, Text.placeOrcaChatHelp, Text.placeBotHelp, Text.botRowHelp,
+            Text.botAgentHelp, Text.bubbleHelp(hosts: ["Orca"]),
+        ] + OrcaBotSetting.allCases.map(\.setting.title) {
             expect(with.contains(text), true, text)
         }
         expect(Settings.defaults["orcaIcons"] as? Bool, false)
@@ -79,7 +83,7 @@ func botTests() {
 }
 
 func orcaChatTests() {
-    test("an Orca chat is known by the id Orca exports to it, and found in Orca's agent list") {
+    test("an Orca chat is known by the id Orca exports to it, and found in Orca's workspaces") {
         let environment = "123 ?? S claude TERM=xterm ORCA_TERMINAL_HANDLE=structworker_aa-7f "
             + "ORCA_AGENT_SESSION_ID=9f63e272-d66b HOME=/Users/me"
         expect(orcaChatID(in: environment), "9f63e272-d66b")
@@ -90,47 +94,48 @@ func orcaChatTests() {
         expect(orcaHandle(in: "123 claude TERM=xterm ORCA_TERMINAL_HANDLE=term_1f-a2 HOME=/Users/me"), "term_1f-a2")
         expect(orcaHandle(in: "123 claude TERM=xterm HOME=/Users/me"), nil)
 
-        let agents: [[String: Any]] = [
+        func titled(_ names: [String: Any], address: String = "orca_session_id:w1") -> [String: Any] {
+            names.merging(["address": address, "paneKey": "structured-agent-session-w1:l1"]) { $1 }
+        }
+        let worktrees: [[String: Any]] = [
             [
-                "orcaSessionId": "w1", "kind": "chat", "worktreeId": "r1::/work/ondine", "repo": "claude-mods",
-                "workspace": "Improve session title mod", "paneKey": "structured-agent-session-w1:l1",
-                "title": "claude-mods: improve session-title",
+                "worktreeId": "r1::/work/ondine", "repo": "shop", "displayName": "Improve the cart",
+                "agents": [titled(["displayName": "", "taskTitle": "Fix the cart", "conversationName": "Context:"])],
             ],
             // a bot's chat is in a folder workspace, of no repo
             [
-                "orcaSessionId": "b1", "kind": "chat", "worktreeId": "folder:f1", "workspace": "Casper",
-                "paneKey": "structured-agent-session-b1:l2", "title": "Casper",
+                "worktreeId": "folder:f1", "repo": "Bots", "displayName": "Nemo",
+                "agents": [titled(["conversationName": "Nemo"], address: "orca_session_id:b1")],
             ],
+            // the same chat open in a second place, a terminal, and one that is in neither
             [
-                "orcaSessionId": "claude_t1", "kind": "terminal", "worktreeId": "r1::/work", "repo": "x",
-                "paneKey": "t1:l3", "title": "terminal",
+                "worktreeId": "r1::/work", "repo": "shop",
+                "agents": [
+                    titled(["conversationName": "again"]), titled([:], address: "term_1"), ["taskTitle": "nowhere"],
+                ],
             ],
-            // the same chat open in a second place, and one that says nowhere
-            ["orcaSessionId": "w1", "kind": "chat", "worktreeId": "r1::/work", "title": "again"],
-            ["orcaSessionId": "w2", "kind": "chat", "title": "nowhere"],
         ]
-        expect(orcaChats(in: agents), [
-            "w1": OrcaChat(id: "w1", worktree: "r1::/work/ondine", title: "claude-mods: improve session-title",
-                           project: "claude-mods"),
-            "b1": OrcaChat(id: "b1", worktree: "folder:f1", title: "Casper", project: "Casper"),
+        expect(orcaAgents(in: worktrees), [
+            "w1": OrcaAgent(id: "w1", worktree: "r1::/work/ondine", title: "Fix the cart", project: "shop"),
+            "b1": OrcaAgent(id: "b1", worktree: "folder:f1", title: "Nemo", project: "Nemo"),
+            "term_1": OrcaAgent(id: "term_1", worktree: "r1::/work", title: "", project: "shop"),
         ])
     }
 
     test("an Orca chat's session goes by Orca's title and project, and keeps its own where Orca gives none") {
         let own = session(.idle)
-        let named = own.named(by: OrcaChat(id: "c", worktree: "w", title: "pet: Orca chats", project: "mods"))
-        expect(named.name, "pet: Orca chats")
-        expect(named.project, "mods")
-        let untitled = own.named(by: OrcaChat(id: "c", worktree: "w", title: "", project: "mods"))
-        expect(untitled.name, "name")
-        expect(untitled.project, "mods")
-        let projectless = own.named(by: OrcaChat(id: "c", worktree: "w", title: "pet: Orca chats", project: ""))
-        expect(projectless.name, "pet: Orca chats")
-        expect(projectless.project, "project")
+        func named(_ title: String, _ project: String) -> Session {
+            own.named(by: OrcaAgent(id: "c", worktree: "w", title: title, project: project))
+        }
+        expect(named("pet: Orca chats", "mods").name, "pet: Orca chats")
+        expect(named("pet: Orca chats", "mods").project, "mods")
+        expect(named("", "mods").name, "name")
+        expect(named("", "mods").project, "mods")
+        expect(named("pet: Orca chats", "").name, "pet: Orca chats")
+        expect(named("pet: Orca chats", "").project, "project")
         // a bot's chat, which Orca titles by the bot's name, its project
-        let bot = own.named(by: OrcaChat(id: "c", worktree: "w", title: "Casper", project: "Casper"))
-        expect(bot.name, "name")
-        expect(bot.project, "Casper")
+        expect(named("Nemo", "Nemo").name, "name")
+        expect(named("Nemo", "Nemo").project, "Nemo")
         expect(own.named(by: nil), own, "a chat Orca does not list")
     }
 }
@@ -175,7 +180,7 @@ func orcaOpenTests() {
     }
 
     test("Orca's own Node brings a chat's tab forward, by the script that asks Orca's runtime for it") {
-        let chat = OrcaChat(id: "c1", worktree: "r1::/work", title: "", project: "")
+        let chat = OrcaAgent(id: "c1", worktree: "r1::/work", title: "", project: "")
         let orca = URL(fileURLWithPath: "/Applications/Orca.app"), script = URL(fileURLWithPath: "/pet/orca-reveal.mjs")
         let command = [
             "ELECTRON_RUN_AS_NODE=1", "/Applications/Orca.app/Contents/MacOS/Orca", "/pet/orca-reveal.mjs",

@@ -75,14 +75,14 @@ struct Gauge: Equatable {
     }
 }
 
-/// The folder the mod leaves the limits in, the app's own (launch.sh).
-private let limitsFolder = FileManager.default.homeDirectoryForCurrentUser
+/// The app's own folder (launch.sh), where the mod's hooks leave the limits and read who opens the pet.
+let appFolder = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent("Library/Application Support/claude-pet")
 
 /// The limits in one of the mod's files: none while there is no file yet, as on a session with no
 /// subscription; a file that cannot be read shows none, and tells why once.
 private func limits(in name: String) -> [Limit] {
-    let file = limitsFolder.appendingPathComponent(name)
+    let file = appFolder.appendingPathComponent(name)
     guard FileManager.default.fileExists(atPath: file.path) else { return [] }
     return orNil("reading \(name)") { try JSONDecoder().decode([Limit].self, from: Data(contentsOf: file)) } ?? []
 }

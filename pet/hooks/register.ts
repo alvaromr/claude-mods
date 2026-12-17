@@ -5,6 +5,7 @@ import { fetchWait, filesIn, modelsOf, windowsOf } from './limits'
 import type { Limit } from './limits'
 import { actionOf, answerTo, startFailure } from './launch'
 import type { Action } from './launch'
+import { openersIn, opens } from './openers'
 import { TEXT } from './text'
 
 // The pet is a native app of its own (the Swift in app/): it outlives the session
@@ -130,6 +131,35 @@ const leaveWindows = async ($: EngineInterface, rateLimits: Parameters<typeof wi
   }
 }
 
+// Starts the pet, unless its person closed it, and says why when it cannot.
+const start = ($: EngineInterface) =>
+  pet($, 'start').then(
+    ran => {
+      const failure = startFailure(ran)
+
+      if (failure !== undefined) {
+        $.ui.log(failure)
+      }
+    },
+    (error: unknown) => {
+      $.ui.log(TEXT.openFailedLog(String(error)))
+    },
+  )
+
+// Whether the pet's Ajustes ask for a session in no terminal to open it, by its folder.
+const isOpener = async ($: EngineInterface, cwd: string) => {
+  try {
+    const home = await $.env.get('HOME')
+    const path = home === undefined ? undefined : openersIn(home)
+
+    return path !== undefined && (await $.fs.exists(path)) && opens(await $.fs.read(path), cwd)
+  } catch (failure) {
+    logFailure($, 'reading which folders open the pet')(failure)
+
+    return false
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // A command that cannot be registered says so, and does not keep the pet from opening.
@@ -150,18 +180,9 @@ export const register: Register = on => {
     void fetchModels($)
 
     if (e.isInteractive) {
-      void pet($, 'start').then(
-        ran => {
-          const failure = startFailure(ran)
-
-          if (failure !== undefined) {
-            $.ui.log(failure)
-          }
-        },
-        (error: unknown) => {
-          $.ui.log(TEXT.openFailedLog(String(error)))
-        },
-      )
+      void start($)
+    } else {
+      void isOpener($, e.cwd).then(opening => (opening ? start($) : undefined))
     }
 
     return next(e)

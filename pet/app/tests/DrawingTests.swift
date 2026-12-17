@@ -62,6 +62,15 @@ func windowTests() {
         }
     }
 
+    test("Ajustes and Ayuda fit the screen, and scroll where they are taller than it") {
+        for window in [makeSettingsWindow(target: Controller()), makeHelpWindow()] {
+            let scroll = window.contentView as? NSScrollView
+            expect((scroll?.documentView?.frame.height ?? 0) >= window.contentLayoutRect.height, true, window.title)
+            guard let screen = NSScreen.main else { continue }
+            expect(window.frame.height <= screen.visibleFrame.height, true, window.title)
+        }
+    }
+
     test("a read that fails leaves the pet showing less, and tells why once, however often it fails") {
         var told: [String] = []
         report = { told.append($0) }

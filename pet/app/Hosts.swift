@@ -35,6 +35,9 @@ protocol SessionHost: AnyObject {
     var icon: NSImage? { get }
     /// What it adds to Ajustes under what the bubble highlights.
     var headlineSettings: [HostSetting] { get }
+    /// What it adds to Ajustes about its teams, under their name, and to Ayuda, each with what it is of.
+    var teamSettings: (title: String, settings: [HostSetting]) { get }
+    var teamHelp: [(name: String, meaning: String)] { get }
     /// One place of each kind it has, with what pressing its row does, for the Ayuda window.
     var placesHelp: [(place: HostedPlace, meaning: String)] { get }
     /// The project of a session by what its file says, where the app names it better than its folder does.
@@ -45,6 +48,12 @@ protocol SessionHost: AnyObject {
     func hasLeft(_ session: Session, at place: HostedPlace) -> Bool
     /// The session by the names the app shows it with.
     func named(_ session: Session, at place: HostedPlace) -> Session
+    /// The team the app keeps the session in, and what it is there; nil for one in none.
+    func team(of session: Session, at place: HostedPlace) -> Membership?
+    /// Whether it is still finding out what it was first asked of a session.
+    var isAsking: Bool { get }
+    /// The folders whose sessions open the pet as they start, though they are in no terminal.
+    var openingFolders: [String] { get }
     /// The icon the app gives the session's project, when its settings ask for it.
     func projectIcon(of session: Session, at place: HostedPlace) -> NSImage?
     /// What takes the person to the place; nil when the app does not know it.
@@ -55,6 +64,20 @@ protocol SessionHost: AnyObject {
 
 /// The hosts the pet asks, as main.swift registers them.
 var hosts: [any SessionHost] = []
+
+/// Leaves the mod's hooks the folders whose sessions open the pet as they start (hooks/openers.ts), as they run
+/// in each session and know no host: none leaves no file.
+func leaveOpeners(_ folders: [String]) {
+    let file = appFolder.appendingPathComponent("openers.json")
+    let left = FileManager.default.fileExists(atPath: file.path)
+        ? orNil("reading openers.json") { try JSONDecoder().decode([String].self, from: Data(contentsOf: file)) } : []
+    guard left != folders else { return }
+    _ = orNil("writing openers.json") {
+        if folders.isEmpty { return try FileManager.default.removeItem(at: file) }
+        try FileManager.default.createDirectory(at: appFolder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(folders).write(to: file, options: .atomic)
+    }
+}
 
 extension HostedPlace {
     /// The app it is a place of, while it is registered.

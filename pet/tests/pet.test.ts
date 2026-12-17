@@ -12,6 +12,7 @@ const RAN = { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isS
 // 22-10-2026 08:07 UTC.
 const NOW = Date.parse('2026-10-22T08:07:00Z')
 const FOLDER = '/Users/me/Library/Application Support/claude-pet'
+const OPENERS = `${FOLDER}/openers.json`
 const SESSION: SessionRateLimit = { kind: 'five_hour', percentUsed: 2, resetsAt: '2026-10-22T12:00:00Z' }
 const WEEK: SessionRateLimit = { kind: 'seven_day', percentUsed: 19.4, resetsAt: '2026-10-23T15:00:00Z' }
 const fable = (percent: number) => ({
@@ -64,6 +65,8 @@ const world = (on: On) => {
     statRefusal: null as string | null,
     /** The times a file's age was read. */
     looks: 0,
+    /** What the file of the folders that open the pet holds; null while there is none. */
+    openers: null as string | null,
   }
   /** What was written, by its path, before it was moved into place. */
   const written: Record<string, string> = {}
@@ -119,7 +122,8 @@ const world = (on: On) => {
 
     return { value: undefined }
   })
-  on('fs.exists', (_, e) => ({ value: e.path in it.mtimes }))
+  on('fs.exists', (_, e) => ({ value: e.path === OPENERS ? it.openers !== null : e.path in it.mtimes }))
+  on('fs.read', () => (it.openers === null ? { deny: 'ENOENT' } : { value: it.openers }))
   on('fs.stat', (_, e) => {
     const mtimeMs = it.mtimes[e.path]
 
@@ -144,6 +148,32 @@ test('an interactive session starts the pet, a headless one does not', async ($,
   expect(it.runs[0]).toMatch(/\/app\/launch\.sh start$/)
   expect(it.logged).toEqual([])
   await it.clock.settle()
+})
+
+test('a headless session starts the pet where Ajustes ask for it, by its folder', async ($, on) => {
+  const it = world(on)
+  const headless = { ...START, surface: null, isInteractive: false }
+
+  it.openers = '["/work/bots"]'
+  await $.session.start(headless)
+  await it.clock.settle()
+  expect(it.runs).toEqual([])
+
+  await $.session.start({ ...headless, cwd: '/work/bots/nemo' })
+  await it.clock.settle()
+  expect(it.runs).toHaveLength(1)
+  expect(it.runs[0]).toMatch(/\/app\/launch\.sh start$/)
+})
+
+test('a file of those folders that cannot be read is said in the debug log, and opens nothing', async ($, on) => {
+  const it = world(on)
+
+  it.openers = '["/work'
+  await $.session.start({ ...START, surface: null, isInteractive: false, cwd: '/work' })
+  await it.clock.settle()
+  expect(it.runs).toEqual([])
+  expect(it.logged).toHaveLength(1)
+  expect(it.logged[0]).toMatch(/^reading which folders open the pet failed: /)
 })
 
 test('the session registers /pet, and the launcher has time to compile the pet', async ($, on) => {

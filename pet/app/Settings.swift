@@ -18,7 +18,9 @@ enum Settings {
         for key in Mood.allCases.map(\.animationKey) + Event.allCases.map(\.animationKey) {
             defaults[key] = noAnimation
         }
-        for setting in hosts.flatMap(\.headlineSettings) { defaults[setting.key] = setting.isOn }
+        for setting in hosts.flatMap({ $0.headlineSettings + $0.teamSettings.settings }) {
+            defaults[setting.key] = setting.isOn
+        }
         return defaults
     }
 
@@ -52,6 +54,12 @@ enum Settings {
     static var areLimitsFolded: Bool {
         get { store.bool(forKey: "limitsFolded") }
         set { store.set(newValue, forKey: "limitsFolded") }
+    }
+    /// The teams folded to one row, by their ids, by a click on their arrow in the bubble: kept as the limits are.
+    static var foldedTeams: [String] { store.stringArray(forKey: "foldedTeams") ?? [] }
+    static func toggleFold(of team: String) {
+        let folded = foldedTeams
+        store.set(folded.contains(team) ? folded.filter { $0 != team } : folded + [team], forKey: "foldedTeams")
     }
     static var headline: Headline { Headline(rawValue: store.integer(forKey: "headline")) ?? .session }
     /// How much larger than as designed the pet is drawn, within what the slider offers.

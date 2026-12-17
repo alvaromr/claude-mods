@@ -8,6 +8,11 @@ let orcaBundleID = "com.stablyai.orca"
 /// Where Orca is installed, if it is.
 func orcaApp() -> URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: orcaBundleID) }
 
+/// The folder of Orca's scripts and drawings.
+func orcaAssets() -> URL? {
+    orcaApp()?.appendingPathComponent("Contents/Resources/app.asar.unpacked/out/renderer/assets")
+}
+
 final class Orca: SessionHost {
     /// The kinds of place a session has in Orca.
     enum Kind: String {
@@ -21,8 +26,11 @@ final class Orca: SessionHost {
     }
 
     private static let iconsKey = "orcaIcons"
-    private let chats = OrcaChats()
+    private let chats: OrcaChats
     private let icons = OrcaIcons()
+    private let pictures = OrcaBotPictures()
+
+    init(chats: OrcaChats = OrcaChats()) { self.chats = chats }
 
     /// Orca as the one host where it is installed, and none where it is not: the pet then runs no command for
     /// it, reads no file of its, and tells of it nowhere.
@@ -37,6 +45,11 @@ final class Orca: SessionHost {
 
     let headlineSettings = [HostSetting(title: Text.orcaIcons, key: Orca.iconsKey, isOn: false)]
 
+    let teamSettings = (title: Text.bots, settings: OrcaBotSetting.allCases.map(\.setting))
+    let teamHelp = [
+        (name: Text.botRow, meaning: Text.botRowHelp), (name: Text.botAgentHelpName, meaning: Text.botAgentHelp),
+    ]
+
     let placesHelp = [
         (place: Orca.place(.terminal, ""), meaning: Text.placeOrcaHelp),
         (place: Orca.place(.chat, ""), meaning: Text.placeOrcaChatHelp),
@@ -44,7 +57,7 @@ final class Orca: SessionHost {
     ]
 
     /// Orca starts a bot's chats in the bot's own folder, which its bot.json names.
-    private func bot(in cwd: String, entrypoint: String) -> (id: String, name: String)? {
+    private func bot(in cwd: String, entrypoint: String) -> OrcaBot? {
         entrypoint == "orca" ? orcaBot(in: cwd) : nil
     }
 
@@ -64,17 +77,38 @@ final class Orca: SessionHost {
         return !FileManager.default.fileExists(atPath: session.cwd)
     }
 
+    /// A chat, and a bot's worker in a terminal, go by Orca's names; the person's own terminals keep theirs.
     func named(_ session: Session, at place: HostedPlace) -> Session {
-        place.kind == Kind.chat.rawValue ? session.named(by: chats.chat(place.id)) : session
+        guard place.kind != Kind.bot.rawValue, let agent = chats.agent(place.id),
+              place.kind == Kind.chat.rawValue || agent.bot != nil else { return session }
+        return session.named(by: agent)
     }
+
+    /// A bot's chat is known by its folder, before Orca lists it.
+    func team(of session: Session, at place: HostedPlace) -> Membership? {
+        func membership(_ bot: OrcaBot?, _ role: Membership.Role) -> Membership? {
+            bot.map { bot in
+                let picture = OrcaBotSetting.picture.isOn ? pictures.picture(of: bot) : nil
+                return Membership(team: Team(id: bot.id, name: bot.name, picture: picture, link: bot.link,
+                                             rules: OrcaBotSetting.rules), role: role)
+            }
+        }
+        if place.kind != Kind.terminal.rawValue,
+           let bot = bot(in: session.cwd, entrypoint: session.entrypoint) { return membership(bot, .chat(place.id)) }
+        guard case .worker(let folder, let chat)? = chats.agent(place.id)?.bot else { return nil }
+        return membership(orcaBot(in: folder), .agent(chat: chat))
+    }
+
+    var isAsking: Bool { chats.isAsking }
+    var openingFolders: [String] { OrcaBotSetting.opens.isOn ? [orcaBotsFolder] : [] }
 
     func projectIcon(of session: Session, at place: HostedPlace) -> NSImage? {
         guard place.kind != Kind.bot.rawValue, Settings.store.bool(forKey: Orca.iconsKey) else { return nil }
         return icons.icon(of: session.cwd)
     }
 
-    /// Orca's CLI switches to a terminal; a chat, which it does not take, is shown where Orca's agent
-    /// list last said it is, and a bot by its link. None for a chat Orca does not list.
+    /// Orca's CLI switches to a terminal; a chat, which it does not take, is shown where Orca last said
+    /// it is, and a bot by its link. None for a chat Orca does not list.
     func opening(_ session: Session, at place: HostedPlace) -> Opening? {
         switch Kind(rawValue: place.kind) {
         case .terminal:
@@ -83,7 +117,7 @@ final class Orca: SessionHost {
                 return .command([cli, "terminal", "switch", "--terminal", place.id, "--json"], app: orca)
             }
         case .chat:
-            guard let orca = orcaApp(), let chat = chats.chat(place.id),
+            guard let orca = orcaApp(), let chat = chats.agent(place.id),
                   let script = Bundle.main.url(forResource: "orca-reveal", withExtension: "mjs") else { return nil }
             let bot = bot(in: session.cwd, entrypoint: session.entrypoint)?.id ?? ""
             return .command(["/usr/bin/env"] + revealCommand(chat, bot: bot, orca: orca, script: script), app: orca)

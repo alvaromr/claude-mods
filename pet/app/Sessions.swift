@@ -75,13 +75,18 @@ struct Session: Equatable {
     var started = ""
     /// The same, as Claude Code writes it; a command left running before it died with the process before.
     var startedAt = Date.distantPast
+    /// What it is in a team its host keeps together (see Teams.swift); nil in none.
+    var team: Membership?
+    /// How many agents of its team it has open, while any of them is at work.
+    var supervised = 0
 
     func group(at now: Date) -> Group {
         switch phase {
         case .busy: return .working
         // stuck until answered, however long ago that was
         case .blocked: return .waiting
-        case .idle: return !isSeen && now.timeIntervalSince(updated) < Settings.inactiveAfter ? .waiting : .inactive
+        case .idle where isSeen || tellsItsChat: return .inactive
+        case .idle: return now.timeIntervalSince(updated) < Settings.inactiveAfter ? .waiting : .inactive
         }
     }
 }
@@ -313,6 +318,27 @@ func withWork(_ sessions: [Session], from transcripts: Transcripts,
         if session.phase == .idle && Mark.of(session)?.goesOnByItself == true { session.phase = .busy }
         return session
     }
+}
+
+/// What changed in the sessions since they were in those phases, by their pids, from the least telling to the
+/// most: of the ones that have an animation, the last one is the one that plays; and the sessions that call the
+/// person, as they just ended their turn or stopped on a dialog.
+func changes(to sessions: [Session], from was: [Int32: Phase]) -> (events: [Event], calling: [Int32]) {
+    /// The sessions now in the phase having been in one of the others.
+    func turned(_ phase: Phase, from others: Phase...) -> [Session] {
+        sessions.filter { session in session.phase == phase && others.contains { $0 == was[session.pid] } }
+    }
+    let pids = Set(sessions.map(\.pid))
+    var events: [Event] = []
+    if was.keys.contains(where: { !pids.contains($0) }) { events.append(.closed) }
+    if pids.contains(where: { was[$0] == nil }) { events.append(.appeared) }
+    // going on after an answer is no start: only leaving idle is
+    if !turned(.busy, from: .idle).isEmpty { events.append(.started) }
+    let finished = turned(.idle, from: .busy, .blocked).filter { !$0.tellsItsChat }
+    let needed = turned(.blocked, from: .busy, .idle)
+    if !finished.isEmpty { events.append(.finished) }
+    if !needed.isEmpty { events.append(.needed) }
+    return (events, (finished + needed).map(\.pid))
 }
 
 func ago(_ date: Date, from now: Date) -> String {

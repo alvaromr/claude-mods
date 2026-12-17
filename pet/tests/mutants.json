@@ -19,7 +19,7 @@
   },
   {
     "file": "hooks/register.ts",
-    "from": "(error: unknown) => {\n          $.ui.log(TEXT.openFailedLog(String(error)))\n        },",
+    "from": "(error: unknown) => {\n      $.ui.log(TEXT.openFailedLog(String(error)))\n    },",
     "to": "() => {},",
     "why": "a launcher that cannot run at the start is said"
   },
@@ -127,8 +127,8 @@
   },
   {
     "file": "app/Sessions.swift",
-    "from": "return !isSeen && now",
-    "to": "return now",
+    "from": "case .idle where isSeen || tellsItsChat:",
+    "to": "case .idle where tellsItsChat:",
     "why": "an idle session the person has seen waits no more"
   },
   {
@@ -427,39 +427,183 @@
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "agent[\"kind\"] as? String == \"chat\"",
-    "to": "true",
-    "why": "a terminal of Orca's agent list is no chat"
+    "from": "isChat ? id : nil",
+    "to": "id",
+    "why": "a terminal in a bot's folder is no chat of the bot's"
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "as? String, chats[id] == nil,",
-    "to": "as? String,",
+    "from": "orcaAgentID(agent), agents[id] == nil,",
+    "to": "orcaAgentID(agent),",
     "why": "a chat open in two places is where Orca lists it first"
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "repo.isEmpty ? agent[\"workspace\"] as? String ?? \"\" : repo",
-    "to": "repo",
+    "from": "place.hasPrefix(\"folder:\") ? \"displayName\" : \"repo\"",
+    "to": "\"repo\"",
     "why": "a chat in a folder workspace, as a bot's, goes by the workspace's name"
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "!chat.title.isEmpty && chat.title",
-    "to": "chat.title",
+    "from": "!agent.title.isEmpty && agent.title",
+    "to": "agent.title",
     "why": "a chat Orca gives no title keeps its own name"
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": " && chat.title != chat.project",
+    "from": " && agent.title != agent.project",
     "to": "",
     "why": "a bot's chat, which Orca titles by the bot's name, keeps its own name"
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "if !chat.project.isEmpty { named.project = chat.project }",
-    "to": "named.project = chat.project",
+    "from": "if !agent.project.isEmpty { named.project = agent.project }",
+    "to": "named.project = agent.project",
     "why": "a chat Orca gives no project keeps its own"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "[\"displayName\", \"taskTitle\", \"conversationName\"]",
+    "to": "[\"conversationName\"]",
+    "why": "a worker goes by the title of its task, not by how its first message begins"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "guard var parent = agent[\"parentPaneKey\"] as? String else { return nil }",
+    "to": "var parent = agent[\"parentPaneKey\"] as? String ?? \"\"",
+    "why": "the person's own session in a bot's workspace is of no bot"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "            parent = next\n",
+    "to": "            parent = next + \"gone\"\n",
+    "why": "a worker another worker started is of the same bot"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "return named.count == 1 ?",
+    "to": "return !named.isEmpty ?",
+    "why": "a workspace kept with a name two bots share is of neither"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "agents.merge(told ?? [:]) { $1 }",
+    "to": "agents = told ?? agents",
+    "why": "a worker Orca lists no more stays its bot's, so it does not call the person as it goes"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "agents[id] == nil && !askedOf.contains(id)",
+    "to": "false",
+    "why": "Orca is asked at once of an agent it has not told of"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "place.kind == Kind.chat.rawValue || agent.bot != nil",
+    "to": "true",
+    "why": "the person's own terminal keeps its name"
+  },
+  {
+    "file": "app/Orca/OrcaBots.swift",
+    "from": "isColor ? color : \"\"",
+    "to": "color",
+    "why": "a bot's color that is none does not get into a drawing"
+  },
+  {
+    "file": "app/Orca/OrcaBots.swift",
+    "from": "upload(of: bot) ?? mascot(of: bot) ?? initial(of: bot)",
+    "to": "upload(of: bot) ?? initial(of: bot)",
+    "why": "a bot with a mascot shows it"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "return phase == .idle && failure.isEmpty",
+    "to": "return phase == .idle",
+    "why": "an agent that ends on an API error calls the person, as it tells nobody else"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "guard isAgent, let rules = team?.team.rules, !rules.callsWhenAgentEnds else",
+    "to": "guard isAgent else",
+    "why": "an agent that ends calls the person where Ajustes ask for it"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "return isAgent ? rules.showsAgents : rules.showsChats",
+    "to": "return true",
+    "why": "Ajustes leave a team's chats or agents out"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "if session.phase == .idle { session.phase = .busy }",
+    "to": "session.phase = .busy",
+    "why": "a chat stopped on the person waits for them, whatever its agents do"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "guard agents.contains(where: { $0.phase == .busy }) else { return session }",
+    "to": "guard !agents.isEmpty else { return session }",
+    "why": "a chat whose agents have all ended is at work no more"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "return chat.team?.team.id == team.team.id && team.role",
+    "to": "return team.role",
+    "why": "an agent is only of its own team's chat"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "$0.team.rules.isGrouped ? $0.team : nil",
+    "to": "$0.team",
+    "why": "a team's sessions each go by themselves where Ajustes ask for it"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "agents.filter { agent in !chats.contains(where: agent.isAgent(of:)) }.map { ($0, 1) }\n            + ",
+    "to": "",
+    "why": "an agent whose chat is closed still shows"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "under.isEmpty ? nil : Settings",
+    "to": "Settings",
+    "why": "a team with nothing under it does not fold"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": ".blocked ? chief : hidden ?? chief",
+    "to": ".blocked ? chief : chief",
+    "why": "an agent that needs the person is marked though its team is folded"
+  },
+  {
+    "file": "app/Sessions.swift",
+    "from": ".filter { !$0.tellsItsChat }",
+    "to": "",
+    "why": "a bot's agent that ends plays no sound and opens no bubble"
+  },
+  {
+    "file": "app/Hosts.swift",
+    "from": "if folders.isEmpty { return try FileManager.default.removeItem(at: file) }",
+    "to": "",
+    "why": "with no folder to open the pet there is no file"
+  },
+  {
+    "file": "app/HelpWindow.swift",
+    "from": "min(size.height, room)",
+    "to": "size.height",
+    "why": "a window taller than the screen scrolls"
+  },
+  {
+    "file": "hooks/openers.ts",
+    "from": "cwd.startsWith(`${folder}/`)",
+    "to": "cwd.startsWith(folder)",
+    "why": "a folder whose name only starts like one listed does not open the pet"
+  },
+  {
+    "file": "hooks/register.ts",
+    "from": "(await $.fs.exists(path)) && ",
+    "to": "",
+    "why": "no file of folders that open the pet is no failure to tell"
   },
   {
     "file": "app/Orca/OrcaChats.swift",

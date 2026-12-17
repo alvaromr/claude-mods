@@ -125,6 +125,17 @@ private func bubbleRows() -> [[NSView]] {
     ]
 }
 
+/// What each host asks about its teams, two checkboxes to a row, read across.
+private func teamRows() -> [[NSView]] {
+    hosts.map(\.teamSettings).flatMap { title, settings in
+        let boxes = settings.map { checkbox($0.title, key: $0.key)[1] }
+        let grid = NSGridView(views: stride(from: 0, to: boxes.count, by: 2).map { Array(boxes[$0...].prefix(2)) })
+        grid.rowSpacing = 8
+        grid.columnSpacing = 24
+        return [separator(), heading(title, font: bold), [grid]]
+    }
+}
+
 /// The animations: a button to try each, and which one plays for every state and event.
 private func animationRows(target: Controller) -> [[NSView]] {
     let previews = NSStackView(views: Animation.allCases.enumerated().map { index, animation in
@@ -168,22 +179,7 @@ private func settingsGrid(_ rows: [[NSView]]) -> NSGridView {
 
 func makeSettingsWindow(target: Controller) -> NSWindow {
     let reset = NSButton(title: Text.resetSettings, target: target, action: #selector(Controller.resetSettings))
-    let rows: [[NSView]] = generalRows() + bubbleRows() + animationRows(target: target) + [separator(), [reset]]
-    let grid = settingsGrid(rows)
-
-    let content = NSView()
-    content.addSubview(grid)
-    NSLayoutConstraint.activate([
-        grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
-        grid.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
-        grid.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
-        grid.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
-    ])
-    let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-    window.title = Text.settingsTitle
-    window.isReleasedWhenClosed = false
-    window.contentView = content
-    window.setContentSize(content.fittingSize)
-    window.center()
-    return window
+    let rows: [[NSView]] = generalRows() + bubbleRows() + teamRows() + animationRows(target: target)
+        + [separator(), [reset]]
+    return makeScrollingWindow(title: Text.settingsTitle, of: settingsGrid(rows))
 }

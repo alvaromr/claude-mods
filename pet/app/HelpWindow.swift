@@ -49,7 +49,8 @@ private func badge(isAnyBlocked: Bool) -> NSView {
     return label
 }
 
-/// Every row of the help, the tabs first, then the marks, places, the pet, when it speaks up and the mouse.
+/// Every row of the help, the tabs first, then the marks, places, the hosts' teams, the pet, when it speaks up
+/// and the mouse.
 private func helpRows() -> [[NSView]] {
     let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal")
         .map { NSWorkspace.shared.icon(forFile: $0.path) }
@@ -60,6 +61,10 @@ private func helpRows() -> [[NSView]] {
     rows.append(heading(Text.helpPlaces))
     rows += Place.help.map { place, meaning in
         explained(picture(place == .app(0) ? terminal : place.icon, side: 18), meaning)
+    }
+    for host in hosts {
+        rows.append(heading(host.teamSettings.title))
+        rows += host.teamHelp.map { named($0.name, $0.meaning) }
     }
     rows.append(heading(Text.helpPet))
     rows.append(explained(badge(isAnyBlocked: false), Text.badgeHelp))
@@ -102,8 +107,11 @@ private func helpGrid(_ rows: [[NSView]]) -> NSGridView {
 /// What every tab and icon of the pet and its bubble means, built from the same things that draw
 /// them, so it tells of each one there is; then when it speaks up and what the mouse does.
 func makeHelpWindow() -> NSWindow {
-    let grid = helpGrid(helpRows())
+    makeScrollingWindow(title: Text.helpTitle, of: helpGrid(helpRows()))
+}
 
+/// A window around the grid, which scrolls on a screen shorter than it.
+func makeScrollingWindow(title: String, of grid: NSGridView) -> NSWindow {
     // flipped, so that it starts at the top when it is taller than the window
     let content = FlippedView()
     content.addSubview(grid)
@@ -115,7 +123,6 @@ func makeHelpWindow() -> NSWindow {
     ])
     let size = content.fittingSize
     content.frame = NSRect(origin: .zero, size: size)
-    // it scrolls only on a screen shorter than it
     let scroll = NSScrollView()
     scroll.documentView = content
     scroll.hasVerticalScroller = true
@@ -123,7 +130,7 @@ func makeHelpWindow() -> NSWindow {
     scroll.drawsBackground = false
     let room = (NSScreen.main?.visibleFrame.height ?? size.height) - 80
     let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-    window.title = Text.helpTitle
+    window.title = title
     window.isReleasedWhenClosed = false
     window.contentView = scroll
     window.setContentSize(NSSize(width: size.width, height: min(size.height, room)))

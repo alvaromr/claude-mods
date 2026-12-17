@@ -40,6 +40,20 @@ enum Text {
     }
     static func sessionsNeeding(_ n: Int) -> String { n == 1 ? ", 1 te necesita" : ", \(n) te necesitan" }
 
+    // MARK: - Teams
+
+    static let atWork = "trabajando"
+    static let done = "terminado"
+    static let waitsForYou = "te espera"
+    static func agents(_ n: Int) -> String { n == 1 ? "1 agente" : "\(n) agentes" }
+    static func supervises(_ n: Int) -> String { "supervisa a \(agents(n))" }
+    static func working(_ n: Int) -> String { "\(n) trabajando" }
+    static func needing(_ n: Int) -> String { n == 1 ? "1 te necesita" : "\(n) te necesitan" }
+    static func agentOf(_ team: String) -> String { "agente de \(team)" }
+    static func fold(_ team: String) -> String { "Plegar \(team)" }
+    static func unfold(_ team: String) -> String { "Desplegar \(team)" }
+    static func lossSupervising(_ n: Int) -> String { "Supervisa a \(agents(n)), que seguirán por su cuenta." }
+
     // MARK: - Usage limits
 
     static let limitSession = "Sesión"

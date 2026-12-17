@@ -15,8 +15,19 @@ extension Controller {
         case .nowhere:
             return
         }
+        opened(isWaiting: session.group(at: Date()) == .waiting)
+    }
+
+    /// Takes the person to the team, for one whose row stands for no one chat of its.
+    func open(_ team: Team) {
+        guard let link = team.link, NSWorkspace.shared.open(link) else { return NSSound.beep() }
+        opened(isWaiting: false)
+    }
+
+    /// The person was taken to what they pressed: the bubble closes where Ajustes ask for it.
+    private func opened(isWaiting: Bool) {
         petView.react(to: .opened)
-        let isOnlyWaiting = session.group(at: Date()) == .waiting && petView.waiting.count == 1
+        let isOnlyWaiting = isWaiting && petView.waiting.count == 1
         let close = Settings.closeOnPress
         if close == .always || close == .onlyWaiting && isOnlyWaiting { hideBubble() }
     }
@@ -29,7 +40,8 @@ extension Controller {
             let alert = NSAlert()
             alert.messageText = Text.closeTitle(session.name)
             alert.informativeText = Mark.of(session)?.loss
-                ?? (session.ports.isEmpty ? Text.closeWorking : Text.lossServer)
+                ?? (session.supervised > 0 ? Text.lossSupervising(session.supervised)
+                    : session.ports.isEmpty ? Text.closeWorking : Text.lossServer)
             alert.addButton(withTitle: Text.closeSession).hasDestructiveAction = true
             alert.addButton(withTitle: Text.cancel).keyEquivalent = "\u{1b}"
             NSApp.activate(ignoringOtherApps: true)

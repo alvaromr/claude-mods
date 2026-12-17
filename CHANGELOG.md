@@ -6,8 +6,21 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Added
+
+- `pet`: each of Orca's bots has its own row, with its picture, and under it the agents it set to work, each with a
+  dot: orange at work, green ended, red when it needs you. A bot with several chats open shows each with its agents.
+  An arrow folds a bot to one row, and the pet remembers it. A bot and its agents count as one session.
+- `pet`: Ajustes have a «Bots de Orca» section, where Orca is installed: to show the bots' chats, their agents and the
+  bot's picture, to group them or leave each in a row of its own, to count a bot that supervises as working, to be
+  called when an agent of a bot ends, and to open the pet when a bot's session starts.
+
 ### Changed
 
+- `pet`: an Orca bot is in «Trabajando» while an agent it supervises is at work, and an agent of a bot that ends no
+  longer waits for you nor calls you, as it tells its bot; one that needs you, or ends on an API error, still does.
+- `pet`: an agent Orca runs goes by the title of its task, no longer by how its first message begins.
+- `pet`: Ajustes scroll on a screen shorter than them.
 - `pet`: where Orca is not installed, Ajustes and Ayuda no longer tell of it, and the pet asks nothing for it.
 
 ### Fixed

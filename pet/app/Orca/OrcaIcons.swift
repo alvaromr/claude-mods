@@ -142,8 +142,7 @@ final class OrcaIcons {
 
     /// The lucide drawings, from the one of Orca's scripts that holds its icon picker.
     private func readLucide() -> [String: String] {
-        guard let assets = orcaApp()?
-            .appendingPathComponent("Contents/Resources/app.asar.unpacked/out/renderer/assets"),
+        guard let assets = orcaAssets(),
               let files = orNil("listing Orca's scripts", {
                   try FileManager.default.contentsOfDirectory(at: assets, includingPropertiesForKeys: nil)
               })
