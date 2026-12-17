@@ -588,6 +588,18 @@
     "why": "the person's own terminal keeps its name"
   },
   {
+    "file": "app/Orca/OrcaLetters.swift",
+    "from": "pairs.first { !taken.contains($0) } ?? pairs[0]",
+    "to": "pairs[0]",
+    "why": "two projects with no icon have not the same letters"
+  },
+  {
+    "file": "app/Orca/OrcaLetters.swift",
+    "from": ".sorted { ($0[\"addedAt\"] as? Double ?? 0) < ($1[\"addedAt\"] as? Double ?? 0) }",
+    "to": "",
+    "why": "the letters and colors go in the order the projects were added, as in Orca"
+  },
+  {
     "file": "app/Orca/OrcaBots.swift",
     "from": "isColor ? color : \"\"",
     "to": "color",

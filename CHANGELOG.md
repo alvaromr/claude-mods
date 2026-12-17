@@ -31,6 +31,8 @@ entry names its mod.
 
 ### Fixed
 
+- `pet`: a project that has no icon in Orca shows two letters of its name on a color, as Orca draws it, where it showed
+  none.
 - `pet`: a session that left a server running long ago keeps its server mark after the pet starts again, where a long
   conversation since had hidden it.
 

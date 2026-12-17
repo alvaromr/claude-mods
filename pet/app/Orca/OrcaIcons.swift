@@ -36,14 +36,14 @@ func lucideDrawings(in script: String) -> [String: String] {
 }
 
 /// The icon Orca gives the project of each of its folders, as its sidebar draws it: an emoji, a
-/// picture, or a lucide drawing in the project's color, the folder one when it was given none.
+/// picture, a lucide drawing in the project's color, or letters of its name when it was given none.
 final class OrcaIcons {
     /// Each worktree folder Orca knows, with its project's icon as Orca keeps it and its color.
     private var folders: [String: (icon: [String: Any]?, color: String)] = [:]
     private var asked = Date.distantPast
     /// Each icon drawn, by what it is, so the same one stays the same image and the bubble is not redrawn.
     private var images: [String: NSImage] = [:]
-    /// Pictures on the web on their way, by their address, so each is fetched once.
+    /// The icons whose picture on the web was asked for, by what they are, so each is fetched once.
     private var fetching: Set<String> = []
     private lazy var lucide = readLucide()
 
@@ -67,9 +67,13 @@ final class OrcaIcons {
             let worktrees = result(["worktree", "list"], "worktrees")
             // none when Orca does not answer: what it said before still holds
             guard !repos.isEmpty else { return }
+            let letters = lettered(repos: Array(repos.values))
             let folders: [String: (icon: [String: Any]?, color: String)] = Dictionary(worktrees.compactMap { worktree in
                 guard let path = worktree["path"] as? String,
                       let repo = repos[worktree["repoId"] as? String ?? ""] else { return nil }
+                if let letters = letters[repo["id"] as? String ?? ""] {
+                    return (path, (["type": "letters", "text": letters.text], letters.color))
+                }
                 let color = repo["badgeColor"] as? String ?? ""
                 let isColor = color.range(of: "^#[0-9A-Fa-f]{3,8}$", options: .regularExpression) != nil
                 return (path, (repo["repoIcon"] as? [String: Any], isColor ? color : "#737373"))
@@ -79,24 +83,16 @@ final class OrcaIcons {
     }
 
     private func image(of icon: [String: Any]?, color: String) -> NSImage? {
-        let type = icon?["type"] as? String
-        let key: String
-        switch type {
-        case "emoji": key = "emoji:" + (icon?["emoji"] as? String ?? "")
-        case "image": key = "image:" + (icon?["src"] as? String ?? "")
-        default: key = "lucide:\(type == "lucide" ? icon?["name"] as? String ?? "" : "Folder"):\(color)"
-        }
+        guard let type = icon?["type"] as? String,
+              let field = ["emoji": "emoji", "image": "src", "letters": "text", "lucide": "name"][type],
+              let what = icon?[field] as? String else { return nil }
+        let key = "\(type):\(what):\(color)"
         if let image = images[key] { return image }
         switch type {
-        case "emoji":
-            images[key] = emojiImage(icon?["emoji"] as? String ?? "")
-        case "image":
-            guard let src = icon?["src"] as? String, let url = URL(string: src) else { return nil }
-            load(from: url, src: src, key: key)
-        default:
-            guard let name = key.split(separator: ":").dropFirst().first,
-                  let elements = lucide[String(name)] else { return nil }
-            images[key] = lucideImage(elements, color: color)
+        case "emoji": images[key] = emojiImage(what)
+        case "letters": images[key] = OrcaLetters(text: what, color: color).image()
+        case "image": URL(string: what).map { load(from: $0, src: what, key: key) }
+        default: images[key] = lucide[what].flatMap { lucideImage($0, color: color) }
         }
         return images[key]
     }
@@ -117,9 +113,9 @@ final class OrcaIcons {
     private func load(from url: URL, src: String, key: String) {
         if url.scheme == "data" {
             images[key] = orNil("reading an icon") { try Data(contentsOf: url) }.flatMap(NSImage.init(data:))
-        } else if ["http", "https"].contains(url.scheme), !fetching.contains(src) {
+        } else if ["http", "https"].contains(url.scheme), !fetching.contains(key) {
             // it shows from the refresh after it arrives
-            fetching.insert(src)
+            fetching.insert(key)
             URLSession.shared.dataTask(with: url) { data, response, error in
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 200
                 DispatchQueue.main.async {

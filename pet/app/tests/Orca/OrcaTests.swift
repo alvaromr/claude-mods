@@ -16,6 +16,7 @@ func orcaSuite() {
     botKeptAskingTests()
     orcaAskingTests()
     botPictureTests()
+    orcaLettersTests()
 }
 
 /// Every text in the view, whatever draws it.
