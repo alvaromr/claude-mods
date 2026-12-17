@@ -288,6 +288,12 @@ func teamRowTests() {
         let nemo = team(), agent = member(2, nemo, .agent(chat: "c"), .busy)
         let shown = rows([member(1, nemo, .chat("c")), agent])
         expect(RowView(shown[1], isFirst: false).accessibilityLabel(), "name 2, trabajando, project 2 · ahora")
+        Settings.store.set(Headline.project.rawValue, forKey: "headline")
+        let chats = rows([member(1, nemo, .chat("c")), member(3, nemo, .chat("d")), agent])
+        expect(chats.dropFirst().map { RowView($0, isFirst: false).accessibilityLabel() },
+               ["name 1, te espera · ahora", "project 2, trabajando, name 2 · ahora", "name 3, te espera · ahora"],
+               "a chat by its name, as its project is its team:")
+        Settings.store.removeObject(forKey: "headline")
         let flat = member(2, team { $0.isGrouped = false }, .agent(chat: "c"))
         expect(RowView(flatRow(flat), isFirst: true).accessibilityLabel(),
                "name 2, terminado · agente de Nemo · project 2 · ahora. ")

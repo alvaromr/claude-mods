@@ -25,14 +25,17 @@ extension Session {
 extension RowView {
     /// What an assistive app says of the row: its dot in words too.
     func label(of row: MemberRow) -> String {
-        "\(lines.headline), \(row.session.isAgent ? Dot(of: row.session).label + ", " : "")\(detail(of: row).what)"
+        "\(name(of: row)), \(row.session.isAgent ? Dot(of: row.session).label + ", " : "")\(detail(of: row).what)"
             + "\(detail(of: row).when)"
     }
+
+    /// A chat goes by its own name, as its project is its team, which the heading names.
+    private func name(of row: MemberRow) -> String { row.session.isAgent ? lines.headline : row.session.name }
 
     /// What a line says after its name, in two, as the first is cut short where both do not fit.
     private func detail(of row: MemberRow) -> (what: String, when: String) {
         let session = row.session
-        // an agent's dot says how it is, but for its mark; a chat's project is its team, which the heading names
+        // an agent's dot says how it is, but for its mark
         let state = session.isAgent ? Mark.of(session)?.label(for: session) ?? "" : session.state(at: Date())
         let what = [state, session.isAgent ? lines.other : ""].filter { !$0.isEmpty }.joined(separator: " · ")
         return (what, (what.isEmpty ? "" : " · ") + row.ago)
@@ -49,7 +52,7 @@ extension RowView {
             x += 14
         }
         let font = isAgent ? nameFont : smallFont
-        let name = isAgent ? lines.headline : row.session.name
+        let name = name(of: row)
         func width(_ text: String, _ font: NSFont) -> CGFloat {
             ceil((text as NSString).size(withAttributes: [.font: font]).width)
         }
