@@ -844,5 +844,11 @@
     "from": ": minutes > 0 ? \"\\(minutes) min\" : \"<1 min\"",
     "to": ": \"\\(minutes) min\"",
     "why": "under a minute reads as such"
+  },
+  {
+    "file": "app/Sessions.swift",
+    "from": "sessions.filter { $0.hasShell || transcripts",
+    "to": "sessions.filter { transcripts",
+    "why": "a session with a shell in the background is looked into for a server its transcript's end does not tell"
   }
 ]

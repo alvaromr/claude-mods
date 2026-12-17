@@ -6,6 +6,11 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Fixed
+
+- `pet`: a session that left a server running long ago keeps its server mark after the pet starts again, where a long
+  conversation since had hidden it.
+
 ## [pet 0.5.1] - 2026-12-17
 
 ### Fixed

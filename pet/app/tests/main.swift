@@ -23,6 +23,7 @@ FileManager.default.changeCurrentDirectoryPath(here)
 
 settingsTests()
 groupTests()
+workTests()
 liveSessionTests()
 projectTests()
 sessionFileTests()

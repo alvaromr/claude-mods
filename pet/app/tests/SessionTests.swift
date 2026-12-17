@@ -49,6 +49,24 @@ func groupTests() {
     }
 }
 
+func workTests() {
+    test("a session with a shell in the background tells its server, though its transcript's end does not") {
+        var shelled = session(.idle)
+        shelled.hasShell = true
+        let plain = Session(pid: 2, id: "plain", name: "", project: "", phase: .idle, reason: "", desktopID: "",
+                            updated: now)
+        var asked: [[Int32]] = []
+        let told = withWork([shelled, plain], from: Transcripts()) { pids in
+            asked.append(pids)
+            return [1: Servers(commands: 1, ports: [5173])]
+        }
+        expect(asked, [[1]], "only the one with a shell is looked into:")
+        expect(told.first?.ports, [5173])
+        expect(told.first.flatMap(Mark.of), .server)
+        expect(told.first?.phase, .idle, "a server does not keep it at work:")
+    }
+}
+
 func liveSessionTests() {
     test("the live sessions are read from Claude Code's registry, the blocked first, then the latest") {
         let pid = Int(getpid()), ms = now.timeIntervalSince1970 * 1000
@@ -85,6 +103,7 @@ func liveSessionTests() {
         expect(sessions.map(\.reason), ["espera tu respuesta", "", "", ""])
         expect(sessions.map(\.desktopID), ["", "local_abc", "", ""])
         expect(sessions.map(\.isSeen), [false, false, false, false])
+        expect(sessions.map(\.hasShell), [false, false, false, true])
     }
 
     test("a session is running while its process is the one that started when Claude Code says") {

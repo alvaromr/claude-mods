@@ -151,19 +151,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func currentSessions() -> [Session] {
         // seen for as long as it stays as it was when the person said so
         let listed = alive.filter { !$0.isLeftByOrca(at: places[$0.pid]?.place) }
-        // only a session with a command in the background can have a server there
-        let open = servers(of: listed.filter { transcripts.runningCommands($0) > 0 }.map(\.pid))
-        return listed.map { session in
+        return withWork(listed, from: transcripts, servers: servers(of:)).map { session in
             var session = session
-            let server = open[session.pid] ?? Servers()
-            session.isScheduled = transcripts.isScheduled(session)
-            // a server runs until it is stopped, so the session does not go on by itself for one
-            session.isRunningCommand = transcripts.runningCommands(session) > server.commands
-            session.ports = server.ports
-            session.runningAgents = transcripts.runningAgents(session)
-            session.failure = transcripts.failure(of: session)
-            // done with its turn, but going on by itself: at work, as it waits for nobody
-            if session.phase == .idle && Mark.of(session)?.goesOnByItself == true { session.phase = .busy }
             session.isSeen = seen[session.pid] == session.updated
             if case .orcaChat(let id) = places[session.pid]?.place { session = session.named(by: orcaChats.chat(id)) }
             return session

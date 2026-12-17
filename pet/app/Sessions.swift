@@ -61,6 +61,8 @@ struct Session: Equatable {
     /// A command it left running in the background (a build, a commit's hooks) is still at it,
     /// so it goes on by itself too: its end starts a turn.
     var isRunningCommand = false
+    /// Claude Code says a shell of its own is running in the background, whatever it runs.
+    var hasShell = false
     /// The ports the servers it left running in the background listen on, in order: a server
     /// runs until stopped, so it does not go on by itself for one.
     var ports: [Int] = []
@@ -257,6 +259,7 @@ private func readSession(at file: URL) -> Session? {
                    reason: phase == .blocked ? reason((fields["waitingFor"] ?? fields["needs"]) as? String ?? "") : "",
                    desktopID: fields["hostSessionId"] as? String ?? "",
                    updated: Date(timeIntervalSince1970: ms / 1000), botID: bot?.id ?? "",
+                   hasShell: status == "shell",
                    started: fields["procStart"] as? String ?? "",
                    startedAt: Date(timeIntervalSince1970: (fields["startedAt"] as? Double ?? 0) / 1000))
 }
@@ -288,6 +291,28 @@ func liveSessions(at now: Date = Date()) -> [Session] {
     }
     return sessions.sorted {
         ($0.phase == .blocked) == ($1.phase == .blocked) ? $0.updated > $1.updated : $0.phase == .blocked
+    }
+}
+
+/// The sessions, each with what its transcript and its processes tell of the work it left running and how its
+/// last turn ended; `servers` looks into those that may have one, as `servers(of:)` does. One that Claude Code
+/// says has a shell may, though its transcript tells of none: a server runs for days, and a transcript is
+/// first read only from near its end.
+func withWork(_ sessions: [Session], from transcripts: Transcripts,
+              servers: ([Int32]) -> [Int32: Servers]) -> [Session] {
+    let open = servers(sessions.filter { $0.hasShell || transcripts.runningCommands($0) > 0 }.map(\.pid))
+    return sessions.map { session in
+        var session = session
+        let server = open[session.pid] ?? Servers()
+        session.isScheduled = transcripts.isScheduled(session)
+        // a server runs until it is stopped, so the session does not go on by itself for one
+        session.isRunningCommand = transcripts.runningCommands(session) > server.commands
+        session.ports = server.ports
+        session.runningAgents = transcripts.runningAgents(session)
+        session.failure = transcripts.failure(of: session)
+        // done with its turn, but going on by itself: at work, as it waits for nobody
+        if session.phase == .idle && Mark.of(session)?.goesOnByItself == true { session.phase = .busy }
+        return session
     }
 }
 
