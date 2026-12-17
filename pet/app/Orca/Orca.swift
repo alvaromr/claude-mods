@@ -8,6 +8,10 @@ let orcaBundleID = "com.stablyai.orca"
 /// Where Orca is installed, if it is.
 func orcaApp() -> URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: orcaBundleID) }
 
+func isOrcaRunning() -> Bool {
+    !NSRunningApplication.runningApplications(withBundleIdentifier: orcaBundleID).isEmpty
+}
+
 /// The folder of Orca's scripts and drawings.
 func orcaAssets() -> URL? {
     orcaApp()?.appendingPathComponent("Contents/Resources/app.asar.unpacked/out/renderer/assets")
@@ -27,10 +31,13 @@ final class Orca: SessionHost {
 
     private static let iconsKey = "orcaIcons"
     private let chats: OrcaChats
-    private let icons = OrcaIcons()
+    /// The icon of the project a folder is in.
+    private let projectIcon: (String) -> NSImage?
     private let pictures = OrcaBotPictures()
 
-    init(chats: OrcaChats = OrcaChats()) { self.chats = chats }
+    init(chats: OrcaChats = OrcaChats(), icon: @escaping (String) -> NSImage? = OrcaIcons().icon(of:)) {
+        (self.chats, projectIcon) = (chats, icon)
+    }
 
     /// Orca as the one host where it is installed, and none where it is not: the pet then runs no command for
     /// it, reads no file of its, and tells of it nowhere.
@@ -93,13 +100,34 @@ final class Orca: SessionHost {
             bot.map { bot in
                 let picture = OrcaBotSetting.picture.isOn ? pictures.picture(of: bot) : nil
                 return Membership(team: Team(id: bot.id, name: bot.name, picture: picture, link: bot.link,
-                                             rules: OrcaBotSetting.rules), role: role)
+                                             rules: OrcaBotSetting.rules), role: role,
+                                  isMain: agent?.isHome == true)
             }
         }
+        let agent = chats.agent(place.id)
         if place.kind != Kind.terminal.rawValue,
            let bot = bot(in: session.cwd, entrypoint: session.entrypoint) { return membership(bot, .chat(place.id)) }
-        guard case .worker(let folder, let chat)? = chats.agent(place.id)?.bot else { return nil }
+        guard case .worker(let folder, let chat)? = agent?.bot else { return nil }
         return membership(orcaBot(in: folder), .agent(chat: chat))
+    }
+
+    /// The chats and workers of its bots that Orca's sidebar shows with no Claude Code of theirs running: those
+    /// Orca has closed, which it opens again, or of another agent. Not a chat of a bot with one alive whose own
+    /// id is not known, as it may be that one.
+    func kept(besides places: [HostedPlace]) -> [Session] {
+        guard OrcaBotSetting.closed.isOn else { return [] }
+        return chats.listed().compactMap { agent in
+            guard let bot = agent.bot, !places.contains(where: { $0.id == agent.id }) else { return nil }
+            let place = Orca.place(agent.id.hasPrefix("term_") ? .terminal : .chat, agent.id)
+            var session = Session(pid: 0, id: agent.id, name: agent.title, project: agent.project, cwd: agent.folder,
+                                  phase: agent.phase, reason: agent.phase == .blocked ? Text.reasonNeeded : "",
+                                  desktopID: "", updated: agent.updated, kept: place)
+            if case .chat = bot { session.entrypoint = "orca" }
+            session.team = team(of: session, at: place)
+            guard let team = session.team?.team, !hasLeft(session, at: place),
+                  session.isAgent || !places.contains(Orca.place(.bot, team.id)) else { return nil }
+            return session
+        }
     }
 
     var isAsking: Bool { chats.isAsking }
@@ -107,7 +135,11 @@ final class Orca: SessionHost {
 
     func projectIcon(of session: Session, at place: HostedPlace) -> NSImage? {
         guard place.kind != Kind.bot.rawValue, Settings.store.bool(forKey: Orca.iconsKey) else { return nil }
-        return icons.icon(of: session.cwd)
+        return projectIcon(session.cwd)
+    }
+
+    func agentIcon(of session: Session) -> NSImage? {
+        OrcaBotSetting.icons.isOn ? projectIcon(session.cwd) : nil
     }
 
     /// Orca's CLI switches to a terminal; a chat, which it does not take, is shown where Orca last said

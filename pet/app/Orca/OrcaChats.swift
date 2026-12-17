@@ -1,7 +1,7 @@
 // The agents Orca runs, in its chats and its terminals, as its list of workspaces tells them, and the bots
 // they are of.
 
-import Foundation
+import AppKit
 
 /// Orca exports ORCA_AGENT_SESSION_ID to every agent it runs as a chat, a worker's or a bot's, which
 /// has a tab of its own and no terminal: the id Orca gives that chat.
@@ -20,6 +20,15 @@ struct OrcaAgent: Equatable {
     let title: String
     let project: String
     var bot: OrcaBotRole?
+    /// The bot's main chat, its Home Chat.
+    var isHome = false
+    /// Its workspace's folder.
+    var folder = ""
+    /// What Orca says it does, for one the pet knows no process of; done where nothing runs it.
+    var phase = Phase.idle
+    var updated = Date(timeIntervalSince1970: 0)
+    /// Orca's sidebar shows it.
+    var isListed = true
 }
 
 /// What an agent is to a bot, whose own folder this is: a chat of its, or a worker that chat started, by the
@@ -44,7 +53,7 @@ func orcaAgents(in worktrees: [[String: Any]]) -> [String: OrcaAgent] {
         if worktree["botHome"] as? Bool == true {
             return chat == nil ? nil : (worktree["path"] as? String).map(OrcaBotRole.chat(folder:))
         }
-        guard var parent = agent["parentPaneKey"] as? String else { return nil }
+        guard var parent = parentPane(of: agent) else { return nil }
         // as many steps as there are agents, so one that came round to itself would end
         for _ in placed.indices {
             guard let above = byPane[parent] else { break }
@@ -53,7 +62,7 @@ func orcaAgents(in worktrees: [[String: Any]]) -> [String: OrcaAgent] {
                     .worker(folder: folder, chat: orcaAgentID(above.agent).map(\.id) ?? "")
                 }
             }
-            guard let next = above.agent["parentPaneKey"] as? String else { break }
+            guard let next = parentPane(of: above.agent) else { break }
             parent = next
         }
         // Orca keeps the workspace with a bot by the bot's name alone, which two may share
@@ -67,12 +76,37 @@ func orcaAgents(in worktrees: [[String: Any]]) -> [String: OrcaAgent] {
               let place = worktree["worktreeId"] as? String else { continue }
         // a folder's workspace, as a bot's, is of no repo, and its project is the workspace
         let project = worktree[place.hasPrefix("folder:") ? "displayName" : "repo"] as? String ?? ""
-        let title = ["displayName", "taskTitle", "conversationName"].lazy
-            .compactMap { agent[$0] as? String }.first { !$0.isEmpty }
-        agents[id] = OrcaAgent(id: id, worktree: place, title: title ?? "", project: project,
-                               bot: role(of: agent, in: worktree, chat: isChat ? id : nil))
+        let activity = agent["activity"] as? [String: Any] ?? [:]
+        let bot = role(of: agent, in: worktree, chat: isChat ? id : nil)
+        var isBotChat = false
+        if case .chat? = bot { isBotChat = true }
+        let names = ["displayName", "taskTitle", "conversationName"].map { agent[$0] as? String }
+        // a bot's chats all go by the bot's name, but for what the sidebar calls each
+        let title = ((isBotChat ? [activity["title"] as? String] : []) + names).lazy
+            .compactMap { $0 }.first { !$0.isEmpty } ?? ""
+        let isHome = isBotChat && title == "Home"
+        let isRun = agent["structuredHostOwned"] as? Bool == true || agent["hasLivePty"] as? Bool == true
+        agents[id] = OrcaAgent(
+            id: id, worktree: place, title: isHome ? Text.botHomeChat : title, project: project, bot: bot,
+            isHome: isHome, folder: worktree["path"] as? String ?? "", phase: isRun ? phase(of: agent) : .idle,
+            updated: Date(timeIntervalSince1970: (agent["stateStartedAt"] as? Double ?? 0) / 1000),
+            isListed: activity["listed"] as? Bool ?? true)
     }
     return agents
+}
+
+/// The agent that started this one: its parent or, for one whose process has ended, the one the sidebar keeps it
+/// under.
+private func parentPane(of agent: [String: Any]) -> String? {
+    agent["parentPaneKey"] as? String ?? (agent["activity"] as? [String: Any])?["childOf"] as? String
+}
+
+private func phase(of agent: [String: Any]) -> Phase {
+    switch agent["state"] as? String {
+    case "working": return .busy
+    case "blocked", "waiting": return .blocked
+    default: return .idle
+    }
 }
 
 /// The id of the chat or the handle of the terminal the agent is in, as its address says; nil for one in none.
@@ -101,32 +135,45 @@ extension Session {
 final class OrcaChats {
     private var agents: [String: OrcaAgent] = [:]
     private var askedOf: Set<String> = []
+    /// Those it listed the last time.
+    private var last: [OrcaAgent] = []
     private var asked = Date.distantPast
     private(set) var isAsking = false
     private let ask: () -> [[String: Any]]?
+    private let isRunning: () -> Bool
 
     /// `ask` has Orca tell its workspaces, nil when it does not answer.
-    init(ask: @escaping () -> [[String: Any]]? = {
-        askOrca(["worktree", "ps"])?["worktrees"] as? [[String: Any]]
-    }) { self.ask = ask }
+    init(ask: @escaping () -> [[String: Any]]? = { askOrca(["worktree", "ps"])?["worktrees"] as? [[String: Any]] },
+         isRunning: @escaping () -> Bool = isOrcaRunning) { (self.ask, self.isRunning) = (ask, isRunning) }
 
     /// The agent by that id, if Orca lists it.
     func agent(_ id: String) -> OrcaAgent? {
-        let isNew = agents[id] == nil && !askedOf.contains(id)
-        if !isAsking, isNew || Date().timeIntervalSince(asked) > 10 {
-            askedOf.insert(id)
-            asked = Date()
-            isAsking = true
-            DispatchQueue.global(qos: .utility).async { [self] in
-                // nil when Orca does not answer: what it said before still holds
-                let told = ask().map(orcaAgents(in:))
-                DispatchQueue.main.async { [self] in
-                    isAsking = false
-                    agents.merge(told ?? [:]) { $1 }
-                }
+        // a new one met while Orca is being asked is asked of once it has answered
+        refresh(isDue: !isAsking && agents[id] == nil && askedOf.insert(id).inserted)
+        return agents[id]
+    }
+
+    /// Every agent its sidebar shows now, the latest first; none while Orca is closed, which is not asked then.
+    func listed() -> [OrcaAgent] {
+        guard isRunning() else { return [] }
+        refresh(isDue: false)
+        return last
+    }
+
+    private func refresh(isDue: Bool) {
+        guard !isAsking, isDue || Date().timeIntervalSince(asked) > 10 else { return }
+        asked = Date()
+        isAsking = true
+        DispatchQueue.global(qos: .utility).async { [self] in
+            // nil when Orca does not answer: what it said before still holds
+            let told = ask().map(orcaAgents(in:))
+            DispatchQueue.main.async { [self] in
+                isAsking = false
+                guard let told else { return }
+                agents.merge(told) { $1 }
+                last = told.values.filter(\.isListed).sorted { ($0.updated, $0.id) > ($1.updated, $1.id) }
             }
         }
-        return agents[id]
     }
 }
 

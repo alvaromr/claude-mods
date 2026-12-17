@@ -4,15 +4,15 @@ import AppKit
 
 private let picture = NSImage(size: NSSize(width: 1, height: 1))
 
-private func team(_ id: String = "t", _ change: (inout TeamRules) -> Void = { _ in }) -> Team {
+func team(_ id: String = "t", _ change: (inout TeamRules) -> Void = { _ in }) -> Team {
     var rules = TeamRules()
     change(&rules)
     return Team(id: id, name: "Nemo", picture: picture, link: URL(string: "host://\(id)"), rules: rules)
 }
 
 /// A session of the team, with a pid and an id of its own.
-private func member(_ pid: Int32, _ team: Team, _ role: Membership.Role, _ phase: Phase = .idle,
-                    minutesAgo: Double = 0, reason: String = "") -> Session {
+func member(_ pid: Int32, _ team: Team, _ role: Membership.Role, _ phase: Phase = .idle, minutesAgo: Double = 0,
+            reason: String = "") -> Session {
     Session(pid: pid, id: "s\(pid)", name: "name \(pid)", project: "project \(pid)", phase: phase, reason: reason,
             desktopID: "", updated: now.addingTimeInterval(-minutesAgo * 60),
             team: Membership(team: team, role: role))
@@ -24,17 +24,18 @@ private func alone(_ pid: Int32, _ phase: Phase = .idle) -> Session {
 }
 
 /// The rows the bubble has for the sessions, each session's place being a window of some app.
-private func rows(_ sessions: [Session], folded: Set<String> = []) -> [Row] {
+func rows(_ sessions: [Session], folded: Set<String> = []) -> [Row] {
     folded.forEach(Settings.toggleFold(of:))
     defer { folded.forEach(Settings.toggleFold(of:)) }
     return entries(of: sessions).flatMap { entry -> [Row] in
         guard case .team(let team, let members) = entry else { return [] }
-        return teamRows(of: team, members, at: now, place: { _ in .app(0) }, message: { $0.name })
+        let look = RowLook(place: { _ in .app(0) }, message: { $0.name }, icon: { _ in picture })
+        return teamRows(of: team, members, at: now, look: look)
     }
 }
 
 /// What each row says: the team's heading and its detail, or a member by its pid and how deep it is.
-private func told(_ rows: [Row]) -> [String] {
+func told(_ rows: [Row]) -> [String] {
     rows.map { row in
         switch row {
         case .team(let row): return "\(row.team.name): \(row.detail)"
@@ -107,13 +108,15 @@ func teamEntryTests() {
         expect(Entry.session(alone(2)).group(at: now), .waiting)
     }
 
-    test("a team with one chat shows its agents right under it") {
-        let nemo = team()
-        let sessions = supervising([
-            member(1, nemo, .chat("c")), member(2, nemo, .agent(chat: "c"), .busy),
-            member(3, nemo, .agent(chat: "gone")),
-        ])
-        let shown = rows(sessions)
+    test("a team with one chat shows it and its agents under it, or the agents alone where the rules say so") {
+        func sessions(_ team: Team) -> [Session] {
+            supervising([
+                member(1, team, .chat("c")), member(2, team, .agent(chat: "c"), .busy),
+                member(3, team, .agent(chat: "gone")),
+            ])
+        }
+        expect(told(rows(sessions(team()))), ["Nemo: 1 trabajando", "1 3", "1 1", "2 2 last"])
+        let shown = rows(sessions(team { $0.listsSoleChat = false }))
         expect(told(shown), ["Nemo: supervisa a 1 agente", "1 2", "1 3 last"])
         guard case .team(let heading) = shown[0] else { return expect(true, false, "a heading") }
         expect(heading.chat?.pid, 1)
@@ -129,12 +132,11 @@ func teamEntryTests() {
             member(1, nemo, .chat("a"), minutesAgo: 3), member(2, nemo, .chat("b"), minutesAgo: 50),
             member(3, nemo, .agent(chat: "b")), member(4, nemo, .agent(chat: "a")), member(5, nemo, .agent(chat: "")),
         ])
-        expect(told(shown), ["Nemo: te espera · hace 3 min", "1 5", "1 1", "2 4", "1 2", "2 3 last"])
+        expect(told(shown), ["Nemo: 1 te espera", "1 5", "1 1", "2 4", "1 2", "2 3 last"])
         expect(shown[0].session, nil, "the heading is no one session:")
         expect(shown[0].isPressable, true, "and opens the team:")
         expect(rows([member(1, nemo, .agent(chat: "c"), .busy)]).first?.session, nil, "a team with no chat open:")
     }
-
 }
 
 private let tab = TeamTab(title: "Teams", empty: "none")
@@ -240,16 +242,19 @@ func teamHeadingTests() {
         expect(folded([chat, done]), ["Nemo: te espera · 1 agente · hace 2 min"])
         expect(folded([chat, stuck, done]), ["Nemo: te espera · 2 agentes · 1 te necesita · hace 2 min"])
         expect(folded([busy, done]), ["Nemo: 2 agentes · 1 trabajando"], "with no chat open:")
-        guard case .team(let sole)? = rows([chat], folded: ["t"]).first else { return expect(true, false, "a heading") }
+        expect(folded([chat, member(5, nemo, .chat("d"), minutesAgo: 9)]), ["Nemo: te espera · hace 2 min"],
+               "with no agent:")
+        let bare = member(1, team { $0.listsSoleChat = false }, .chat("c"))
+        guard case .team(let sole)? = rows([bare], folded: ["t"]).first else { return expect(true, false, "a heading") }
         expect(sole.isFolded, nil)
         expect(sole.marked.flatMap(Mark.of), nil)
         guard case .team(let row)? = rows([chat, stuck], folded: ["t"]).first else { return }
         expect(row.marked.flatMap(Mark.of), .blocked, "an agent out of sight that needs the person is marked:")
     }
 
-    test("a team's heading says how its most pressing chat is") {
-        let nemo = team()
-        func detail(_ sessions: Session...) -> String { told(rows(sessions))[0] }
+    test("a team's heading with no chat under it says how its most pressing chat is") {
+        let nemo = team { $0.listsSoleChat = false }
+        func detail(_ sessions: Session...) -> String { told(rows(sessions, folded: ["t"]))[0] }
         let stuck = member(1, nemo, .chat("a"), .blocked, minutesAgo: 1, reason: "aprobar Bash")
         expect(detail(member(2, nemo, .chat("b")), stuck), "Nemo: aprobar Bash · hace 1 min")
         expect(detail(member(1, nemo, .chat("a"), .busy, minutesAgo: 1)), "Nemo: trabajando · hace 1 min")
@@ -270,7 +275,13 @@ func teamRowTests() {
         var failed = member(1, nemo, agent)
         failed.failure = "Rate limited"
         expect(dot(failed), .needsYou)
-        expect([Dot.working, .done, .needsYou].map(\.color), [.systemOrange, .systemGreen, .systemRed])
+        var alone = member(1, nemo, agent, .busy)
+        alone.isOnItsOwn = true
+        expect(dot(alone), .background, "done with its turn, with a command still running:")
+        expect([Dot.working, .background, .done, .needsYou, .closed].map(\.color),
+               [.systemOrange, .systemYellow, .systemGreen, .systemRed, .tertiaryLabelColor])
+        expect([Dot.working, .background, .done, .needsYou, .closed].map(\.label),
+               ["trabajando", "trabajando", "terminado", "te necesita", "cerrado"])
     }
 
     test("the teams folded are remembered, and resetting Ajustes leaves them so") {
@@ -287,7 +298,7 @@ func teamRowTests() {
     test("a row says in words what its dot and its picture show") {
         let nemo = team(), agent = member(2, nemo, .agent(chat: "c"), .busy)
         let shown = rows([member(1, nemo, .chat("c")), agent])
-        expect(RowView(shown[1], isFirst: false).accessibilityLabel(), "name 2, trabajando, project 2 · ahora")
+        expect(RowView(shown[2], isFirst: false).accessibilityLabel(), "name 2, trabajando, project 2 · ahora")
         Settings.store.set(Headline.project.rawValue, forKey: "headline")
         let chats = rows([member(1, nemo, .chat("c")), member(3, nemo, .chat("d")), agent])
         expect(chats.dropFirst().map { RowView($0, isFirst: false).accessibilityLabel() },
@@ -332,8 +343,9 @@ func teamDrawingTests() {
         expect(action?.name, "Plegar Nemo")
         expect(action?.handler?(), true)
         expect(Settings.foldedTeams, [])
-        expect(RowView(rows([sessions[0]])[0], isFirst: true).accessibilityCustomActions()?.count ?? 0, 0)
-        expect(RowView(rows([sessions[0]])[0], isFirst: true).subviews.isEmpty, true, "nothing to fold:")
+        let bare = rows([member(1, team { $0.listsSoleChat = false }, .chat("c"))])[0]
+        expect(RowView(bare, isFirst: true).accessibilityCustomActions()?.count ?? 0, 0)
+        expect(RowView(bare, isFirst: true).subviews.isEmpty, true, "nothing to fold:")
     }
 }
 

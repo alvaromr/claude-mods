@@ -127,9 +127,33 @@
   },
   {
     "file": "app/Sessions.swift",
-    "from": "case .idle where isSeen || tellsItsChat:",
-    "to": "case .idle where tellsItsChat:",
+    "from": "case .idle where isSeen || isClosed || tellsItsChat:",
+    "to": "case .idle where isClosed || tellsItsChat:",
     "why": "an idle session the person has seen waits no more"
+  },
+  {
+    "file": "app/Sessions.swift",
+    "from": "case .idle where isSeen || isClosed || tellsItsChat:",
+    "to": "case .idle where isSeen || tellsItsChat:",
+    "why": "a chat its host keeps with no process calls nobody"
+  },
+  {
+    "file": "app/Sessions.swift",
+    "from": "session.isOnItsOwn = session.phase == .idle && Mark",
+    "to": "session.isOnItsOwn = Mark",
+    "why": "a session in its turn is not told as one that goes on by itself"
+  },
+  {
+    "file": "app/Processes.swift",
+    "from": "    guard session.pid > 0 else { return false }\n",
+    "to": "",
+    "why": "a session with no process is never ended, as a signal to the pid 0 would end the pet"
+  },
+  {
+    "file": "app/Rows.swift",
+    "from": "if let session = row.session, session.kept == nil {",
+    "to": "if row.session != nil {",
+    "why": "a chat with no process has no session to close"
   },
   {
     "file": "app/Sessions.swift",
@@ -469,9 +493,69 @@
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "guard var parent = agent[\"parentPaneKey\"] as? String else { return nil }",
-    "to": "var parent = agent[\"parentPaneKey\"] as? String ?? \"\"",
+    "from": "guard var parent = parentPane(of: agent) else { return nil }",
+    "to": "var parent = parentPane(of: agent) ?? \"\"",
     "why": "the person's own session in a bot's workspace is of no bot"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "agent[\"parentPaneKey\"] as? String ?? (agent[\"activity\"] as? [String: Any])?[\"childOf\"] as? String",
+    "to": "agent[\"parentPaneKey\"] as? String",
+    "why": "a worker whose process has ended stays under the chat that started it"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "(isBotChat ? [activity[\"title\"] as? String] : []) + names",
+    "to": "names",
+    "why": "a bot's chats are told apart by what the sidebar calls each"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "phase: isRun ? phase(of: agent) : .idle",
+    "to": "phase: phase(of: agent)",
+    "why": "an agent that nothing runs is not at work, whatever Orca last said of it"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "        guard isRunning() else { return [] }\n",
+    "to": "",
+    "why": "while Orca is closed the pet asks it nothing and shows nothing it keeps"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "told.values.filter(\\.isListed)",
+    "to": "told.values",
+    "why": "a chat Orca's sidebar hides is left out"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "!places.contains(where: { $0.id == agent.id })",
+    "to": "true",
+    "why": "a chat alive is not listed again as one with no process"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "!hasLeft(session, at: place),",
+    "to": "true,",
+    "why": "a worker whose folder is gone is not kept"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "session.isAgent || !places.contains(Orca.place(.bot, team.id))",
+    "to": "true",
+    "why": "a bot's chat alive with no id told is not listed twice"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "guard OrcaBotSetting.closed.isOn else { return [] }",
+    "to": "",
+    "why": "the chats with no process hide as Ajustes ask for it"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "OrcaBotSetting.icons.isOn ? projectIcon(session.cwd) : nil",
+    "to": "projectIcon(session.cwd)",
+    "why": "an agent's project's icon hides as Ajustes ask for it"
   },
   {
     "file": "app/Orca/OrcaChats.swift",
@@ -487,13 +571,13 @@
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "agents.merge(told ?? [:]) { $1 }",
-    "to": "agents = told ?? agents",
+    "from": "agents.merge(told) { $1 }",
+    "to": "agents = told",
     "why": "a worker Orca lists no more stays its bot's, so it does not call the person as it goes"
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "agents[id] == nil && !askedOf.contains(id)",
+    "from": "!isAsking && agents[id] == nil && askedOf.insert(id).inserted",
     "to": "false",
     "why": "Orca is asked at once of an agent it has not told of"
   },
@@ -559,9 +643,45 @@
   },
   {
     "file": "app/Teams.swift",
-    "from": "agents.filter { agent in !chats.contains(where: agent.isAgent(of:)) }.map { ($0, 1) }\n            + ",
+    "from": "(main == nil ? strays.map { ($0, 1) } : []) + ",
     "to": "",
-    "why": "an agent whose chat is closed still shows"
+    "why": "an agent whose chat is closed still shows with no main chat"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "(chat == main ? strays : [])",
+    "to": "[]",
+    "why": "an agent whose chat is closed goes under the main one"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "chats.filter { $0 == main } + chats.filter { $0 != main }",
+    "to": "chats",
+    "why": "a team's main chat comes first"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "sole != nil && team.rules.listsSoleChat",
+    "to": "sole != nil",
+    "why": "a team's only chat has no line where Ajustes ask for none"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "$0.isAgent(of: session) && !$0.isClosed",
+    "to": "$0.isAgent(of: session)",
+    "why": "a chat does not supervise an agent that is closed"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "$0.phase == .busy && $0.supervised == 0",
+    "to": "$0.phase == .busy",
+    "why": "a team's heading does not count the chat that supervises as one more at work"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "session.isOnItsOwn ? .background : .working",
+    "to": ".working",
+    "why": "an agent at work only by a command it left has a mark of its own"
   },
   {
     "file": "app/Teams.swift",

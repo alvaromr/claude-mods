@@ -53,12 +53,17 @@ protocol SessionHost: AnyObject {
     func named(_ session: Session, at place: HostedPlace) -> Session
     /// The team the app keeps the session in, and what it is there; nil for one in none.
     func team(of session: Session, at place: HostedPlace) -> Membership?
+    /// The sessions of its teams that the pet knows no process of, as their host keeps them: named, in their
+    /// team and with `kept` set. `places` are those of the sessions alive.
+    func kept(besides places: [HostedPlace]) -> [Session]
     /// Whether it is still finding out what it was first asked of a session.
     var isAsking: Bool { get }
     /// The folders whose sessions open the pet as they start, though they are in no terminal.
     var openingFolders: [String] { get }
     /// The icon the app gives the session's project, when its settings ask for it.
     func projectIcon(of session: Session, at place: HostedPlace) -> NSImage?
+    /// The same, for the line of an agent under its team.
+    func agentIcon(of session: Session) -> NSImage?
     /// What takes the person to the place; nil when the app does not know it.
     func opening(_ session: Session, at place: HostedPlace) -> Opening?
     /// Whether the person has every one of the places in front of them now.

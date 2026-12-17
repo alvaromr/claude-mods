@@ -3,9 +3,23 @@
 import AppKit
 
 extension Controller {
+    /// Where the session lives, as far as is known yet.
+    func knownPlace(of session: Session) -> Place {
+        session.kept.map(Place.hosted) ?? places[session.pid]?.place ?? .nowhere
+    }
+
+    /// Whether the person already has every one of those sessions in front of them, so the bubble
+    /// has nothing to tell them. Known of a place in a host alone: of another app's window, only
+    /// that it is at the front, not which of its tabs.
+    func isInFront(_ pids: [Int32]) -> Bool {
+        let hosted = pids.compactMap { places[$0]?.place.hosted }
+        guard let host = hosted.first?.app, hosted.count == pids.count else { return false }
+        return host.isShowing(hosted)
+    }
+
     /// Takes the person to the session, wherever it lives.
     func open(_ session: Session) {
-        switch places[session.pid]?.place ?? .nowhere {
+        switch knownPlace(of: session) {
         case .hosted(let place):
             guard show(session, at: place) else { return refuse(session) }
         case .desktop(let id):
@@ -77,6 +91,8 @@ extension Controller {
     /// The session's place did not take the person there, as a tab closed under it or its host
     /// restarting: the row dims until the next look finds where it lives again.
     private func refuse(_ session: Session) {
+        // a chat with no process may have no tab either: its team is as near as the host takes the person
+        if session.kept != nil { return session.team.map { open($0.team) } ?? NSSound.beep() }
         places[session.pid] = nil
         render()
     }

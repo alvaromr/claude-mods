@@ -21,6 +21,8 @@ struct TeamRules: Equatable {
     var hasOwnTab = true
     /// Its sessions go together under its name; each goes by itself otherwise.
     var isGrouped = true
+    /// A team with one chat alone has a line for it too, and not only for its agents.
+    var listsSoleChat = true
     /// An agent's own row has the team's picture.
     var marksAgents = true
     /// A chat done with its turn is at work while an agent of its own is.
@@ -40,6 +42,8 @@ struct Membership: Equatable {
 
     let team: Team
     let role: Role
+    /// The chat the team always has, which goes before the others.
+    var isMain = false
 }
 
 extension Session {
@@ -72,6 +76,7 @@ extension Session {
     /// How a team's session is, as the teams' tab does not say it.
     func briefState(at now: Date) -> String {
         if phase == .blocked { return Text.reasonNeeded }
+        if isClosed { return isAgent ? Text.closed : Text.inactive }
         if tellsItsChat { return Text.done }
         switch group(at: now) {
         case .working: return Text.atWork
@@ -98,7 +103,7 @@ extension Session {
 func supervising(_ sessions: [Session]) -> [Session] {
     sessions.map { session in
         guard session.team?.team.rules.chatWorksWithAgents == true else { return session }
-        let agents = sessions.filter { $0.isAgent(of: session) }
+        let agents = sessions.filter { $0.isAgent(of: session) && !$0.isClosed }
         guard agents.contains(where: { $0.phase == .busy }) else { return session }
         var session = session
         session.supervised = agents.count
@@ -204,11 +209,21 @@ struct TeamRow: Equatable {
     let message: String
 }
 
-/// A session under its team's heading: an agent, or a chat of a team with several.
+/// What the bubble finds out of each session for its row: where it lives, its last message, and the icon of an
+/// agent's project.
+struct RowLook {
+    let place: (Session) -> Place
+    let message: (Session) -> String
+    let icon: (Session) -> NSImage?
+}
+
+/// A session under its team's heading: an agent or a chat.
 struct MemberRow: Equatable {
     let session: Session
     let ago: String
     let place: Place
+    /// An agent's project's, at the end of its line; nil for a chat, whose project is its team.
+    let icon: NSImage?
     /// 1 right under the heading, 2 under one of its chats.
     let depth: Int
     /// The last of its team, which leaves room before the next row.
@@ -217,56 +232,84 @@ struct MemberRow: Equatable {
 
 /// How an agent is, as its line's dot tells it.
 enum Dot {
-    case working, done, needsYou
+    /// `background` is at work only by what goes on by itself, as a command it left running.
+    case working, background, done, needsYou, closed
 
     init(of session: Session) {
-        self = session.phase == .busy ? .working
+        self = session.isClosed ? .closed : session.phase == .busy ? session.isOnItsOwn ? .background : .working
             : session.phase == .blocked || !session.failure.isEmpty ? .needsYou : .done
     }
 
     var color: NSColor {
         switch self {
         case .working: return .systemOrange
+        case .background: return .systemYellow
         case .done: return .systemGreen
         case .needsYou: return .systemRed
+        case .closed: return .tertiaryLabelColor
         }
     }
+
+    /// A drawing in place of the dot.
+    var symbol: String? { self == .background ? "waveform.path.ecg" : nil }
 
     /// The same in words, for who does not see the color.
     var label: String {
         switch self {
-        case .working: return Text.atWork
+        case .working, .background: return Text.atWork
         case .done: return Text.done
         case .needsYou: return Text.reasonNeeded
+        case .closed: return Text.closed
         }
     }
 }
 
-/// The rows of a team: its heading and, unfolded, its agents under the chat that set them to work. The chats
-/// are told apart only when there are several, and an agent whose chat is closed goes right under the heading.
-func teamRows(of team: Team, _ members: [Session], at now: Date, place: (Session) -> Place,
-              message: (Session) -> String) -> [Row] {
+/// The rows of a team: its heading and, unfolded, its chats, each with the agents it set to work under it.
+func teamRows(of team: Team, _ members: [Session], at now: Date, look: RowLook) -> [Row] {
     let chats = members.filter { !$0.isAgent }, agents = members.filter(\.isAgent)
     let sole = chats.count == 1 ? chats[0] : nil
-    var under = agents.map { (session: $0, depth: 1) }
-    if chats.count > 1 {
-        let byChat = chats.map { chat in (chat, agents.filter { $0.isAgent(of: chat) }) }
-        under = agents.filter { agent in !chats.contains(where: agent.isAgent(of:)) }.map { ($0, 1) }
-            + byChat.flatMap { chat, agents in [(chat, 1)] + agents.map { ($0, 2) } }
-    }
+    let listsChats = chats.count > 1 || sole != nil && team.rules.listsSoleChat
+    let under = listsChats ? lines(of: chats, agents) : agents.map { (session: $0, depth: 1) }
     let isFolded = under.isEmpty ? nil : Settings.foldedTeams.contains(team.id)
     let chief = chiefChat(of: chats, at: now)
     let hidden = isFolded == true ? agents.first { $0.phase == .blocked } : nil
+    let detail = listsChats && isFolded == false ? tally(of: members, at: now)
+        : headingDetail(chief: chief, supervised: chats.reduce(0) { $0 + $1.supervised }, agents: agents,
+                        isFolded: isFolded == true, at: now)
     let heading = TeamRow(team: team, chat: sole, marked: chief?.phase == .blocked ? chief : hidden ?? chief,
-                          detail: headingDetail(chief: chief, supervised: chats.reduce(0) { $0 + $1.supervised },
-                                                agents: agents, isFolded: isFolded == true, at: now),
-                          ago: chief.map { ago($0.updated, from: now) } ?? "", isFolded: isFolded,
-                          place: (sole ?? members.first).map(place) ?? .nowhere, message: sole.map(message) ?? "")
+                          detail: detail, ago: chief.map { ago($0.updated, from: now) } ?? "", isFolded: isFolded,
+                          place: (sole ?? members.first).map(look.place) ?? .nowhere,
+                          message: sole.map(look.message) ?? "")
     guard isFolded == false else { return [.team(heading)] }
     return [.team(heading)] + under.enumerated().map { index, member in
-        .member(MemberRow(session: member.session, ago: ago(member.session.updated, from: now),
-                          place: place(member.session), depth: member.depth, isLast: index == under.count - 1))
+        let (session, depth) = member
+        return .member(MemberRow(session: session, ago: ago(session.updated, from: now), place: look.place(session),
+                                 icon: session.isAgent ? look.icon(session) : nil, depth: depth,
+                                 isLast: index == under.count - 1))
     }
+}
+
+/// The chats, the main one first, each with its agents under it. An agent whose chat is closed goes under the
+/// main one, or before them all where there is none.
+private func lines(of chats: [Session], _ agents: [Session]) -> [(session: Session, depth: Int)] {
+    let main = chats.first { $0.team?.isMain == true }
+    let strays = agents.filter { agent in !chats.contains(where: agent.isAgent(of:)) }
+    let ordered = chats.filter { $0 == main } + chats.filter { $0 != main }
+    return (main == nil ? strays.map { ($0, 1) } : []) + ordered.flatMap { chat in
+        [(chat, 1)] + (agents.filter { $0.isAgent(of: chat) } + (chat == main ? strays : [])).map { ($0, 2) }
+    }
+}
+
+/// How many of the team need the person, wait for them or are at work, for a heading whose chats say the rest.
+private func tally(of members: [Session], at now: Date) -> String {
+    let needing = members.filter { $0.phase == .blocked || $0.isAgent && Dot(of: $0) == .needsYou }
+    let waiting = members.filter { $0.group(at: now) == .waiting && !needing.contains($0) }
+    let working = members.filter { $0.phase == .busy && $0.supervised == 0 }
+    let parts = [
+        needing.isEmpty ? nil : Text.needing(needing.count), waiting.isEmpty ? nil : Text.waiting(waiting.count),
+        working.isEmpty ? nil : Text.working(working.count),
+    ].compactMap { $0 }
+    return parts.isEmpty ? Text.inactive : parts.joined(separator: " · ")
 }
 
 /// The chat that says how its team is: the first that is stopped on the person, or else waits for them, or is
@@ -282,10 +325,10 @@ private func headingDetail(chief: Session?, supervised: Int, agents: [Session], 
     var parts: [String] = []
     let isSupervising = chief?.phase == .busy && supervised > 0
     if let chief { parts = [isSupervising ? Text.supervises(supervised) : chief.state(at: now)] }
-    if chief == nil || isFolded && !isSupervising { parts.append(Text.agents(agents.count)) }
+    if chief == nil || isFolded && !isSupervising && !agents.isEmpty { parts.append(Text.agents(agents.count)) }
     if isFolded {
-        let dots = agents.map(Dot.init(of:))
-        let needing = dots.filter { $0 == .needsYou }.count, working = dots.filter { $0 == .working }.count
+        let needing = agents.filter { Dot(of: $0) == .needsYou }.count
+        let working = agents.filter { $0.phase == .busy }.count
         if needing > 0 { parts.append(Text.needing(needing)) }
         if working > 0 { parts.append(Text.working(working)) }
     }

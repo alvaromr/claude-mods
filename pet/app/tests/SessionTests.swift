@@ -65,6 +65,19 @@ func workTests() {
         expect(told.first.flatMap(Mark.of), .server)
         expect(told.first?.phase, .idle, "a server does not keep it at work:")
     }
+
+    test("a session done with its turn that goes on by itself is at work, told apart from one in its turn") {
+        write(["type": "user", "toolUseResult": ["id": "a", "humanSchedule": "Every 2 minutes", "recurring": true]],
+              to: ".claude/projects/project/alone.jsonl")
+        func told(_ phase: Phase) -> Session? {
+            let alone = Session(pid: 1, id: "alone", name: "", project: "", phase: phase, reason: "", desktopID: "",
+                                updated: now)
+            return withWork([alone], from: Transcripts()) { _ in [:] }.first
+        }
+        expect(told(.idle)?.phase, .busy)
+        expect(told(.idle)?.isOnItsOwn, true)
+        expect(told(.busy)?.isOnItsOwn, false)
+    }
 }
 
 func liveSessionTests() {

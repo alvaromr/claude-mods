@@ -28,6 +28,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var sessions: [Session] = []
     /// Every live session, those the bubble leaves out too, which keep their place.
     private var alive: [Session] = []
+    /// Those the hosts keep with no process.
+    private var kept: [Session] = []
     /// When each session the person has seen last changed, by its pid.
     private var seen: [Int32: Date] = [:]
     /// The phase each session was in at the last look.
@@ -171,14 +173,20 @@ final class Controller: NSObject, NSApplicationDelegate {
             session.team = host.team(of: session, at: place)
             return session
         }
+        // until it is known where each one alive lives, its host would seem to keep it with no process
+        if !alive.contains(where: { places[$0.pid] == nil }) {
+            let running = places.values.compactMap(\.place.hosted)
+            kept = hosts.flatMap { $0.kept(besides: running) }
+        }
         // a chat is at work with its agents, whether the bubble lists them or not
-        return supervising(told).filter(\.isListed)
+        return supervising(told + kept).filter(\.isListed)
     }
 
     /// What changed since the last look, nothing until the first is over.
     private func changesSinceLastLook() -> (events: [Event], calling: [Int32]) {
-        defer { was = Dictionary(sessions.map { ($0.pid, $0.phase) }) { first, _ in first } }
-        return hasRefreshed ? changes(to: sessions, from: was) : ([], [])
+        let running = sessions.filter { $0.kept == nil }
+        defer { was = Dictionary(running.map { ($0.pid, $0.phase) }) { first, _ in first } }
+        return hasRefreshed ? changes(to: running, from: was) : ([], [])
     }
 
     /// Looks for where each session lives, off the main thread, for those not found yet.
@@ -234,21 +242,21 @@ final class Controller: NSObject, NSApplicationDelegate {
         let now = Date()
         let tabs = tabs(at: now), shown = min(tab, tabs.count - 1), labels = tabs.map(\.label)
         let size = Settings.bubbleSize, headline = Settings.headline
-        func place(of session: Session) -> Place { places[session.pid]?.place ?? .nowhere }
-        func message(of session: Session) -> String { size == .large ? transcripts.message(of: session) : "" }
+        let look = RowLook(place: knownPlace(of:), message: { [transcripts] session in
+            size == .large && session.kept == nil ? transcripts.message(of: session) : ""
+        }, icon: { [unowned self] in knownPlace(of: $0).hosted?.app?.agentIcon(of: $0) })
         func icon(of session: Session) -> NSImage? {
             if let picture = session.picture { return picture }
-            guard headline == .project, let place = place(of: session).hosted else { return nil }
+            guard headline == .project, let place = knownPlace(of: session).hosted else { return nil }
             return place.app?.projectIcon(of: session, at: place)
         }
         var rows = tabs[shown].entries.flatMap { entry -> [Row] in
             switch entry {
             case .session(let session):
-                let row = Row.session(session, ago: ago(session.updated, from: now), place: place(of: session),
-                                      message: message(of: session), icon: icon(of: session))
+                let row = Row.session(session, ago: ago(session.updated, from: now), place: look.place(session),
+                                      message: look.message(session), icon: icon(of: session))
                 return [row]
-            case .team(let team, let members):
-                return teamRows(of: team, members, at: now, place: place(of:), message: message(of:))
+            case .team(let team, let members): return teamRows(of: team, members, at: now, look: look)
             }
         }
         if rows.isEmpty { rows = [.note(tabs[shown].empty)] }
@@ -384,14 +392,5 @@ extension Controller {
         bubbleView.point(from: side, at: side.isVertical ? around.midX - frame.minX : frame.maxY - around.midY)
         bubble.setFrame(frame, display: true)
         bubble.invalidateShadow()
-    }
-
-    /// Whether the person already has every one of those sessions in front of them, so the bubble
-    /// has nothing to tell them. Known of a place in a host alone: of another app's window, only
-    /// that it is at the front, not which of its tabs.
-    private func isInFront(_ pids: [Int32]) -> Bool {
-        let hosted = pids.compactMap { places[$0]?.place.hosted }
-        guard let host = hosted.first?.app, hosted.count == pids.count else { return false }
-        return host.isShowing(hosted)
     }
 }

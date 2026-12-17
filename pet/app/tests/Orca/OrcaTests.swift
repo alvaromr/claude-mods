@@ -12,6 +12,8 @@ func orcaSuite() {
     botTests()
     botRoleTests()
     botTeamTests()
+    botKeptTests()
+    botKeptAskingTests()
     orcaAskingTests()
     botPictureTests()
 }

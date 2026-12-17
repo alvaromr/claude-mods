@@ -53,7 +53,7 @@ func botRoleTests() {
 
 /// Orca as it tells these workspaces, once it has answered.
 private func answered(_ worktrees: [[String: Any]]) -> Orca {
-    let chats = OrcaChats { worktrees }, orca = Orca(chats: chats)
+    let chats = OrcaChats(ask: { worktrees }, isRunning: { true }), orca = Orca(chats: chats)
     _ = chats.agent("first")
     expect(orca.isAsking, true, "asked:")
     wait(for: orca)
@@ -96,7 +96,8 @@ func botTeamTests() {
         for key in keys { Settings.store.set(!Settings.store.bool(forKey: key), forKey: key) }
         let changed = orca.team(of: chat, at: Orca.place(.chat, "c1"))?.team
         expect(changed?.rules, TeamRules(showsChats: false, showsAgents: false, hasOwnTab: false, isGrouped: false,
-                                         marksAgents: false, chatWorksWithAgents: false, callsWhenAgentEnds: true))
+                                         listsSoleChat: false, marksAgents: false, chatWorksWithAgents: false,
+                                         callsWhenAgentEnds: true))
         expect(orca.teamTab?.title, nil, "no tab either:")
         expect(changed?.picture, nil)
         expect(orca.openingFolders, [home.appendingPathComponent(".orca/bots").path])
@@ -105,6 +106,112 @@ func botTeamTests() {
         expect(orca.teamTab?.title, "Bots")
     }
 
+}
+
+/// An agent as Orca's sidebar shows it: the title it gives it, the chat it puts it under, and since when.
+private func shown(_ agent: [String: Any], _ title: String = "", under chat: String? = nil,
+                   since: Double = 0, more: [String: Any] = [:]) -> [String: Any] {
+    let activity = ["title": title, "childOf": chat.map { "pane-\($0)" } as Any, "listed": true]
+    return agent.merging(["activity": activity, "stateStartedAt": since * 1000]) { $1 }.merging(more) { $1 }
+}
+
+/// A bot with two chats, a worker of one in a folder that is there, and a chat of the person's own beside it.
+private func worktreesKept() -> [[String: Any]] {
+    write(["id": "b-1", "name": "Nemo"], to: "bots/nemo/bot.json")
+    let shop = home.appendingPathComponent("shop")
+    try! FileManager.default.createDirectory(at: shop, withIntermediateDirectories: true)
+    let worker = shown(agent("w1", task: "Fix the cart"), "Fix it", under: "c1", since: 70)
+    let own = shown(agent("own"), "My own")
+    return [
+        home("Nemo", at: folder, shown(agent("old"), "Trip to the reef", since: 50),
+             shown(agent("c1"), "Home", since: 90)),
+        ["worktreeId": "r::/shop", "repo": "shop", "bot": "Nemo", "path": shop.path, "agents": [worker, own]],
+    ]
+}
+
+func botKeptTests() {
+    let worktrees = worktreesKept()
+
+    test("a bot's chats and workers with no process are kept as Orca lists them, its Home Chat by that name") {
+        let orca = answered(worktrees), all = orca.kept(besides: [])
+        expect(all.map(\.id), ["c1", "w1", "old"], "the latest first:")
+        expect(all.map(\.name), ["Home Chat", "Fix the cart", "Trip to the reef"])
+        expect(all.map(\.project), ["Nemo", "shop", "Nemo"])
+        expect(all.map(\.kept), [Orca.place(.chat, "c1"), Orca.place(.chat, "w1"), Orca.place(.chat, "old")])
+        expect(all.map { $0.team?.role }, [.chat("c1"), .agent(chat: "c1"), .chat("old")])
+        expect(all.map { $0.team?.isMain }, [true, false, false])
+        expect(all[0].updated, Date(timeIntervalSince1970: 90))
+        expect(orca.kept(besides: [Orca.place(.chat, "c1")]).map(\.id), ["w1", "old"], "one alive is not:")
+        expect(orca.kept(besides: [Orca.place(.bot, "b-1")]).map(\.id), ["w1"], "nor a chat alive with no id told:")
+        Settings.store.set(false, forKey: OrcaBotSetting.closed.rawValue)
+        expect(orca.kept(besides: []), [], "where Ajustes leave them out:")
+        Settings.store.removeObject(forKey: OrcaBotSetting.closed.rawValue)
+    }
+
+    test("a bot's agent the pet cannot follow is at work or stopped as Orca says, and one Orca hides is left out") {
+        func phases(_ more: [String: Any]) -> [Phase] {
+            answered([home("Nemo", at: folder, shown(agent("c1"), more: more))]).kept(besides: []).map(\.phase)
+        }
+        expect(phases(["state": "working", "structuredHostOwned": true]), [.busy])
+        expect(phases(["state": "blocked", "hasLivePty": true]), [.blocked])
+        expect(phases(["state": "waiting", "hasLivePty": true]), [.blocked])
+        expect(phases(["state": "done", "hasLivePty": true]), [.idle])
+        expect(phases(["state": "working"]), [.idle], "with nothing running it:")
+        expect(phases(["activity": ["listed": false]]), [])
+        let gone = ["worktreeId": "r::/x", "path": "/gone", "agents": [shown(agent("w"), under: "c1")]] as [String: Any]
+        expect(answered([home("Nemo", at: folder, agent("c1")), gone]).kept(besides: []).map(\.id), ["c1"],
+               "one whose folder is gone:")
+    }
+}
+
+func botKeptAskingTests() {
+    let worktrees = worktreesKept()
+
+    test("what Orca keeps is asked again every 10 s, dropped as it goes, and not asked while Orca is closed") {
+        var asked = 0, isRunning = false, told = worktrees
+        let chats = OrcaChats(ask: {
+            asked += 1
+            return told
+        }, isRunning: { isRunning })
+        let orca = Orca(chats: chats)
+        expect(orca.kept(besides: []), [])
+        expect(asked == 0 && !orca.isAsking, true, "Orca closed:")
+        isRunning = true
+        _ = orca.kept(besides: [])
+        wait(for: orca)
+        expect(orca.kept(besides: []).count, 3)
+        expect(asked, 1)
+        told = []
+        _ = chats.agent("new")
+        wait(for: orca)
+        expect(orca.kept(besides: []), [], "Orca lists them no more:")
+        told = worktrees
+        _ = chats.agent("newer")
+        wait(for: orca)
+        isRunning = false
+        expect(orca.kept(besides: []), [], "Orca closed again:")
+    }
+
+    test("a bot's agent has its project's icon while Ajustes ask for it, whatever they ask of the others") {
+        let icon = NSImage(size: NSSize(width: 1, height: 1))
+        var asked: [String] = []
+        let orca = Orca(icon: { cwd in
+            asked.append(cwd)
+            return icon
+        })
+        var agent = session(.idle)
+        agent.cwd = "/shop"
+        let place = Orca.place(.terminal, "term_1")
+        expect(orca.agentIcon(of: agent), icon)
+        expect(orca.projectIcon(of: agent, at: place), nil, "its project is highlighted with none:")
+        Settings.store.set(false, forKey: OrcaBotSetting.icons.rawValue)
+        expect(orca.agentIcon(of: agent), nil)
+        Settings.store.removeObject(forKey: OrcaBotSetting.icons.rawValue)
+        Settings.store.set(true, forKey: "orcaIcons")
+        expect(orca.projectIcon(of: agent, at: place), icon)
+        Settings.store.removeObject(forKey: "orcaIcons")
+        expect(asked, ["/shop", "/shop"])
+    }
 }
 
 func orcaAskingTests() {

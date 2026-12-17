@@ -79,13 +79,19 @@ struct Session: Equatable {
     var team: Membership?
     /// How many agents of its team it has open, while any of them is at work.
     var supervised = 0
+    /// Done with its turn, it is at work only by what goes on by itself.
+    var isOnItsOwn = false
+    /// Where its host keeps it, for one the pet knows no process of (see `SessionHost.kept`), whose pid is 0.
+    var kept: HostedPlace?
+    /// Its host keeps it, and nothing runs it.
+    var isClosed: Bool { kept != nil && phase == .idle }
 
     func group(at now: Date) -> Group {
         switch phase {
         case .busy: return .working
         // stuck until answered, however long ago that was
         case .blocked: return .waiting
-        case .idle where isSeen || tellsItsChat: return .inactive
+        case .idle where isSeen || isClosed || tellsItsChat: return .inactive
         case .idle: return now.timeIntervalSince(updated) < Settings.inactiveAfter ? .waiting : .inactive
         }
     }
@@ -315,7 +321,8 @@ func withWork(_ sessions: [Session], from transcripts: Transcripts,
         session.runningAgents = transcripts.runningAgents(session)
         session.failure = transcripts.failure(of: session)
         // done with its turn, but going on by itself: at work, as it waits for nobody
-        if session.phase == .idle && Mark.of(session)?.goesOnByItself == true { session.phase = .busy }
+        session.isOnItsOwn = session.phase == .idle && Mark.of(session)?.goesOnByItself == true
+        if session.isOnItsOwn { session.phase = .busy }
         return session
     }
 }

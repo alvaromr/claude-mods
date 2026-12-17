@@ -46,10 +46,12 @@ enum Text {
     static let done = "terminado"
     static let waitsForYou = "te espera"
     static let inactive = "en reposo"
+    static let closed = "cerrado"
     static func agents(_ n: Int) -> String { n == 1 ? "1 agente" : "\(n) agentes" }
     static func supervises(_ n: Int) -> String { "supervisa a \(agents(n))" }
     static func working(_ n: Int) -> String { "\(n) trabajando" }
     static func needing(_ n: Int) -> String { n == 1 ? "1 te necesita" : "\(n) te necesitan" }
+    static func waiting(_ n: Int) -> String { n == 1 ? "1 te espera" : "\(n) te esperan" }
     static func agentOf(_ team: String) -> String { "agente de \(team)" }
     static func fold(_ team: String) -> String { "Plegar \(team)" }
     static func unfold(_ team: String) -> String { "Desplegar \(team)" }

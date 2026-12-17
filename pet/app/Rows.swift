@@ -169,7 +169,7 @@ final class RowView: NSView {
         self.onSeen = onSeen
         self.onClose = onClose
         super.init(frame: .zero)
-        if row.session != nil {
+        if let session = row.session, session.kept == nil {
             let menu = NSMenu()
             if row.isDismissible {
                 menu.addItem(withTitle: Text.markSeen, action: #selector(markSeen), keyEquivalent: "").target = self

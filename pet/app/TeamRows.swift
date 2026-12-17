@@ -41,15 +41,33 @@ extension RowView {
         return (what, (what.isEmpty ? "" : " · ") + row.ago)
     }
 
-    /// An agent's dot, name and detail on one line, or a chat's name and detail in small type.
+    /// How an agent is, as a dot or what stands for it, or a chat's glyph: a house for the team's main one.
+    private func drawBullet(of row: MemberRow, at x: CGFloat) {
+        let dot = row.session.isAgent ? Dot(of: row.session) : nil
+        guard let symbol = dot.map(\.symbol) ?? (row.session.team?.isMain == true ? "house" : "bubble.left") else {
+            dot?.color.setFill()
+            return NSBezierPath(ovalIn: NSRect(x: x + 2, y: 7, width: 7, height: 7)).fill()
+        }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: dot == nil ? .regular : .bold)
+                .applying(.init(paletteColors: [dot?.color ?? .secondaryLabelColor])))
+        guard let image else { return }
+        // centred where a dot would be, beside the name
+        let middle = NSPoint(x: x + 5.5, y: dot == nil ? 9 : 10.5)
+        draw(image, in: NSRect(x: middle.x - image.size.width / 2, y: middle.y - image.size.height / 2,
+                               width: image.size.width, height: image.size.height))
+    }
+
+    /// An agent's dot, name, detail and project's icon on one line, or a chat's name and detail in small type.
     func draw(_ row: MemberRow, nameColor: NSColor) {
         let isAgent = row.session.isAgent
         let pictured = row.session.team?.team.picture != nil
-        var x = line.minX + (size == .compact || !pictured ? 22 : 36) + CGFloat(row.depth - 1) * 12
-        if isAgent {
-            Dot(of: row.session).color.setFill()
-            NSBezierPath(ovalIn: NSRect(x: x, y: 7, width: 7, height: 7)).fill()
-            x += 14
+        var line = line, x = line.minX + (size == .compact || !pictured ? 22 : 36) + CGFloat(row.depth - 1) * 12
+        drawBullet(of: row, at: x)
+        x += 16
+        if let icon = row.icon {
+            draw(icon, in: NSRect(x: line.maxX - 15, y: 4, width: 14, height: 14))
+            line.size.width -= 21
         }
         let font = isAgent ? nameFont : smallFont
         let name = name(of: row)
