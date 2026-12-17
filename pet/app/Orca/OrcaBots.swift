@@ -65,9 +65,8 @@ func orcaBot(in folder: String) -> OrcaBot? {
           id.range(of: #"^[A-Za-z0-9_-]{1,128}$"#, options: .regularExpression) != nil,
           let name = fields["name"] as? String, !name.isEmpty else { return nil }
     let color = fields["avatarColor"] as? String ?? ""
-    let isColor = color.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil
     return OrcaBot(id: id, name: name, folder: folder, avatar: fields["avatar"] as? String ?? "",
-                   color: isColor ? color : "", revision: fields["avatarRevision"] as? Int ?? 0)
+                   color: NSColor(hex: color) == nil ? "" : color, revision: fields["avatarRevision"] as? Int ?? 0)
 }
 
 /// One of Orca's mascots, whose drawing leaves what is behind it and its glow to the page, in the bot's color.
@@ -112,22 +111,8 @@ final class OrcaBotPictures {
     }
 
     private func initial(of bot: OrcaBot) -> NSImage {
-        let letter = bot.name.prefix(1).uppercased() as NSString
-        let color = Int(bot.color.dropFirst(), radix: 16).map { rgb in
-            NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 255) / 255,
-                    blue: CGFloat(rgb & 255) / 255, alpha: 1)
-        } ?? .systemGray
-        return NSImage(size: NSSize(width: 56, height: 56), flipped: false) { box in
-            color.setFill()
-            box.fill()
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 30, weight: .medium), .foregroundColor: NSColor.white,
-            ]
-            let size = letter.size(withAttributes: attributes)
-            letter.draw(at: NSPoint(x: box.midX - size.width / 2, y: box.midY - size.height / 2),
-                        withAttributes: attributes)
-            return true
-        }
+        textImage(bot.name.prefix(1).uppercased(), side: 56, font: .systemFont(ofSize: 30, weight: .medium),
+                  color: .white, tile: NSColor(hex: bot.color) ?? .systemGray)
     }
 
     /// The image filling a square with round corners, whatever its shape.

@@ -595,7 +595,7 @@
   },
   {
     "file": "app/Orca/OrcaBots.swift",
-    "from": "isColor ? color : \"\"",
+    "from": "NSColor(hex: color) == nil ? \"\" : color",
     "to": "color",
     "why": "a bot's color that is none does not get into a drawing"
   },

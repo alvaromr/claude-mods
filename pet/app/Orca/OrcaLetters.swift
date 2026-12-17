@@ -8,22 +8,9 @@ struct OrcaLetters: Equatable {
     let color: String
 
     func image() -> NSImage {
-        let color = Int(color.dropFirst(), radix: 16).map { rgb in
-            NSColor(srgbRed: CGFloat(rgb >> 16 & 255) / 255, green: CGFloat(rgb >> 8 & 255) / 255,
-                    blue: CGFloat(rgb & 255) / 255, alpha: 1)
-        } ?? .systemGray
-        let letters = text as NSString
-        return NSImage(size: NSSize(width: 28, height: 28), flipped: false) { box in
-            color.withAlphaComponent(0.25).setFill()
-            NSBezierPath(roundedRect: box, xRadius: 7, yRadius: 7).fill()
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: color,
-            ]
-            let size = letters.size(withAttributes: attributes)
-            letters.draw(at: NSPoint(x: box.midX - size.width / 2, y: box.midY - size.height / 2),
-                         withAttributes: attributes)
-            return true
-        }
+        let color = NSColor(hex: color) ?? .systemGray
+        return textImage(text, side: 28, font: .systemFont(ofSize: 15, weight: .bold), color: color,
+                         tile: color.withAlphaComponent(0.25), radius: 7)
     }
 }
 
@@ -36,8 +23,7 @@ private let plain = "#737373"
 /// order they were added, each takes letters that no other has and a color that none was given.
 func lettered(repos: [[String: Any]]) -> [String: OrcaLetters] {
     func color(of repo: [String: Any]) -> String? {
-        guard let color = repo["badgeColor"] as? String, color != plain,
-              color.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil else { return nil }
+        guard let color = repo["badgeColor"] as? String, color != plain, NSColor(hex: color) != nil else { return nil }
         return color
     }
     func own(_ repo: [String: Any]) -> String? {

@@ -89,24 +89,12 @@ final class OrcaIcons {
         let key = "\(type):\(what):\(color)"
         if let image = images[key] { return image }
         switch type {
-        case "emoji": images[key] = emojiImage(what)
+        case "emoji": images[key] = textImage(what, side: 14, font: .systemFont(ofSize: 12))
         case "letters": images[key] = OrcaLetters(text: what, color: color).image()
         case "image": URL(string: what).map { load(from: $0, src: what, key: key) }
         default: images[key] = lucide[what].flatMap { lucideImage($0, color: color) }
         }
         return images[key]
-    }
-
-    /// The emoji, centred in the square an icon of the bubble takes.
-    private func emojiImage(_ text: String) -> NSImage {
-        let emoji = text as NSString
-        return NSImage(size: NSSize(width: 14, height: 14), flipped: false) { box in
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12)]
-            let size = emoji.size(withAttributes: attributes)
-            emoji.draw(at: NSPoint(x: box.midX - size.width / 2, y: box.midY - size.height / 2),
-                       withAttributes: attributes)
-            return true
-        }
     }
 
     /// Reads the picture at once when it is in the address, or fetches it off the web.
