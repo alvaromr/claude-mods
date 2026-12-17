@@ -726,6 +726,12 @@
     "why": "an agent that ended says so, not that it rests"
   },
   {
+    "file": "app/Teams.swift",
+    "from": "return besidesColor ? \"checkmark\" : nil",
+    "to": "return nil",
+    "why": "an agent that ended is told by more than its color, for who asks for it"
+  },
+  {
     "file": "app/TeamRows.swift",
     "from": "hasOwnTab ? \"\\(briefState(at: now)) · \\(ago)\" : ago",
     "to": "ago",

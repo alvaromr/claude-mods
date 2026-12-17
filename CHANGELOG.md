@@ -10,9 +10,10 @@ entry names its mod.
 
 - `pet`: each of Orca's bots has its own row, with its picture, and under it its chats, its Home Chat first, each with
   the agents it set to work, as in Orca's sidebar. An agent has its project's icon and a dot: orange at work, green
-  ended, red when it needs you, gray closed, or a yellow wave when only a command it left is at work. The chats and
-  agents Orca lists with no process are there too, and call nobody. An arrow folds a bot to one row, and the pet
-  remembers it. A bot and its agents count as one session.
+  ended, red when it needs you, gray closed, or a yellow wave when only a command it left is at work; with macOS's
+  «Differentiate without color» on, each is a drawing of its own. The chats and agents Orca lists with no process are
+  there too, and call nobody. An arrow folds a bot to one row, and the pet remembers it. A bot and its agents count as
+  one session.
 - `pet`: Orca's bots and their agents have a tab of their own in the bubble, «Bots», those that wait for you first and
   each saying how it is, and are no longer in the other three. They still count on the pet and call you: a dot on the
   tab tells that one waits, red when it needs you, and the bubble opens there when nothing else does.

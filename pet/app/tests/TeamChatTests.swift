@@ -53,6 +53,14 @@ func keptTests() {
         expect(kept(nemo, .agent(chat: "c"), .blocked).group(at: now), .waiting)
     }
 
+    test("an agent's dot is told by its color, or by a drawing for who asks macOS for more than color") {
+        let dots: [Dot] = [.working, .background, .done, .needsYou, .closed]
+        expect(dots.map { $0.symbol(besidesColor: false) != nil }, [false, true, false, false, false])
+        let drawn = dots.compactMap { $0.symbol(besidesColor: true) }
+        expect(Set(drawn).count, 5, "one for each:")
+        expect(drawn.allSatisfy { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil }, true)
+    }
+
     test("a chat kept with no process supervises its agents at work, and counts none that is closed") {
         let nemo = team(), busy = member(2, nemo, .agent(chat: "c"), .busy)
         let told = supervising([kept(nemo, .chat("c")), busy, kept(nemo, .agent(chat: "c"))])

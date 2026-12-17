@@ -44,7 +44,9 @@ extension RowView {
     /// How an agent is, as a dot or what stands for it, or a chat's glyph: a house for the team's main one.
     private func drawBullet(of row: MemberRow, at x: CGFloat) {
         let dot = row.session.isAgent ? Dot(of: row.session) : nil
-        guard let symbol = dot.map(\.symbol) ?? (row.session.team?.isMain == true ? "house" : "bubble.left") else {
+        let besidesColor = NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor
+        guard let symbol = dot.map({ $0.symbol(besidesColor: besidesColor) })
+            ?? (row.session.team?.isMain == true ? "house" : "bubble.left") else {
             dot?.color.setFill()
             return NSBezierPath(ovalIn: NSRect(x: x + 2, y: 7, width: 7, height: 7)).fill()
         }

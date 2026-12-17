@@ -250,8 +250,16 @@ enum Dot {
         }
     }
 
-    /// A drawing in place of the dot.
-    var symbol: String? { self == .background ? "waveform.path.ecg" : nil }
+    /// A drawing in place of the dot: always for one, and for each where the color alone must not tell them apart.
+    func symbol(besidesColor: Bool) -> String? {
+        switch self {
+        case .background: return "waveform.path.ecg"
+        case .working: return besidesColor ? "play.fill" : nil
+        case .done: return besidesColor ? "checkmark" : nil
+        case .needsYou: return besidesColor ? "exclamationmark" : nil
+        case .closed: return besidesColor ? "xmark" : nil
+        }
+    }
 
     /// The same in words, for who does not see the color.
     var label: String {
