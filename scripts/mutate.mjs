@@ -136,11 +136,13 @@ const NATIVE_JOBS = 2
 export const workersOf = (jobs, mutants, isNative) =>
   Math.min(jobs, mutants.length, mutants.some(isNative) ? NATIVE_JOBS : Infinity)
 
-// How long the tests may run on one mutant: some twenty times the slowest
-// mod's plugin tests, four times the pet's native ones in the background. One
-// that never ends them, as an endless loop, is caught by this, not by waiting
-// forever. A change of it re-runs only the mutants it can flip (pending).
-const RUN_MS = 60_000
+// How long the tests may run on one mutant: some four times the pet's native
+// ones in the background, the slowest of all. It must stay well over what they
+// take on sound code, or a mutant no test holds would run out of it and count
+// as killed. One that never ends them, as an endless loop, is caught by this,
+// not by waiting forever. A change of it re-runs only the mutants it can flip
+// (pending).
+const RUN_MS = 360_000
 
 // Runs the mutants of `mod` at the places `picks` in its list; the places of those that ran out of time, or none
 // when any survived.
