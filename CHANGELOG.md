@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [pet 0.5.1] - 2026-12-17
+
 ### Fixed
 
 - `pet`: the usage limits at the bubble's foot stay current while only headless sessions spend them, such as `-p`
