@@ -4,7 +4,7 @@
 
 import AppKit
 
-hosts = [Orca()]
+hosts = Orca.ifInstalled()
 
 let controller = Controller()
 NSApplication.shared.delegate = controller

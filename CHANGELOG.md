@@ -6,6 +6,10 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Changed
+
+- `pet`: where Orca is not installed, Ajustes and Ayuda no longer tell of it, and the pet asks nothing for it.
+
 ### Fixed
 
 - `pet`: a session that left a server running long ago keeps its server mark after the pet starts again, where a long

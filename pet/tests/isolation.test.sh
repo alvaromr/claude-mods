@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 named=$(grep -rniI orca app hooks tests \
 	--exclude-dir=Orca --exclude=isolation.test.sh --exclude=mutants.json |
-	grep -vE '^app/main\.swift:[0-9]+:hosts = \[Orca\(\)\]$' |
+	grep -vE '^app/main\.swift:[0-9]+:hosts = Orca\.ifInstalled\(\)$' |
 	grep -vE '^app/tests/main\.swift:[0-9]+:(hosts = \[Orca\(\)\]|orcaSuite\(\))$' || true)
 
 if [ -n "$named" ]; then

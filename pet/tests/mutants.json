@@ -414,6 +414,12 @@
     "why": "a host's places are in Ayuda while it is registered"
   },
   {
+    "file": "app/Orca/Orca.swift",
+    "from": "{ app == nil ? [] : [Orca()] }",
+    "to": "{ [Orca()] }",
+    "why": "the pet tells of Orca only where it is installed"
+  },
+  {
     "file": "app/Orca/OrcaChats.swift",
     "from": "ORCA_AGENT_SESSION_ID=[A-Za-z0-9_-]",
     "to": "ORCA_AGENT_SESSION_ID=[A-Za-z0-9_./-]",

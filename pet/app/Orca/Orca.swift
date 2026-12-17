@@ -24,6 +24,10 @@ final class Orca: SessionHost {
     private let chats = OrcaChats()
     private let icons = OrcaIcons()
 
+    /// Orca as the one host where it is installed, and none where it is not: the pet then runs no command for
+    /// it, reads no file of its, and tells of it nowhere.
+    static func ifInstalled(at app: URL? = orcaApp()) -> [any SessionHost] { app == nil ? [] : [Orca()] }
+
     static func place(_ kind: Kind, _ id: String) -> HostedPlace {
         HostedPlace(host: Text.orca, kind: kind.rawValue, id: id)
     }

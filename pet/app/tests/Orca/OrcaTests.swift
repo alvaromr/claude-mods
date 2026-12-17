@@ -19,7 +19,7 @@ private func texts(in view: NSView) -> [String] {
 }
 
 func orcaWindowTests() {
-    test("Ajustes and Ayuda tell of Orca while it is a host, and name it nowhere when it is not") {
+    test("Ajustes and Ayuda tell of Orca where it is installed, and name it nowhere where it is not") {
         func told() -> [String] {
             [makeSettingsWindow(target: Controller()), makeHelpWindow()].flatMap { texts(in: $0.contentView!) }
         }
@@ -32,7 +32,8 @@ func orcaWindowTests() {
         }
         expect(Settings.defaults["orcaIcons"] as? Bool, false)
         let registered = hosts
-        hosts = []
+        expect(Orca.ifInstalled(at: URL(fileURLWithPath: "/Applications/Orca.app")).map(\.name), ["Orca"])
+        hosts = Orca.ifInstalled(at: nil)
         defer { hosts = registered }
         let without = told()
         expect(without.filter { $0.localizedCaseInsensitiveContains("orca") }, [])
