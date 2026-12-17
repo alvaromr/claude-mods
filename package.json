@@ -1,7 +1,7 @@
 {
   "name": "claude-mods",
   "private": true,
-  "packageManager": "pnpm@12.20.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "check": "sh scripts/check.sh && sh scripts/check.test.sh",
     "fix": "prettier --write . && eslint --fix . && pnpm check",
@@ -11,9 +11,9 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "eslint": "10.15.0",
-    "prettier": "3.10.1",
+    "eslint": "10.17.0",
+    "prettier": "3.10.2",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.73.0"
+    "typescript-eslint": "8.75.0"
   }
 }
