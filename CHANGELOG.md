@@ -6,6 +6,11 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Fixed
+
+- `bar-context`, `bar-limits`: in the desktop app, ⚙ on a screen that places no panes says so in a toast, where it
+  did nothing and left the settings open but unseen, so the next press closed them.
+
 ## [pet 0.6.0] - 2026-12-17
 
 ### Added

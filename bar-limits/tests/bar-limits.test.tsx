@@ -71,6 +71,8 @@ const stage = (on: On, isResumed = false, broken: 'unreadable' | 'unwritable' | 
     isStateDown: broken === 'state',
     /** The times the footer was asked to be drawn again. */
     invalidations: 0,
+    /** Why the surface places no panes, as a screen of the desktop app answers; null where it places them. */
+    unplaced: null as string | null,
     /** Whether the engine has measured the windows yet. */
     hasWindows: !isResumed,
     /** The slots of other mods in the footer, as drawn beneath this one's, in the order drawn. */
@@ -165,8 +167,13 @@ const stage = (on: On, isResumed = false, broken: 'unreadable' | 'unwritable' | 
       pressing--
     }
   })
+  // Where no pane is placed, an open still leaves the pane open, undrawn.
   on('ui.open', ($, e) =>
-    pressing > 0 ? (open.add(e.id), { value: { isPlaced: true } }) : { value: { isPlaced: false, reason: 'unasked' } },
+    world.unplaced !== null
+      ? (open.add(e.id), { value: { isPlaced: false, reason: world.unplaced } })
+      : pressing > 0
+        ? (open.add(e.id), { value: { isPlaced: true } })
+        : { value: { isPlaced: false, reason: 'unasked' } },
   )
   on('ui.close', ($, e) => (open.delete(e.id), { value: undefined }))
   on('ui.panes', () => ({
@@ -212,6 +219,26 @@ test('the footer draws the line the status line drew, and ⚙ opens and closes t
   expect([...open]).toEqual(['bar-limits'])
   await footer.press({ key: 'bar-limits-settings' })
   expect([...open]).toEqual([])
+  await footer.unmount()
+})
+
+test('a screen of the desktop app that places no panes gets a toast for ⚙, and no panel left undrawn', async ($, on) => {
+  const { clock, open, toasts, world } = stage(on)
+  world.unplaced = 'the desktop app places no panes here'
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await band.press({ key: 'bar-limits-settings' })
+  expect([...open]).toEqual([])
+  expect(toasts).toEqual(['Los ajustes no se pueden abrir aquí: the desktop app places no panes here'])
+  await band.unmount()
+
+  // The terminal's ⚙ does as it always did.
+  const footer = await $.ui.mount({ ...FOOTER, surface: 'terminal' })
+  await footer.press({ key: 'bar-limits-settings' })
+  expect([...open]).toEqual(['bar-limits'])
+  expect(toasts).toHaveLength(1)
   await footer.unmount()
 })
 

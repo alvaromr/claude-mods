@@ -37,6 +37,8 @@ const stage = (
     refusal: null as string | null,
     /** The state refuses to keep the settings, so a start fails. */
     isStateDown: false,
+    /** Why the surface places no panes, as a screen of the desktop app answers; null where it places them. */
+    unplaced: null as string | null,
     /** What went to the debug log. */
     logged: [] as string[],
     start: () => $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true }),
@@ -154,8 +156,13 @@ const stage = (
       pressing--
     }
   })
+  // Where no pane is placed, an open still leaves the pane open, undrawn.
   on('ui.open', ($, e) =>
-    pressing > 0 ? (open.add(e.id), { value: { isPlaced: true } }) : { value: { isPlaced: false, reason: 'unasked' } },
+    it.unplaced !== null
+      ? (open.add(e.id), { value: { isPlaced: false, reason: it.unplaced } })
+      : pressing > 0
+        ? (open.add(e.id), { value: { isPlaced: true } })
+        : { value: { isPlaced: false, reason: 'unasked' } },
   )
   on('ui.close', ($, e) => (open.delete(e.id), { value: undefined }))
   on('ui.panes', () => ({
@@ -353,6 +360,39 @@ test('the pane takes a label of 1 to 24 characters and a color it can paint, and
   expect(it.toasts).toHaveLength(3)
   expect((await texts(footer))[1]).toBe('Opus 5.5 high · Ctx ▰▱▱▱▱▱▱▱▱▱ 19%')
   await pane.unmount()
+  await footer.unmount()
+})
+
+test('a screen of the desktop app that places no panes gets a toast for ⚙, and no panel left undrawn', async ($, on) => {
+  const it = stage($, on)
+  it.unplaced = 'the desktop app places no panes here'
+
+  await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
+
+  const band = await $.ui.mount({
+    plugin: 'bar-context',
+    component: 'AbovePrompt',
+    surface: 'desktop',
+    props: {
+      hasSurvey: false,
+      isCollapsed: false,
+      isWorking: false,
+      maxRows: 10,
+      bodyColumns: 80,
+      scroll: { offset: 0, bodyRows: 10 },
+      view: {},
+    },
+  })
+  await band.press({ key: 'bar-context-settings' })
+  expect([...it.open]).toEqual([])
+  expect(it.toasts).toEqual(['Los ajustes no se pueden abrir aquí: the desktop app places no panes here'])
+  await band.unmount()
+
+  // The terminal's ⚙ does as it always did.
+  const footer = await $.ui.mount({ ...FOOTER, surface: 'terminal' })
+  await footer.press({ key: 'bar-context-settings' })
+  expect([...it.open]).toEqual(['bar-context'])
+  expect(it.toasts).toHaveLength(1)
   await footer.unmount()
 })
 

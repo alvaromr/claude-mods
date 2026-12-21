@@ -27,6 +27,7 @@ export const TEXT = {
   ratio: (percent: number) => `${percent}%`,
   noProject: 'Esta sesión no dice cuál es su proyecto',
   cannotSave: (reason: string) => `No se pudieron guardar los ajustes: ${reason}`,
+  cannotOpen: (reason: string) => `Los ajustes no se pueden abrir aquí: ${reason}`,
   cannotForget: (reason: string) => `No se pudieron olvidar los ajustes del proyecto: ${reason}`,
   sources: { project: 'Ajustes de este proyecto', global: 'Ajustes globales', defaults: 'Ajustes por defecto' },
   notAColor: (text: string) => `«${text}» no es un color: usa #rrggbb, red o warning`,

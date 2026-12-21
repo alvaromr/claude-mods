@@ -10,6 +10,7 @@ export const TEXT = {
   pickModel: 'Modelo',
   pickEffort: 'Esfuerzo',
   cannotSwitch: (command: string, reason: string) => `No se pudo ejecutar ${command}: ${reason}`,
+  cannotOpen: (reason: string) => `Los ajustes no se pueden abrir aquí: ${reason}`,
   cacheExpired: '⚠ Caché caducada',
   cacheRefill: (tokens: string) => ` · el próximo prompt vuelve a cachear ${tokens} tokens`,
   noProject: 'Esta sesión no dice cuál es su proyecto',

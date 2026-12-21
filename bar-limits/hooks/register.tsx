@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, Timer } from 'claude-code'
+import type { EngineInterface, Register, RenderSurface, Timer } from 'claude-code'
 
 import type { Limit, Preferences } from '../types'
 import { dueOf, noticeOf, toldAfter } from './alarms'
@@ -288,15 +288,23 @@ const start = async ($: Engine) => {
   }
 }
 
-// The panel away when it is up, back when it is not.
-const togglePane = async ($: Engine) => {
+// The panel away when it is up, back when it is not. A screen of the desktop
+// app that places no panes leaves the panel open but undrawn, so the press
+// would seem to do nothing and the next would close what nobody saw: there it
+// is closed again and a toast says why.
+const togglePane = async ($: Engine, surface: RenderSurface) => {
   if ((await $.ui.panes()).some(pane => pane.id === PANE)) {
     await $.ui.close({ id: PANE })
 
     return
   }
 
-  await $.ui.open({ id: PANE, title: TEXT.title })
+  const opened = await $.ui.open({ id: PANE, title: TEXT.title })
+
+  if (surface === 'desktop' && !opened.isPlaced) {
+    await $.ui.close({ id: PANE })
+    $.ui.toast(TEXT.cannotOpen(opened.reason))
+  }
 }
 
 // A row of its own, the first of the slot rows, where the status line drew it:
@@ -339,7 +347,7 @@ const drawn = async ($: Engine, { Box, Button, Text }: Pick<Elements, 'Box' | 'B
         )
       )}
       <Box flexShrink={0}>
-        <Button key="bar-limits-settings" plain dimColor label="⚙" onPress={() => togglePane($)} />
+        <Button key="bar-limits-settings" plain dimColor label="⚙" onPress={press => togglePane($, press.surface)} />
       </Box>
     </Box>
   )

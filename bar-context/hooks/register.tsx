@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, SessionContextUsage, Timer } from 'claude-code'
+import type { EngineInterface, Register, RenderSurface, SessionContextUsage, Timer } from 'claude-code'
 
 import type { Preferences } from '../types'
 import { reasonOf } from './failure'
@@ -200,15 +200,23 @@ const start = async ($: EngineInterface) => {
   }
 }
 
-// The panel away when it is up, back when it is not.
-const togglePane = async ($: EngineInterface) => {
+// The panel away when it is up, back when it is not. A screen of the desktop
+// app that places no panes leaves the panel open but undrawn, so the press
+// would seem to do nothing and the next would close what nobody saw: there it
+// is closed again and a toast says why.
+const togglePane = async ($: EngineInterface, surface: RenderSurface) => {
   if ((await $.ui.panes()).some(pane => pane.id === PANE)) {
     await $.ui.close({ id: PANE })
 
     return
   }
 
-  await $.ui.open({ id: PANE, title: TEXT.title })
+  const opened = await $.ui.open({ id: PANE, title: TEXT.title })
+
+  if (surface === 'desktop' && !opened.isPlaced) {
+    await $.ui.close({ id: PANE })
+    $.ui.toast(TEXT.cannotOpen(opened.reason))
+  }
 }
 
 // Compacts as `/compact` does, between turns; while one runs it cannot, and a
@@ -338,7 +346,7 @@ const drawn = async ($: EngineInterface, { Box, Button, Text }: Pick<Elements, '
         </Box>
       )}
       <Box flexShrink={0}>
-        <Button key="bar-context-settings" plain dimColor label="⚙" onPress={() => togglePane($)} />
+        <Button key="bar-context-settings" plain dimColor label="⚙" onPress={press => togglePane($, press.surface)} />
       </Box>
     </Box>
   )
