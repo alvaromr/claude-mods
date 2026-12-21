@@ -862,6 +862,31 @@ test('in the desktop app the row joins the row of another mod that shares the ba
   expect(await band('desktop')).toEqual([['other', ...own]])
 })
 
+test('in the desktop app the row is monospaced and a line too long goes on below, where the terminal cuts it', async ($, on) => {
+  const it = stage(on)
+
+  await begin($, it)
+
+  type Drawn = { props?: { mono?: boolean; wrap?: string }; children?: (Drawn | string)[] }
+  // Whether any Box is monospaced, and how each Text with a wrap of its own wraps.
+  const looks = async (surface: 'terminal' | 'desktop') => {
+    const ui = await $.ui.mount(surface === 'terminal' ? { ...FOOTER, surface } : { ...BAND, surface })
+    const all = (node: Drawn | string): Drawn[] =>
+      typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(all)]
+    const nodes = all((await ui.drawn()) as unknown as Drawn)
+
+    await ui.unmount()
+
+    return {
+      isMono: nodes.some(node => node.props?.mono === true),
+      wraps: nodes.flatMap(node => (node.props?.wrap === undefined ? [] : [node.props.wrap])),
+    }
+  }
+
+  expect(await looks('desktop')).toEqual({ isMono: true, wraps: ['wrap'] })
+  expect(await looks('terminal')).toEqual({ isMono: false, wraps: ['truncate-end'] })
+})
+
 test('the other mods’ slots are laid in their rows’ and places’ order, with the limits in the first row', async ($, on) => {
   const it = stage(on)
 

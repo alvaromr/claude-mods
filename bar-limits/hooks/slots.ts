@@ -9,7 +9,9 @@ type Tree = { type: string; props?: { key?: unknown }; children?: RenderNode[] }
  * laid with this mod's in its row: rows in their numbers' order after the rest,
  * each in its places' order, first come first served where two share one or
  * give none. Every mod drawing there does the same, so the footer comes out
- * alike whatever order the mods run in.
+ * alike whatever order the mods run in. In the desktop app's band
+ * (`isBand`) the rows are set in the monospaced font, as the terminal draws
+ * them, and with no gap, as the app pads each button.
  */
 const SLOT = /^slot:(\d+)(?:\.(\d+))?:/
 
@@ -39,7 +41,7 @@ const unslot = (node: RenderNode): { rest?: RenderNode; taken: RenderNode[] } =>
   return { rest: kept.length === 0 ? undefined : ({ ...(node as Tree), children: kept } as RenderNode), taken }
 }
 
-export const slotted = (beneath: RenderNode, own: RenderNode): RenderElement => {
+export const slotted = (beneath: RenderNode, own: RenderNode, isBand = false): RenderElement => {
   const { rest, taken } = unslot(beneath)
   const rows = new Map<number, { place: number; item: RenderNode }[]>()
 
@@ -54,7 +56,7 @@ export const slotted = (beneath: RenderNode, own: RenderNode): RenderElement => 
     .sort(([a], [b]) => a - b)
     .map(([, items]) => ({
       type: 'Box',
-      props: { width: '100%', gap: 2 },
+      props: isBand ? { width: '100%', gap: 0, mono: true } : { width: '100%', gap: 2 },
       children: items.sort((a, b) => a.place - b.place).map(({ item }) => item),
     }))
 

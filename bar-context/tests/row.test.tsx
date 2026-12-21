@@ -443,11 +443,54 @@ test('in the desktop app the row joins the row of another mod that shares the ba
   }
 
   const [own = [], other] = await band('desktop')
-  expect(own.join('')).toBe('Opus 5.5 high · Context ▰▱▱▱▱▱▱▱▱▱ 19%⚙')
+  // No blank between the model and the effort: the app pads each button.
+  expect(own.join('')).toBe('Opus 5.5high · Context ▰▱▱▱▱▱▱▱▱▱ 19%⚙')
   expect(other).toEqual(['other'])
   expect(await band('terminal')).toEqual([['other']])
   isShared = true
   expect(await band('desktop')).toEqual([['other', ...own]])
+})
+
+test('in the desktop app the row is monospaced and a line too long goes on below, where the terminal cuts it', async ($, on) => {
+  const it = stage($, on)
+
+  await it.start()
+
+  type Drawn = { props?: { mono?: boolean; wrap?: string }; children?: (Drawn | string)[] }
+  // Whether any Box is monospaced, and how each Text with a wrap of its own wraps.
+  const looks = async (surface: 'terminal' | 'desktop') => {
+    const ui = await $.ui.mount(
+      surface === 'terminal'
+        ? { ...FOOTER, surface }
+        : {
+            plugin: 'bar-context',
+            component: 'AbovePrompt',
+            surface,
+            props: {
+              hasSurvey: false,
+              isCollapsed: false,
+              isWorking: false,
+              maxRows: 10,
+              bodyColumns: 80,
+              scroll: { offset: 0, bodyRows: 10 },
+              view: {},
+            },
+          },
+    )
+    const all = (node: Drawn | string): Drawn[] =>
+      typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(all)]
+    const nodes = all((await ui.drawn()) as unknown as Drawn)
+
+    await ui.unmount()
+
+    return {
+      isMono: nodes.some(node => node.props?.mono === true),
+      wraps: nodes.flatMap(node => (node.props?.wrap === undefined ? [] : [node.props.wrap])),
+    }
+  }
+
+  expect(await looks('desktop')).toEqual({ isMono: true, wraps: ['wrap'] })
+  expect(await looks('terminal')).toEqual({ isMono: false, wraps: ['truncate-end'] })
 })
 
 test('⚙ opens the pane, whose changes hold for the session, and saved as global, for the next one', async ($, on) => {

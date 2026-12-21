@@ -20,6 +20,13 @@ test('a text beneath is kept whole', () => {
   expect(placed('plain', node('Text'))).toEqual({ ...BAND, children: ['plain', node('Text')] })
 })
 
+test('in the desktop app’s band a slot row is monospaced, with no gap', () => {
+  const a = node('Text', 'slot:1.1:a')
+  const row = { ...ROW, props: { width: '100%', gap: 0, mono: true }, children: [a] }
+
+  expect(placed(a, 'own', true)).toEqual({ ...BAND, children: ['own', row] })
+})
+
 test('the slots of every mod are taken out of what is beneath and laid in rows after the own row', () => {
   const a = node('Text', 'slot:2:a')
   const b = node('Text', 'slot:1.2:b')

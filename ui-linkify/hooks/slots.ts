@@ -39,8 +39,13 @@ const unslot = (node: RenderNode): { rest?: RenderNode; taken: RenderNode[] } =>
   return { rest: kept.length === 0 ? undefined : ({ ...(node as Tree), children: kept } as RenderNode), taken }
 }
 
-/** What the engine drew beneath, with the slots of every mod and `own` laid in rows after it. */
-export const slotted = (beneath: RenderNode, own: RenderNode): RenderElement => {
+/**
+ * What the engine drew beneath, with the slots of every mod and `own` laid in
+ * rows after it. In the desktop app's band (`isBand`) the rows are set in
+ * the monospaced font, as the terminal draws them, and with no gap, as the
+ * app pads each button.
+ */
+export const slotted = (beneath: RenderNode, own: RenderNode, isBand = false): RenderElement => {
   const { rest, taken } = unslot(beneath)
   const rows = new Map<number, { place: number; item: RenderNode }[]>()
 
@@ -55,7 +60,7 @@ export const slotted = (beneath: RenderNode, own: RenderNode): RenderElement => 
     .sort(([a], [b]) => a - b)
     .map(([, items]) => ({
       type: 'Box',
-      props: { width: '100%', gap: 2 },
+      props: isBand ? { width: '100%', gap: 0, mono: true } : { width: '100%', gap: 2 },
       children: items.sort((a, b) => a.place - b.place).map(({ item }) => item),
     }))
 

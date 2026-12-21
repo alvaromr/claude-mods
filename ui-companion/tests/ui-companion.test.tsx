@@ -1032,7 +1032,7 @@ test('a model the engine refuses is said for its mode alone: the others are stil
   await pane.unmount()
 })
 
-test('a note above the prompt has the close of its site in the terminal, and a plain ✕ in the desktop app’s shared row', async ($, on) => {
+test('a note above the prompt has the close of its site in the terminal, and a plain ✕ and the monospaced font in the desktop app’s shared row', async ($, on) => {
   const { world, pane } = await opened($, on)
   const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
   const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -1042,6 +1042,8 @@ test('a note above the prompt has the close of its site in the terminal, and a p
   expect((await terminal.find({ key: 'alert-dismiss-vigilante' }))?.props.role).toBe('dismiss')
   expect((await desktop.find({ key: 'alert-dismiss-vigilante' }))?.props.role).toBeUndefined()
   expect(await desktop.find({ key: 'alert-text-vigilante' })).toBeDefined()
+  expect((await terminal.find({ key: 'alert-vigilante' }))?.props.mono).toBeUndefined()
+  expect((await desktop.find({ key: 'alert-vigilante' }))?.props.mono).toBe(true)
 
   await terminal.unmount()
   await desktop.unmount()

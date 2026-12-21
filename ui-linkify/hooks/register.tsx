@@ -111,7 +111,7 @@ export const register: Register = on => {
 
     return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('ui-linkify', e.plugin, beneath)
       ? beneath
-      : marked('ui-linkify', slotted(beneath, drawn($, await shown($), $.ui.resolve(e))))
+      : marked('ui-linkify', slotted(beneath, drawn($, await shown($), $.ui.resolve(e)), true))
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>

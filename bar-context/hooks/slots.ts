@@ -42,9 +42,11 @@ const unslot = (node: RenderNode): { rest?: RenderNode; taken: RenderNode[] } =>
 /**
  * The row ahead of every slot row, where the status line drew it: unkeyed, it
  * is part of the rest each mod laying the slots keeps first, so it stays right
- * after what the engine draws whatever order the mods run in.
+ * after what the engine draws whatever order the mods run in. In the desktop
+ * app's band (`isBand`) the slot rows are set in the monospaced font, as the
+ * terminal draws them, and with no gap, as the app pads each button.
  */
-export const placed = (beneath: RenderNode, own: RenderNode): RenderElement => {
+export const placed = (beneath: RenderNode, own: RenderNode, isBand = false): RenderElement => {
   const { rest, taken } = unslot(beneath)
   const rows = new Map<number, { place: number; item: RenderNode }[]>()
 
@@ -59,7 +61,7 @@ export const placed = (beneath: RenderNode, own: RenderNode): RenderElement => {
     .sort(([a], [b]) => a - b)
     .map(([, items]) => ({
       type: 'Box',
-      props: { width: '100%', gap: 2 },
+      props: isBand ? { width: '100%', gap: 0, mono: true } : { width: '100%', gap: 2 },
       children: items.sort((a, b) => a.place - b.place).map(({ item }) => item),
     }))
 

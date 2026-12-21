@@ -262,7 +262,15 @@ const switchTo = async ($: EngineInterface, what: 'model' | 'effort', value: str
 // click that offers the others; once the window is full enough, the button
 // that compacts it, on a block of its color (a Button takes no color of its
 // own); and the ⚙ that opens the settings, which stays when no part is shown.
-const drawn = async ($: EngineInterface, { Box, Button, Text }: Pick<Elements, 'Box' | 'Button' | 'Text'>) => {
+// In the desktop app it is set in the monospaced font, as the terminal draws
+// it; the app pads each button, so there no gap or blank is added beside one,
+// and a line too long for the band goes on below it, where the terminal cuts it.
+const drawn = async (
+  $: EngineInterface,
+  { Box, Button, Text }: Pick<Elements, 'Box' | 'Button' | 'Text'>,
+  surface: RenderSurface,
+) => {
+  const isDesktop = surface === 'desktop'
   const s = await read($, settings)
   const window = await read($, fill)
   const cacheNow = { cache: await read($, promptCache), miss: await read($, miss), now: await $.clock.now() }
@@ -272,7 +280,7 @@ const drawn = async ($: EngineInterface, { Box, Button, Text }: Pick<Elements, '
   const choosing = await read($, picker)
   // The options as exclusive buttons: the current one a pill, the others dim to press.
   const choices = (what: 'model' | 'effort', label: string, values: string[], current: string | undefined) => (
-    <Box key={`bar-context-${what}`} flexDirection="row" columnGap={1}>
+    <Box key={`bar-context-${what}`} flexDirection="row" columnGap={isDesktop ? 0 : 1}>
       <Text dimColor>{label}</Text>
       {values.map(value =>
         value === current ? (
@@ -308,16 +316,16 @@ const drawn = async ($: EngineInterface, { Box, Button, Text }: Pick<Elements, '
         ? choices('model', TEXT.pickModel, MODELS, aliasOf(text))
         : choices('effort', TEXT.pickEffort, EFFORTS, text),
   )
-  const named = picks.flatMap((part, at) => (at > 0 ? [<Text key="blank"> </Text>, part] : [part]))
+  const named = picks.flatMap((part, at) => (at > 0 && !isDesktop ? [<Text key="blank"> </Text>, part] : [part]))
 
   return (
-    <Box flexDirection="row" gap={1}>
+    <Box flexDirection="row" gap={isDesktop ? 0 : 1} mono={isDesktop || undefined}>
       {(named.length > 0 || parts.length > 0) && (
         <Box flexShrink={1}>
           {named.length > 0 && <Box flexShrink={0}>{named}</Box>}
           {parts.length > 0 && (
             <Box flexShrink={1}>
-              <Text wrap="truncate-end">
+              <Text wrap={isDesktop ? 'wrap' : 'truncate-end'}>
                 {parts.flatMap((runs, at) => [
                   ...(at > 0 || named.length > 0
                     ? [
@@ -449,7 +457,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     const beneath = await next(e)
 
-    return e.surface === 'desktop' ? beneath : placed(beneath, await drawn($, $.ui.resolve(e)))
+    return e.surface === 'desktop' ? beneath : placed(beneath, await drawn($, $.ui.resolve(e), e.surface))
   })
 
   // The band holds a row for each mod, which core stacks: what is drawn beneath
@@ -483,7 +491,7 @@ export const register: Register = on => {
         </Box>
       )
 
-    return isShared ? marked('bar-context', placed(warned, await drawn($, $.ui.resolve(e)))) : warned
+    return isShared ? marked('bar-context', placed(warned, await drawn($, $.ui.resolve(e), e.surface), true)) : warned
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>

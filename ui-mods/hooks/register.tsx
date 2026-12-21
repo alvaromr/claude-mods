@@ -249,7 +249,7 @@ export const register: Register = on => {
 
     return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('ui-mods', e.plugin, beneath)
       ? beneath
-      : marked('ui-mods', slotted(beneath, drawn($, $.ui.resolve(e))))
+      : marked('ui-mods', slotted(beneath, drawn($, $.ui.resolve(e)), true))
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>

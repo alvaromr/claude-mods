@@ -31,6 +31,12 @@ test('the mod’s own element is laid in a row after what is drawn beneath', () 
   })
 })
 
+test('in the desktop app’s band a row is monospaced, with no gap', () => {
+  const laid = slotted(draw(box('slot:1.1:other')), draw(box('slot:1.2:ui-companion')), true)
+
+  expect((laid as unknown as Node).children?.[0]?.props).toEqual({ width: '100%', gap: 0, mono: true })
+})
+
 test('elements of other mods are taken out of the tree and laid by row, then by place', () => {
   const beneath = box(undefined, [box('engine'), box('slot:9.1:git'), box('slot:1.4:linkify'), box('slot:1.1:mods')])
   const laid = slotted(draw(beneath), draw(box('slot:1.2:ui-companion')))

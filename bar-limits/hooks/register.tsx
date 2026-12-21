@@ -310,8 +310,15 @@ const togglePane = async ($: Engine, surface: RenderSurface) => {
 
 // A row of its own, the first of the slot rows, where the status line drew it:
 // the windows, all in a line or one at a time that a click passes on, and the
-// ⚙ that opens the settings, which stays when no window is shown.
-const drawn = async ($: Engine, { Box, Button, Text }: Pick<Elements, 'Box' | 'Button' | 'Text'>) => {
+// ⚙ that opens the settings, which stays when no window is shown. The desktop
+// app pads each button, so there no gap is added before the ⚙, and a line too
+// long for the band goes on below it, where the terminal cuts it.
+const drawn = async (
+  $: Engine,
+  { Box, Button, Text }: Pick<Elements, 'Box' | 'Button' | 'Text'>,
+  surface: RenderSurface,
+) => {
+  const isDesktop = surface === 'desktop'
   const s = await read($, settings)
   const now = await $.clock.now()
   const shown = shownOf(await read($, limits), await read($, models), s)
@@ -324,7 +331,7 @@ const drawn = async ($: Engine, { Box, Button, Text }: Pick<Elements, 'Box' | 'B
   const one = cycled(shown, s, await read($, view))
 
   return (
-    <Box key="slot:0.1:bar-limits" flexDirection="row" gap={1}>
+    <Box key="slot:0.1:bar-limits" flexDirection="row" gap={isDesktop ? 0 : 1}>
       {one !== undefined ? (
         <Button key="bar-limits-next" plain onPress={() => void update($, view, n => n + 1)}>
           {texts(runsOf(one, s, now), 0)}
@@ -332,7 +339,7 @@ const drawn = async ($: Engine, { Box, Button, Text }: Pick<Elements, 'Box' | 'B
       ) : (
         shown.length > 0 && (
           <Box flexShrink={1}>
-            <Text wrap="truncate-end">
+            <Text wrap={isDesktop ? 'wrap' : 'truncate-end'}>
               {shown.flatMap((limit, at) => [
                 ...(at > 0
                   ? [
@@ -375,7 +382,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     const beneath = await next(e)
 
-    return e.surface === 'desktop' ? beneath : slotted(beneath, await drawn($, $.ui.resolve(e)))
+    return e.surface === 'desktop' ? beneath : slotted(beneath, await drawn($, $.ui.resolve(e), e.surface))
   })
 
   // The desktop app's footer is one short line that hides what does not fit:
@@ -386,7 +393,7 @@ export const register: Register = on => {
 
     return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('bar-limits', e.plugin, beneath)
       ? beneath
-      : marked('bar-limits', slotted(beneath, await drawn($, $.ui.resolve(e))))
+      : marked('bar-limits', slotted(beneath, await drawn($, $.ui.resolve(e), e.surface), true))
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>

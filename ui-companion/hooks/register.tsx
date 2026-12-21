@@ -591,7 +591,8 @@ export const register: Register = on => {
   // asked there has the band to itself. In the desktop app all of it is in the
   // row of every mod that shares the band, and the list leaves one of those
   // rows (hooks/band.ts); there ✕ is a plain button, as the app would set the
-  // whole shared row aside for its native close.
+  // whole shared row aside for its native close, and the alert is set in the
+  // monospaced font, as the terminal draws it.
   on('ui.render', { component: 'AbovePrompt', plugin: '*' }, async ($, e, next) => {
     const beneath = await next(e)
     const elements = $.ui.resolve(e)
@@ -601,7 +602,7 @@ export const register: Register = on => {
       return beneath
     }
 
-    const laid = isDesktop ? marked('ui-companion', slotted(beneath, await drawn($, elements))) : beneath
+    const laid = isDesktop ? marked('ui-companion', slotted(beneath, await drawn($, elements), true)) : beneath
     const now = await read($, view)
     const all = await read($, setups)
     const kept = await read($, alerts)
@@ -613,8 +614,8 @@ export const register: Register = on => {
 
     const { Box, Button, Text } = elements
 
-    return (
-      <Box key={isDesktop ? 'band:ui-companion' : undefined} flexDirection="column">
+    const alerted = (
+      <Box flexDirection="column">
         {laid}
         {shown.map(warned => {
           const accent = ACCENT[warned.mode]
@@ -625,6 +626,7 @@ export const register: Register = on => {
               borderStyle="round"
               borderColor={accent}
               paddingX={1}
+              mono={isDesktop || undefined}
             >
               <Box flexDirection="row" justifyContent="space-between">
                 <Button key={`alert-open-${warned.mode}`} plain onPress={() => show($)}>
@@ -669,6 +671,8 @@ export const register: Register = on => {
         })}
       </Box>
     )
+
+    return isDesktop ? marked('ui-companion', alerted) : alerted
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>
