@@ -23,6 +23,7 @@ import {
 } from './preferences'
 import type { Words } from './preferences'
 import { compactShare, runsOf, short, warningShown } from './readout'
+import type { Bar, Run } from './readout'
 import { banded, laysIn, marked } from './band'
 import { placed } from './slots'
 import { TEXT } from './text'
@@ -258,13 +259,45 @@ const switchTo = async ($: EngineInterface, what: 'model' | 'effort', value: str
   }
 }
 
+// A bar of boxes, in the band's row: the share used as a thin line in its
+// run's color, then what is left. It takes the room the row's text leaves, and
+// below 4 columns it is hidden: an empty Box before it lets it wrap onto a
+// second row, which its own Box clips.
+const BAR_HEIGHT = 0.25
+
+const barDrawn = (Box: Elements['Box'], color: string, { used, emptyColor }: Bar) => {
+  const share = Math.min(Math.max(used, 0), 100)
+
+  return (
+    <Box
+      key="bar"
+      flexGrow={1}
+      flexShrink={1}
+      minWidth={0}
+      height={1}
+      flexWrap="wrap"
+      overflow="hidden"
+      alignItems="center"
+    >
+      <Box key="before" width={0} />
+      <Box key="line" flexGrow={1} minWidth={4} height={1} marginLeft={1} alignItems="center">
+        <Box key="used" flexGrow={share} height={BAR_HEIGHT} backgroundColor={color} />
+        <Box key="left" flexGrow={100 - share} height={BAR_HEIGHT} backgroundColor={emptyColor} />
+      </Box>
+    </Box>
+  )
+}
+
 // The parts joined by a dim dot, the model and the effort first, each one a
 // click that offers the others; once the window is full enough, the button
 // that compacts it, on a block of its color (a Button takes no color of its
 // own); and the ⚙ that opens the settings, which stays when no part is shown.
 // In the desktop app it is set in the monospaced font, as the terminal draws
-// it; the app pads each button, so there no gap or blank is added beside one,
-// and a line too long for the band goes on below it, where the terminal cuts it.
+// it; the app pads each button, so there no gap or blank is added beside one;
+// and it keeps to one row, where the terminal cuts it: the context's bar is of
+// boxes and takes the room the text leaves, and hides where it leaves too
+// little; the text is never hidden, and only past the band's edge is it
+// clipped.
 const drawn = async (
   $: EngineInterface,
   { Box, Button, Text }: Pick<Elements, 'Box' | 'Button' | 'Text'>,
@@ -274,7 +307,7 @@ const drawn = async (
   const s = await read($, settings)
   const window = await read($, fill)
   const cacheNow = { cache: await read($, promptCache), miss: await read($, miss), now: await $.clock.now() }
-  const parts = runsOf(s, window, cacheNow, await read($, speed), await read($, cost))
+  const parts = runsOf(s, window, cacheNow, await read($, speed), await read($, cost), isDesktop)
   const full = compactShare(s, window)
   const shown = await read($, model)
   const choosing = await read($, picker)
@@ -317,32 +350,54 @@ const drawn = async (
         : choices('effort', TEXT.pickEffort, EFFORTS, text),
   )
   const named = picks.flatMap((part, at) => (at > 0 && !isDesktop ? [<Text key="blank"> </Text>, part] : [part]))
+  const texts = (runs: Run[], at: number | string) =>
+    runs.map((run, i) => (
+      <Text key={`${at}.${i}`} color={run.color} weight={run.isBold ? 'semibold' : undefined}>
+        {run.text}
+      </Text>
+    ))
+  const dot = (at: number) =>
+    at > 0 || named.length > 0
+      ? [
+          <Text key={`sep.${at}`} dimColor>
+            {' · '}
+          </Text>,
+        ]
+      : []
+  // In the desktop app each part keeps its text's width round its bar, which
+  // takes the room the row leaves.
+  const ofBoxes = (runs: Run[], at: number) => {
+    const where = runs.findIndex(run => run.bar !== undefined)
+    const barRun = runs[where]
+    const after = where < 0 ? [] : runs.slice(where + 1)
+
+    return (
+      <Box key={`part.${at}`} flexGrow={where < 0 ? 0 : 1} flexShrink={where < 0 ? 0 : 1} alignItems="center">
+        <Box flexShrink={0}>
+          {dot(at)}
+          {texts(where < 0 ? runs : runs.slice(0, where), at)}
+        </Box>
+        {barRun?.bar !== undefined && barDrawn(Box, barRun.color, barRun.bar)}
+        {after.length > 0 && <Box flexShrink={0}>{texts(after, `${at}.after`)}</Box>}
+      </Box>
+    )
+  }
 
   return (
     <Box flexDirection="row" gap={isDesktop ? 0 : 1} mono={isDesktop || undefined}>
       {(named.length > 0 || parts.length > 0) && (
-        <Box flexShrink={1}>
+        <Box flexShrink={1} flexGrow={isDesktop ? 1 : undefined} minWidth={isDesktop ? 0 : undefined}>
           {named.length > 0 && <Box flexShrink={0}>{named}</Box>}
-          {parts.length > 0 && (
-            <Box flexShrink={1}>
-              <Text wrap={isDesktop ? 'wrap' : 'truncate-end'}>
-                {parts.flatMap((runs, at) => [
-                  ...(at > 0 || named.length > 0
-                    ? [
-                        <Text key={`sep.${at}`} dimColor>
-                          {' · '}
-                        </Text>,
-                      ]
-                    : []),
-                  ...runs.map((run, i) => (
-                    <Text key={`${at}.${i}`} color={run.color} weight={run.isBold ? 'semibold' : undefined}>
-                      {run.text}
-                    </Text>
-                  )),
-                ])}
-              </Text>
-            </Box>
-          )}
+          {parts.length > 0 &&
+            (isDesktop ? (
+              <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden" alignItems="center">
+                {parts.map(ofBoxes)}
+              </Box>
+            ) : (
+              <Box flexShrink={1}>
+                <Text wrap="truncate-end">{parts.flatMap((runs, at) => [...dot(at), ...texts(runs, at)])}</Text>
+              </Box>
+            ))}
         </Box>
       )}
       {full !== null && (

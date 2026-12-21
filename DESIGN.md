@@ -45,8 +45,10 @@ glyph there. All of them follow the same rules, so the fifteen read as one famil
   in an `AbovePromptList` hook, each marked row whose elements another marked row holds too (`hooks/band.ts`). Each
   mod does it alone, so the band reads as the footer with any of them loaded; a row of a plugin that does not mark
   its row stays as it was drawn. There, as in the terminal, what a mod lays is `mono` (never a Box that holds the
-  engine's own drawing, which the engine refuses), with no gap or blank beside a button, as the app pads each one,
-  and a line too long for the band wraps, where the terminal truncates it.
+  engine's own drawing, which the engine refuses), with no gap or blank beside a button, as the app pads each one.
+  A line keeps to one row, where the terminal truncates it: its bars are of Boxes (a thin line, a cursor the
+  terminal's diamond), share the room its text leaves, and hide below 4 columns; its text is never hidden. The
+  engine's `Progress` is for a task heading to done, so a bar of usage against a limit is never one.
 - A mod without a row of its own that has settings puts a button with its name in row 1, which opens and closes its
   pane. If the mod can be turned off, the button starts with a dot: a green (`success`) `●` while it works, a
   gray (`inactive`) `○` when off, so the state does not rest on color alone.

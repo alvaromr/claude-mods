@@ -320,21 +320,30 @@ test('the pane hides parts and windows, recolors, and turns the line into one wi
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const pane = await $.ui.mount({ ...PANE, surface })
-    // In the desktop app the row is in the band above the prompt.
+    // In the desktop app the row is in the band above the prompt, each window a Box, its bar of boxes.
     const footer = await $.ui.mount(surface === 'desktop' ? { ...BAND, surface } : { ...FOOTER, surface })
+    const words = async () =>
+      surface === 'terminal'
+        ? line(footer)
+        : (await Promise.all([0, 1, 2].map(at => footer.find({ key: `window.${at}` }))))
+            .map(w => w?.text ?? '')
+            .join('')
+    const bar = surface === 'terminal' ? { none: '▱{10} ', some: '▰▱{9} ' } : { none: '', some: '' }
 
     await pane.press({ key: 'showPace' })
     await pane.press({ key: 'showCursor' })
     await pane.press({ key: 'showModels' })
     // The terminal's run moved the clock 8 seconds on: the desktop's reads a minute less.
-    expect(await line(footer)).toMatch(/^Session ▱{10} 2% ↓9% \(3h5[23]m\) · Week ▰▱{9} 19% ↓23% \(1d6h\)$/)
+    expect(await words()).toMatch(
+      new RegExp(`^Session ${bar.none}2% ↓9% \\(3h5[23]m\\) · Week ${bar.some}19% ↓23% \\(1d6h\\)$`),
+    )
 
     await pane.input({ key: 'sessionLabel', text: 'x'.repeat(25) })
     expect(toasts.at(-1)).toBe('Entre 1 y 24 caracteres')
     await pane.input({ key: 'lowColor', text: 'nope!' })
     expect(toasts.at(-1)).toMatch(/no es un color/)
     await pane.input({ key: 'lowColor', text: '#00ff00' })
-    expect((await footer.find({ type: 'Text', text: /^Session $/ }))?.props.color).toBe('#00ff00')
+    expect((await footer.find({ type: 'Text', text: /^Session ?$/ }))?.props.color).toBe('#00ff00')
 
     await pane.press({ key: 'cycle' })
     const shown = async () => (await footer.find({ type: 'Button', key: 'bar-limits-next' }))?.text
@@ -346,7 +355,7 @@ test('the pane hides parts and windows, recolors, and turns the line into one wi
     expect(await shown()).toMatch(/^Session/)
 
     await pane.press({ key: 'reset' })
-    expect(await line(footer)).toMatch(/^Session ▱▱◇/)
+    expect(await words()).toMatch(surface === 'terminal' ? /^Session ▱▱◇/ : /^Session◇ 2% ↓9% .* · Fable◇ /)
     await footer.unmount()
     await pane.unmount()
   }
@@ -855,20 +864,26 @@ test('in the desktop app the row joins the row of another mod that shares the ba
   }
 
   const [own = [], other] = await band('desktop')
-  expect(own.join('')).toBe(`${BASE}${FABLE}⚙`)
+  // There the bars are of boxes, and of the glyphs only the cursor's diamond is left.
+  expect(own.join('')).toBe(`${BASE}${FABLE}⚙`.replace(/ [▰▱]*([◇◆])[▰▱]*/g, '$1'))
   expect(other).toEqual(['other'])
   expect(await band('terminal')).toEqual([['other']])
   isShared = true
   expect(await band('desktop')).toEqual([['other', ...own]])
 })
 
-test('in the desktop app the row is monospaced and a line too long goes on below, where the terminal cuts it', async ($, on) => {
+test('in the desktop app the row is monospaced and keeps to one row, its bars of boxes, where the terminal cuts it', async ($, on) => {
   const it = stage(on)
 
   await begin($, it)
 
-  type Drawn = { props?: { mono?: boolean; wrap?: string }; children?: (Drawn | string)[] }
-  // Whether any Box is monospaced, and how each Text with a wrap of its own wraps.
+  type Drawn = {
+    props?: { key?: string; mono?: boolean; wrap?: string; overflow?: string; flexWrap?: string; height?: number }
+    children?: (Drawn | string)[]
+  }
+  // Whether any Box is monospaced, how each Text with a wrap of its own wraps,
+  // the Boxes that clip a second row they wrap onto (one round each bar, which
+  // hides it where too little room is left), and the bars of boxes.
   const looks = async (surface: 'terminal' | 'desktop') => {
     const ui = await $.ui.mount(surface === 'terminal' ? { ...FOOTER, surface } : { ...BAND, surface })
     const all = (node: Drawn | string): Drawn[] =>
@@ -880,11 +895,15 @@ test('in the desktop app the row is monospaced and a line too long goes on below
     return {
       isMono: nodes.some(node => node.props?.mono === true),
       wraps: nodes.flatMap(node => (node.props?.wrap === undefined ? [] : [node.props.wrap])),
+      clips: nodes.filter(
+        ({ props }) => props?.flexWrap === 'wrap' && props.overflow === 'hidden' && props.height === 1,
+      ).length,
+      bars: nodes.filter(node => node.props?.key === 'bar').length,
     }
   }
 
-  expect(await looks('desktop')).toEqual({ isMono: true, wraps: ['wrap'] })
-  expect(await looks('terminal')).toEqual({ isMono: false, wraps: ['truncate-end'] })
+  expect(await looks('desktop')).toEqual({ isMono: true, wraps: [], clips: 3, bars: 3 })
+  expect(await looks('terminal')).toEqual({ isMono: false, wraps: ['truncate-end'], clips: 0, bars: 0 })
 })
 
 test('the other mods’ slots are laid in their rows’ and places’ order, with the limits in the first row', async ($, on) => {

@@ -106,6 +106,19 @@ test('a window spent faster than its pace says when it runs out, and has its cur
   })
 })
 
+test('drawn of boxes, the bar is one run, in the color of the pace, that tells the share used, the time elapsed and a fast pace', () => {
+  expect(runsOf(session({ percentUsed: 30 }), DEFAULTS, NOW, true)).toEqual([
+    { color: 'red', isBold: true, text: 'Session' },
+    { color: 'red', isBold: true, text: '', bar: { used: 30, elapsed: 22, isFast: true, emptyColor: EMPTY } },
+    { color: 'red', isBold: true, text: ' 30% ↑136%' },
+    { color: LOW, text: ' agota en 2h36m (3h53m)' },
+  ])
+  // No cursor where the settings hide it, and no bar where they hide the bar.
+  expect(runsOf(session(), { ...DEFAULTS, showCursor: false }, NOW, true)[1]).toMatchObject({ bar: { used: 2 } })
+  expect(runsOf(session(), { ...DEFAULTS, showCursor: false }, NOW, true)[1]?.bar?.elapsed).toBeUndefined()
+  expect(plain(runsOf(session(), { ...DEFAULTS, showBar: false }, NOW, true))).toBe('Session 2% ↓9% (3h53m)')
+})
+
 test('the thresholds of the pace are the settings', () => {
   // 22% of the session's time has run: 21% used is a pace of 95%, 30% one of 136%.
   const first = (percentUsed: number, s: object) => runsOf(session({ percentUsed }), { ...DEFAULTS, ...s }, NOW)[0]

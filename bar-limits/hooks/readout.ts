@@ -6,8 +6,16 @@ const CELLS = 10
 const PACE_MIN_ELAPSED = 2
 const WINDOW_SECONDS: Record<Limit['kind'], number> = { five_hour: 18_000, seven_day: 604_800, model: 604_800 }
 
-/** A stretch of the line of one color. */
-export type Run = { text: string; color: string; isBold?: boolean }
+/**
+ * A bar drawn of boxes, not glyphs: the share used, the share of the window
+ * elapsed where the cursor is shown, whether the pace is fast, which makes the
+ * cursor solid, and the color of what is left; what is used, and the cursor,
+ * take their run's color.
+ */
+export type Bar = { used: number; elapsed?: number; isFast: boolean; emptyColor: string }
+
+/** A stretch of the line of one color, or a bar of boxes, which has no text. */
+export type Run = { text: string; color: string; isBold?: boolean; bar?: Bar }
 
 /** 1d6h, 3h53m, 53m: how long until `seconds` from now. */
 export const until = (seconds: number) => {
@@ -26,9 +34,10 @@ export const until = (seconds: number) => {
  * A window as runs of one color: its label, the bar with the elapsed time as a
  * cursor, the share used, its pace with its percent and the time to reset, each part as the
  * settings say. All of it takes the color of its pace's tier, the low one while the pace is not judged; past its
- * reset, before a response reports the new one, the window counts as unused.
+ * reset, before a response reports the new one, the window counts as unused. `ofBoxes` asks for the bar as one run
+ * that a surface draws of boxes.
  */
-export const runsOf = (limit: Limit, s: Preferences, now: number): Run[] => {
+export const runsOf = (limit: Limit, s: Preferences, now: number, ofBoxes = false): Run[] => {
   const window = WINDOW_SECONDS[limit.kind]
   const parsed = limit.resetsAt === undefined ? NaN : Date.parse(limit.resetsAt.replace(/\.\d+/, ''))
   const resetsAt = Number.isNaN(parsed) || parsed <= now ? undefined : Math.floor(parsed / 1000)
@@ -48,7 +57,20 @@ export const runsOf = (limit: Limit, s: Preferences, now: number): Run[] => {
   const tier = { color, isBold: isFast }
   const runs: Run[] = [{ ...tier, text: label }]
 
-  if (s.showBar) {
+  if (s.showBar && ofBoxes) {
+    const elapsedShown = s.showCursor ? timePct : undefined
+
+    runs.push({
+      ...tier,
+      text: '',
+      bar: {
+        used: pct,
+        ...(elapsedShown === undefined ? {} : { elapsed: elapsedShown }),
+        isFast,
+        emptyColor: s.emptyColor,
+      },
+    })
+  } else if (s.showBar) {
     const filled = Math.min(Math.floor(pct / 10), CELLS)
     const cursor = s.showCursor && timePct !== undefined ? Math.min(Math.floor(timePct / 10), CELLS - 1) : -1
     runs.push({ ...tier, text: ' ' })
@@ -93,7 +115,13 @@ export const runsOf = (limit: Limit, s: Preferences, now: number): Run[] => {
   return runs.reduce<Run[]>((joined, run) => {
     const last = joined.at(-1)
 
-    if (last !== undefined && last.color === run.color && last.isBold === run.isBold) {
+    if (
+      last !== undefined &&
+      last.bar === undefined &&
+      run.bar === undefined &&
+      last.color === run.color &&
+      last.isBold === run.isBold
+    ) {
       return [...joined.slice(0, -1), { ...last, text: last.text + run.text }]
     }
 

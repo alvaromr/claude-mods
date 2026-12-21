@@ -11,8 +11,10 @@ entry names its mod.
 - `bar-context`, `bar-limits`, `ui-companion`, `ui-linkify`, `ui-mods`: in the desktop app, the band above the prompt
   holds them in one row laid as the terminal's footer, the model and effort first, then the limits, then the mods'
   buttons side by side, where each had a row of its own between rules; any of them alone keeps a row of its own. It is
-  in the monospaced font, its parts as close together as the app's buttons allow, and a line wider than the band goes
-  on below, where it was cut with "…". The companion's note there closes with a plain ✕.
+  in the monospaced font, its parts as close together as the app's buttons allow. The limits' and the context's bars
+  are thin lines that stretch with the band, the limits' with the terminal's diamond where the time elapsed is, and
+  where the band is too narrow they hide, so a line never wraps or is cut with "…" and its text always shows. The
+  companion's note there closes with a plain ✕.
 
 ### Fixed
 

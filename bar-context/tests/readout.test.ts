@@ -32,6 +32,21 @@ test('the window is a bar of ten cells in the tier color, with its share after i
   ])
 })
 
+test('drawn of boxes, the bar is one run, in the tier color, that tells the share used, with no glyphs', () => {
+  const runs = runsOf(DEFAULTS, { percent: 42, tokens: 84_000, window: 200_000 }, NO_CACHE, NO_SPEED, null, true)
+
+  expect(runs).toEqual([
+    [
+      { color: MUTED, isBold: false, text: 'Context' },
+      { color: MUTED, isBold: false, text: '', bar: { used: 42, emptyColor: '#5f5f5f' } },
+      { color: MUTED, isBold: false, text: ' 42%' },
+    ],
+  ])
+  expect(
+    runsOf({ ...DEFAULTS, showBar: false }, { percent: 42, window: 200_000 }, NO_CACHE, NO_SPEED, null, true),
+  ).toEqual([[{ color: MUTED, isBold: false, text: 'Context 42%' }]])
+})
+
 test('the tier turns amber from the mid share and bold red from the high one', () => {
   const at = (percent: number) => runsOf(DEFAULTS, { percent, window: 200_000 }, NO_CACHE, NO_SPEED)[0]?.[0]
 

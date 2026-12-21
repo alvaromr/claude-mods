@@ -27,8 +27,9 @@ import {
 } from './preferences'
 import type { Flag, Words } from './preferences'
 import { cycled, runsOf, shownOf } from './readout'
-import type { Run } from './readout'
+import type { Bar, Run } from './readout'
 import { banded, laysIn, marked } from './band'
+import { stretchesOf } from './bar'
 import { slotted } from './slots'
 import { TEXT } from './text'
 import { cycleMs, fetchWait } from './timing'
@@ -308,11 +309,53 @@ const togglePane = async ($: Engine, surface: RenderSurface) => {
   }
 }
 
+// A bar of boxes, in the band's rows: the share used as a thin line in its
+// run's color, the cursor the terminal's diamond on it, in a column of its own
+// as a glyph the face may lack must be. It takes an even share of the room the
+// text leaves, and below 4 columns it is hidden: an empty Box before it lets it
+// wrap onto a second row, which its own Box clips.
+const BAR_HEIGHT = 0.25
+
+const barDrawn = (Box: Elements['Box'], Text: Elements['Text'], color: string, bar: Bar) => (
+  <Box
+    key="bar"
+    flexGrow={1}
+    flexShrink={1}
+    minWidth={0}
+    height={1}
+    flexWrap="wrap"
+    overflow="hidden"
+    alignItems="center"
+  >
+    <Box key="before" width={0} />
+    <Box key="line" flexGrow={1} minWidth={4} height={1} marginLeft={1} alignItems="center">
+      {stretchesOf(bar).map((stretch, i) =>
+        stretch.kind === 'cursor' ? (
+          <Box key={`stretch.${i}`} width={1} flexShrink={0} justifyContent="center">
+            <Text color={color} weight={bar.isFast ? 'semibold' : undefined}>
+              {bar.isFast ? '◆' : '◇'}
+            </Text>
+          </Box>
+        ) : (
+          <Box
+            key={`stretch.${i}`}
+            flexGrow={stretch.grow}
+            height={BAR_HEIGHT}
+            backgroundColor={stretch.kind === 'used' ? color : bar.emptyColor}
+          />
+        ),
+      )}
+    </Box>
+  </Box>
+)
+
 // A row of its own, the first of the slot rows, where the status line drew it:
 // the windows, all in a line or one at a time that a click passes on, and the
 // ⚙ that opens the settings, which stays when no window is shown. The desktop
-// app pads each button, so there no gap is added before the ⚙, and a line too
-// long for the band goes on below it, where the terminal cuts it.
+// app pads each button, so there no gap is added before the ⚙; there the line
+// keeps to one row, where the terminal cuts it: its bars are of boxes and
+// share the room its text leaves, and hide where it leaves too little; the
+// text is never hidden, and only past the band's edge is it clipped.
 const drawn = async (
   $: Engine,
   { Box, Button, Text }: Pick<Elements, 'Box' | 'Button' | 'Text'>,
@@ -322,24 +365,53 @@ const drawn = async (
   const s = await read($, settings)
   const now = await $.clock.now()
   const shown = shownOf(await read($, limits), await read($, models), s)
-  const texts = (runs: Run[], at: number) =>
+  const texts = (runs: Run[], at: number | string) =>
     runs.map((run, i) => (
       <Text key={`${at}.${i}`} color={run.color} weight={run.isBold ? 'semibold' : undefined}>
         {run.text}
       </Text>
     ))
   const one = cycled(shown, s, await read($, view))
+  // A window, after the dot that parts it from the one before: its text, which
+  // keeps its width, round its bar.
+  const ofBoxes = (limit: Limit, at: number) => {
+    const runs = runsOf(limit, s, now, true)
+    const where = runs.findIndex(run => run.bar !== undefined)
+    const barRun = runs[where]
+    const after = where < 0 ? [] : runs.slice(where + 1)
+
+    return (
+      <Box key={`window.${at}`} flexGrow={1} alignItems="center">
+        <Box flexShrink={0}>
+          {at > 0 && (
+            <Text key={`sep.${at}`} dimColor>
+              {' · '}
+            </Text>
+          )}
+          {texts(where < 0 ? runs : runs.slice(0, where), at)}
+        </Box>
+        {barRun?.bar !== undefined && barDrawn(Box, Text, barRun.color, barRun.bar)}
+        {after.length > 0 && <Box flexShrink={0}>{texts(after, `${at}.after`)}</Box>}
+      </Box>
+    )
+  }
 
   return (
-    <Box key="slot:0.1:bar-limits" flexDirection="row" gap={isDesktop ? 0 : 1}>
+    <Box key="slot:0.1:bar-limits" flexDirection="row" gap={isDesktop ? 0 : 1} flexGrow={isDesktop ? 1 : undefined}>
       {one !== undefined ? (
         <Button key="bar-limits-next" plain onPress={() => void update($, view, n => n + 1)}>
           {texts(runsOf(one, s, now), 0)}
         </Button>
+      ) : isDesktop ? (
+        shown.length > 0 && (
+          <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden" alignItems="center">
+            {shown.map(ofBoxes)}
+          </Box>
+        )
       ) : (
         shown.length > 0 && (
           <Box flexShrink={1}>
-            <Text wrap={isDesktop ? 'wrap' : 'truncate-end'}>
+            <Text wrap="truncate-end">
               {shown.flatMap((limit, at) => [
                 ...(at > 0
                   ? [

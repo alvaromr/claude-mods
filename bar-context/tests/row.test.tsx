@@ -443,21 +443,26 @@ test('in the desktop app the row joins the row of another mod that shares the ba
   }
 
   const [own = [], other] = await band('desktop')
-  // No blank between the model and the effort: the app pads each button.
-  expect(own.join('')).toBe('Opus 5.5high · Context ▰▱▱▱▱▱▱▱▱▱ 19%⚙')
+  // No blank between the model and the effort: the app pads each button. The bar is of boxes, with no glyphs.
+  expect(own.join('')).toBe('Opus 5.5high · Context 19%⚙')
   expect(other).toEqual(['other'])
   expect(await band('terminal')).toEqual([['other']])
   isShared = true
   expect(await band('desktop')).toEqual([['other', ...own]])
 })
 
-test('in the desktop app the row is monospaced and a line too long goes on below, where the terminal cuts it', async ($, on) => {
+test('in the desktop app the row is monospaced and keeps to one row, its bar of boxes, where the terminal cuts it', async ($, on) => {
   const it = stage($, on)
 
   await it.start()
 
-  type Drawn = { props?: { mono?: boolean; wrap?: string }; children?: (Drawn | string)[] }
-  // Whether any Box is monospaced, and how each Text with a wrap of its own wraps.
+  type Drawn = {
+    props?: { key?: string; mono?: boolean; wrap?: string; overflow?: string; flexWrap?: string; height?: number }
+    children?: (Drawn | string)[]
+  }
+  // Whether any Box is monospaced, how each Text with a wrap of its own wraps,
+  // the Boxes that clip a second row they wrap onto (one round the bar, which
+  // hides it where too little room is left), and the bars of boxes.
   const looks = async (surface: 'terminal' | 'desktop') => {
     const ui = await $.ui.mount(
       surface === 'terminal'
@@ -486,11 +491,15 @@ test('in the desktop app the row is monospaced and a line too long goes on below
     return {
       isMono: nodes.some(node => node.props?.mono === true),
       wraps: nodes.flatMap(node => (node.props?.wrap === undefined ? [] : [node.props.wrap])),
+      clips: nodes.filter(
+        ({ props }) => props?.flexWrap === 'wrap' && props.overflow === 'hidden' && props.height === 1,
+      ).length,
+      bars: nodes.filter(node => node.props?.key === 'bar').length,
     }
   }
 
-  expect(await looks('desktop')).toEqual({ isMono: true, wraps: ['wrap'] })
-  expect(await looks('terminal')).toEqual({ isMono: false, wraps: ['truncate-end'] })
+  expect(await looks('desktop')).toEqual({ isMono: true, wraps: [], clips: 1, bars: 1 })
+  expect(await looks('terminal')).toEqual({ isMono: false, wraps: ['truncate-end'], clips: 0, bars: 0 })
 })
 
 test('⚙ opens the pane, whose changes hold for the session, and saved as global, for the next one', async ($, on) => {
