@@ -30,6 +30,18 @@ const unslot = (node: RenderNode): { rest?: RenderNode; taken: RenderNode[] } =>
   return { rest: kept.length === 0 ? undefined : ({ ...(node as Tree), children: kept } as RenderNode), taken }
 }
 
+/** The props of a row of slots. */
+type RowLook = { width: string; gap: number; mono?: boolean }
+
+/** A row of the terminal's footer: two columns between its elements. */
+export const FOOTER_ROW: RowLook = { width: '100%', gap: 2 }
+
+/**
+ * A row of the desktop app's band: in the monospaced font, as the terminal
+ * draws it, and with no gap, as the app pads each button.
+ */
+export const BAND_ROW: RowLook = { width: '100%', gap: 0, mono: true }
+
 /**
  * The footer's shared rows, and in the desktop app the band's above the
  * prompt. An element keyed `slot:<row>.<place>:<mod>`, of any
@@ -37,11 +49,9 @@ const unslot = (node: RenderNode): { rest?: RenderNode; taken: RenderNode[] } =>
  * laid with this mod's (`own`) in its row: rows in their numbers' order after the rest,
  * each in its places' order, first come first served where two share one or
  * give none. Every mod drawing there does the same, so the footer comes out
- * alike whatever order the mods run in. In the desktop app's band
- * (`isBand`) the rows are set in the monospaced font, as the terminal draws
- * them, and with no gap, as the app pads each button.
+ * alike whatever order the mods run in. Each row takes the props of `look`.
  */
-export const slotted = (beneath: RenderNode, own: RenderNode, isBand = false): RenderElement => {
+export const slotted = (beneath: RenderNode, own: RenderNode, look: RowLook = FOOTER_ROW): RenderElement => {
   const { rest, taken } = unslot(beneath)
   const rows = new Map<number, { place: number; item: RenderNode }[]>()
 
@@ -56,7 +66,7 @@ export const slotted = (beneath: RenderNode, own: RenderNode, isBand = false): R
     .sort(([a], [b]) => a - b)
     .map(([, items]) => ({
       type: 'Box',
-      props: isBand ? { width: '100%', gap: 0, mono: true } : { width: '100%', gap: 2 },
+      props: look,
       children: items.sort((a, b) => a.place - b.place).map(({ item }) => item),
     }))
 

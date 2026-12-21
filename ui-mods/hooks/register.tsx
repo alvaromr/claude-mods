@@ -8,7 +8,7 @@ import { applyingOf, isMod, keyOf, listedMods, modOf } from './mods'
 import type { Installed } from './mods'
 import { activeOf, BOXES, groupsOf, hoverBgOf } from './pane'
 import { banded, laysIn, marked } from './band'
-import { slotted } from './slots'
+import { BAND_ROW, slotted } from './slots'
 import { flipped, folded, pressOf, restored, switchable, withSwitch } from './switches'
 import { TEXT } from './text'
 
@@ -249,7 +249,7 @@ export const register: Register = on => {
 
     return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('ui-mods', e.plugin, beneath)
       ? beneath
-      : marked('ui-mods', slotted(beneath, drawn($, $.ui.resolve(e)), true))
+      : marked('ui-mods', slotted(beneath, drawn($, $.ui.resolve(e)), BAND_ROW))
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>

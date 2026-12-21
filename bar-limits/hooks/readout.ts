@@ -17,6 +17,9 @@ export type Bar = { used: number; elapsed?: number; isFast: boolean; emptyColor:
 /** A stretch of the line of one color, or a bar of boxes, which has no text. */
 export type Run = { text: string; color: string; isBold?: boolean; bar?: Bar }
 
+/** How a surface draws the bar: as the terminal's glyphs, or of boxes. */
+export type BarDrawing = 'glyphs' | 'boxes'
+
 /** 1d6h, 3h53m, 53m: how long until `seconds` from now. */
 export const until = (seconds: number) => {
   if (seconds <= 0) {
@@ -34,10 +37,10 @@ export const until = (seconds: number) => {
  * A window as runs of one color: its label, the bar with the elapsed time as a
  * cursor, the share used, its pace with its percent and the time to reset, each part as the
  * settings say. All of it takes the color of its pace's tier, the low one while the pace is not judged; past its
- * reset, before a response reports the new one, the window counts as unused. `ofBoxes` asks for the bar as one run
- * that a surface draws of boxes.
+ * reset, before a response reports the new one, the window counts as unused. Drawn of `'boxes'`, the bar is one run
+ * that the surface draws.
  */
-export const runsOf = (limit: Limit, s: Preferences, now: number, ofBoxes = false): Run[] => {
+export const runsOf = (limit: Limit, s: Preferences, now: number, drawing: BarDrawing = 'glyphs'): Run[] => {
   const window = WINDOW_SECONDS[limit.kind]
   const parsed = limit.resetsAt === undefined ? NaN : Date.parse(limit.resetsAt.replace(/\.\d+/, ''))
   const resetsAt = Number.isNaN(parsed) || parsed <= now ? undefined : Math.floor(parsed / 1000)
@@ -57,7 +60,7 @@ export const runsOf = (limit: Limit, s: Preferences, now: number, ofBoxes = fals
   const tier = { color, isBold: isFast }
   const runs: Run[] = [{ ...tier, text: label }]
 
-  if (s.showBar && ofBoxes) {
+  if (s.showBar && drawing === 'boxes') {
     const elapsedShown = s.showCursor ? timePct : undefined
 
     runs.push({

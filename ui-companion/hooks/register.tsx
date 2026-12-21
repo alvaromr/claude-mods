@@ -41,7 +41,7 @@ import {
 import { isSilent, messageOf, whyUnanswered } from './reply'
 import { isSent, points, sentDigest, sentLines, sentNote, sharable } from './share'
 import { banded, laysIn, marked } from './band'
-import { slotted } from './slots'
+import { BAND_ROW, slotted } from './slots'
 import { TEXT } from './text'
 import { isCompaction, isOwnAnswer, isQueued, isSameTurn, keeping } from './turns'
 import { isCommenting, isReading, startView } from './view'
@@ -602,7 +602,7 @@ export const register: Register = on => {
       return beneath
     }
 
-    const laid = isDesktop ? marked('ui-companion', slotted(beneath, await drawn($, elements), true)) : beneath
+    const laid = isDesktop ? marked('ui-companion', slotted(beneath, await drawn($, elements), BAND_ROW)) : beneath
     const now = await read($, view)
     const all = await read($, setups)
     const kept = await read($, alerts)

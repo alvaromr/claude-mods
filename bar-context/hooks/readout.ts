@@ -8,6 +8,9 @@ export type Bar = { used: number; emptyColor: string }
 /** A stretch of the row of one color, or a bar of boxes, which has no text. */
 export type Run = { text: string; color: string; isBold?: boolean; bar?: Bar }
 
+/** How a surface draws the bar: as the terminal's glyphs, or of boxes. */
+export type BarDrawing = 'glyphs' | 'boxes'
+
 /** The prompt cache and its last miss, as they stand `now`. */
 type CacheNow = { cache: PromptCache | null; miss: Miss | null; now: number }
 
@@ -35,7 +38,7 @@ const until = (seconds: number) => {
  * own: the context window as a bar and its share in the tier's color, the
  * prompt cache's time left and its last miss, the output speed and the
  * session's estimated cost in dollars, each part as the settings say, as runs of one color; parts with nothing to show are
- * left out. `ofBoxes` asks for the bar as one run that a surface draws of boxes.
+ * left out. Drawn of `'boxes'`, the bar is one run that the surface draws.
  */
 export const runsOf = (
   s: Preferences,
@@ -43,7 +46,7 @@ export const runsOf = (
   cacheNow: CacheNow,
   rate: Speed,
   cost: number | null = null,
-  ofBoxes = false,
+  drawing: BarDrawing = 'glyphs',
 ): Run[][] => {
   const parts: Run[][] = []
 
@@ -56,7 +59,7 @@ export const runsOf = (
     const filled = Math.min(Math.floor(pct / 10), CELLS)
     const runs: Run[] = [{ ...tier, text: s.contextLabel }]
 
-    if (s.showBar && ofBoxes) {
+    if (s.showBar && drawing === 'boxes') {
       runs.push({ ...tier, text: '', bar: { used: pct, emptyColor: s.emptyColor } })
     } else if (s.showBar) {
       runs.push({ ...tier, text: ` ${'▰'.repeat(filled)}` }, { color: s.emptyColor, text: '▱'.repeat(CELLS - filled) })

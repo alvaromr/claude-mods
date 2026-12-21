@@ -10,7 +10,7 @@ import { countOf, DEFAULTS, isActive, isRefused, KEYS, SITE } from './preference
 import { cutAtLinks } from './prompt-links'
 import { change, forgetProject, provenance, save, shown, start } from './settings'
 import { banded, laysIn, marked } from './band'
-import { slotted } from './slots'
+import { BAND_ROW, slotted } from './slots'
 import { TEXT } from './text'
 
 const PANE = 'linkify'
@@ -111,7 +111,7 @@ export const register: Register = on => {
 
     return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('ui-linkify', e.plugin, beneath)
       ? beneath
-      : marked('ui-linkify', slotted(beneath, drawn($, await shown($), $.ui.resolve(e)), true))
+      : marked('ui-linkify', slotted(beneath, drawn($, await shown($), $.ui.resolve(e)), BAND_ROW))
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>

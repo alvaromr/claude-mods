@@ -25,7 +25,7 @@ import type { Words } from './preferences'
 import { compactShare, runsOf, short, warningShown } from './readout'
 import type { Bar, Run } from './readout'
 import { banded, laysIn, marked } from './band'
-import { placed } from './slots'
+import { BAND_ROW, placed } from './slots'
 import { TEXT } from './text'
 import { effortStarted, fillAfter, fillAtStart, fillOf, isTimed, modelAsked, modelNamed, speedAfter } from './usage'
 
@@ -307,7 +307,7 @@ const drawn = async (
   const s = await read($, settings)
   const window = await read($, fill)
   const cacheNow = { cache: await read($, promptCache), miss: await read($, miss), now: await $.clock.now() }
-  const parts = runsOf(s, window, cacheNow, await read($, speed), await read($, cost), isDesktop)
+  const parts = runsOf(s, window, cacheNow, await read($, speed), await read($, cost), isDesktop ? 'boxes' : 'glyphs')
   const full = compactShare(s, window)
   const shown = await read($, model)
   const choosing = await read($, picker)
@@ -546,7 +546,9 @@ export const register: Register = on => {
         </Box>
       )
 
-    return isShared ? marked('bar-context', placed(warned, await drawn($, $.ui.resolve(e), e.surface), true)) : warned
+    return isShared
+      ? marked('bar-context', placed(warned, await drawn($, $.ui.resolve(e), e.surface), BAND_ROW))
+      : warned
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>

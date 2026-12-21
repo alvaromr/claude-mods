@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { RenderNode } from 'claude-code'
 
-import { placed } from '../hooks/slots'
+import { BAND_ROW, placed } from '../hooks/slots'
 
 const node = (type: string, key?: string, children: RenderNode[] = []) =>
   ({ type, props: key === undefined ? {} : { key }, children }) as unknown as RenderNode
@@ -24,7 +24,7 @@ test('in the desktop app’s band a slot row is monospaced, with no gap', () => 
   const a = node('Text', 'slot:1.1:a')
   const row = { ...ROW, props: { width: '100%', gap: 0, mono: true }, children: [a] }
 
-  expect(placed(a, 'own', true)).toEqual({ ...BAND, children: ['own', row] })
+  expect(placed(a, 'own', BAND_ROW)).toEqual({ ...BAND, children: ['own', row] })
 })
 
 test('the slots of every mod are taken out of what is beneath and laid in rows after the own row', () => {

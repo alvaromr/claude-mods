@@ -30,7 +30,7 @@ import { cycled, runsOf, shownOf } from './readout'
 import type { Bar, Run } from './readout'
 import { banded, laysIn, marked } from './band'
 import { stretchesOf } from './bar'
-import { slotted } from './slots'
+import { BAND_ROW, slotted } from './slots'
 import { TEXT } from './text'
 import { cycleMs, fetchWait } from './timing'
 
@@ -375,7 +375,7 @@ const drawn = async (
   // A window, after the dot that parts it from the one before: its text, which
   // keeps its width, round its bar.
   const ofBoxes = (limit: Limit, at: number) => {
-    const runs = runsOf(limit, s, now, true)
+    const runs = runsOf(limit, s, now, 'boxes')
     const where = runs.findIndex(run => run.bar !== undefined)
     const barRun = runs[where]
     const after = where < 0 ? [] : runs.slice(where + 1)
@@ -465,7 +465,7 @@ export const register: Register = on => {
 
     return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('bar-limits', e.plugin, beneath)
       ? beneath
-      : marked('bar-limits', slotted(beneath, await drawn($, $.ui.resolve(e), e.surface), true))
+      : marked('bar-limits', slotted(beneath, await drawn($, $.ui.resolve(e), e.surface), BAND_ROW))
   })
 
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>
