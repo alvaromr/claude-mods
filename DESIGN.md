@@ -38,6 +38,13 @@ glyph there. All of them follow the same rules, so the fifteen read as one famil
   `slot:<row>.<place>:<mod>`, and every mod takes out everyone's and places them again, so the order does not depend on
   which mod draws first. Rows in use: 0 limits, 1 the `ui-` buttons (mods 1.1, companion 1.2, declutter 1.3, linkify
   1.4, colorify 1.5), 9 git, 10 path. A row without a key goes right after the engine's own and before the numbered ones.
+- The desktop app has no room in its footer, so there a mod draws its row in the band above the prompt. The app asks
+  each plugin for a row of its own and draws a rule and a gap between every two, so each mod that draws there shares
+  one row, as the footer's: it keys the row it lays `band:<mod>`, lays its own part by the slot convention in its row
+  and in every row drawn beneath it that carries such a key (an `AbovePrompt` hook on `plugin: "*"`), and leaves out,
+  in an `AbovePromptList` hook, each marked row whose elements another marked row holds too (`hooks/band.ts`). Each
+  mod does it alone, so the band reads as the footer with any of them loaded; a row of a plugin that does not mark
+  its row stays as it was drawn.
 - A mod without a row of its own that has settings puts a button with its name in row 1, which opens and closes its
   pane. If the mod can be turned off, the button starts with a dot: a green (`success`) `●` while it works, a
   gray (`inactive`) `○` when off, so the state does not rest on color alone.

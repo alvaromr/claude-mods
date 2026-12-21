@@ -7,6 +7,7 @@ import type { RowsProps } from './list'
 import { applyingOf, isMod, keyOf, listedMods, modOf } from './mods'
 import type { Installed } from './mods'
 import { activeOf, BOXES, groupsOf, hoverBgOf } from './pane'
+import { banded, laysIn, marked } from './band'
 import { slotted } from './slots'
 import { flipped, folded, pressOf, restored, switchable, withSwitch } from './switches'
 import { TEXT } from './text'
@@ -240,11 +241,20 @@ export const register: Register = on => {
     return e.surface === 'desktop' ? beneath : slotted(beneath, drawn($, $.ui.resolve(e)))
   })
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  // The desktop app's footer is one short line that hides what does not fit:
+  // there the button is in the band above the prompt, in the row of every mod
+  // that shares it, and the list leaves one of those rows (hooks/band.ts).
+  on('ui.render', { component: 'AbovePrompt', plugin: '*' }, async ($, e, next) => {
     const beneath = await next(e)
 
-    return e.surface !== 'desktop' || e.props.hasSurvey ? beneath : slotted(beneath, drawn($, $.ui.resolve(e)))
+    return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('ui-mods', e.plugin, beneath)
+      ? beneath
+      : marked('ui-mods', slotted(beneath, drawn($, $.ui.resolve(e))))
   })
+
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>
+    e.surface === 'desktop' ? next({ ...e, props: { ...e.props, rows: banded(e.props.rows) } }) : next(e),
+  )
 
   // The session loaded its plugins again: a reload, or a mod switched by other means.
   // No test raises the engine's `state.set` (docs/decisions/engine-state-hooks.md), so this hook only hands it on.

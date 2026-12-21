@@ -23,6 +23,7 @@ import {
 } from './preferences'
 import type { Words } from './preferences'
 import { compactShare, runsOf, short, warningShown } from './readout'
+import { banded, laysIn, marked } from './band'
 import { placed } from './slots'
 import { TEXT } from './text'
 import { effortStarted, fillAfter, fillAtStart, fillOf, isTimed, modelAsked, modelNamed, speedAfter } from './usage'
@@ -454,9 +455,17 @@ export const register: Register = on => {
   // The band holds a row for each mod, which core stacks: what is drawn beneath
   // this one (core's own) stays, after the warning and on the row below where
   // both do not fit. The desktop app's footer is one short line that hides
-  // what does not fit: there the row is in the band too.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  // what does not fit: there the row is in the band too, with the warning, in
+  // the row of every mod that shares it, and the list leaves one of those rows
+  // (hooks/band.ts).
+  on('ui.render', { component: 'AbovePrompt', plugin: '*' }, async ($, e, next) => {
     const beneath = await next(e)
+    const isShared = e.surface === 'desktop' && !e.props.hasSurvey
+
+    if (isShared ? !laysIn('bar-context', e.plugin, beneath) : e.plugin !== 'bar-context') {
+      return beneath
+    }
+
     const cold = coldOf(await read($, promptCache), await $.clock.now())
     const s = await read($, settings)
     const found = warningShown(e.props, cold, s)
@@ -474,8 +483,12 @@ export const register: Register = on => {
         </Box>
       )
 
-    return e.surface !== 'desktop' || e.props.hasSurvey ? warned : placed(warned, await drawn($, $.ui.resolve(e)))
+    return isShared ? marked('bar-context', placed(warned, await drawn($, $.ui.resolve(e)))) : warned
   })
+
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>
+    e.surface === 'desktop' ? next({ ...e, props: { ...e.props, rows: banded(e.props.rows) } }) : next(e),
+  )
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)

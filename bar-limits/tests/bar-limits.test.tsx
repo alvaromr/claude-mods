@@ -821,6 +821,47 @@ test('the row is in the footer outside the desktop app, and in the band above th
   expect(await drawn({ ...BAND, surface: 'desktop' })).toEqual([true, true])
 })
 
+test('in the desktop app the row joins the row of another mod that shares the band, and one row is left', async ($, on) => {
+  // The row of another plugin, the test's own hook: marked while it shares the band.
+  let isShared = false
+  on('ui.render', { component: 'AbovePrompt' }, (engine, e) => {
+    const { Box, Text } = engine.ui.resolve(e)
+
+    return (
+      <Box key={isShared ? 'band:other' : 'other'}>
+        <Text>other</Text>
+      </Box>
+    )
+  })
+  const it = stage(on)
+
+  await begin($, it)
+
+  type Drawn = { type: string; props?: { label?: string }; children?: (Drawn | string)[]; part?: unknown }
+  // The words of each row of the band, a button's by its label.
+  const words = (node: Drawn | string): string[] =>
+    typeof node === 'string'
+      ? [node]
+      : node.type === 'Button'
+        ? [node.props?.label ?? '']
+        : (node.children ?? []).flatMap(words)
+  const band = async (surface: 'terminal' | 'desktop') => {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    const drawn = (await ui.drawn()) as unknown as Drawn
+
+    await ui.unmount()
+
+    return (drawn.part === undefined ? (drawn.children as Drawn[]) : [drawn]).map(words)
+  }
+
+  const [own = [], other] = await band('desktop')
+  expect(own.join('')).toBe(`${BASE}${FABLE}⚙`)
+  expect(other).toEqual(['other'])
+  expect(await band('terminal')).toEqual([['other']])
+  isShared = true
+  expect(await band('desktop')).toEqual([['other', ...own]])
+})
+
 test('the other mods’ slots are laid in their rows’ and places’ order, with the limits in the first row', async ($, on) => {
   const it = stage(on)
 

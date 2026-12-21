@@ -396,6 +396,60 @@ test('a screen of the desktop app that places no panes gets a toast for ⚙, and
   await footer.unmount()
 })
 
+test('in the desktop app the row joins the row of another mod that shares the band, and one row is left', async ($, on) => {
+  const it = stage($, on)
+  // The row of another plugin, the test's own hook: marked while it shares the band.
+  let isShared = false
+  on('ui.render', { component: 'AbovePrompt' }, (engine, e) => {
+    const { Box, Text } = engine.ui.resolve(e)
+
+    return (
+      <Box key={isShared ? 'band:other' : 'other'}>
+        <Text>other</Text>
+      </Box>
+    )
+  })
+
+  await it.start()
+
+  type Drawn = { type: string; props?: { label?: string }; children?: (Drawn | string)[]; part?: unknown }
+  // The words of each row of the band, a button's by its label.
+  const words = (node: Drawn | string): string[] =>
+    typeof node === 'string'
+      ? [node]
+      : node.type === 'Button'
+        ? [node.props?.label ?? '']
+        : (node.children ?? []).flatMap(words)
+  const band = async (surface: 'terminal' | 'desktop') => {
+    const ui = await $.ui.mount({
+      plugin: 'bar-context',
+      component: 'AbovePrompt',
+      surface,
+      props: {
+        hasSurvey: false,
+        isCollapsed: false,
+        isWorking: false,
+        maxRows: 10,
+        bodyColumns: 80,
+        scroll: { offset: 0, bodyRows: 10 },
+        view: {},
+      },
+    })
+    const drawn = (await ui.drawn()) as unknown as Drawn
+
+    await ui.unmount()
+
+    return (drawn.part === undefined ? (drawn.children as Drawn[]) : [drawn]).map(words)
+  }
+
+  const [own = [], other] = await band('desktop')
+  expect(own.join('')).toBe('Opus 5.5 high · Context ▰▱▱▱▱▱▱▱▱▱ 19%⚙')
+  expect(other).toEqual(['other'])
+  expect(await band('terminal')).toEqual([['other']])
+  isShared = true
+  expect(await band('desktop')).toEqual([['other', ...own]])
+})
+
 test('⚙ opens the pane, whose changes hold for the session, and saved as global, for the next one', async ($, on) => {
   const it = stage($, on)
 

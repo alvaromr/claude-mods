@@ -989,6 +989,43 @@ test('the button is in the desktop app’s band and the terminal’s footer, and
   expect(await buttons('AbovePrompt', 'terminal')).toEqual([])
 })
 
+test('in the desktop app the button joins the row of another mod that shares the band, and one row is left', async ($, on) => {
+  stage(on)
+  // The row of another plugin, the test's own hook: marked while it shares the band.
+  let isShared = true
+  on('ui.render', { component: 'AbovePrompt' }, (engine, e) => {
+    const { Box, Text } = engine.ui.resolve(e)
+
+    return (
+      <Box key={isShared ? 'band:other' : 'other'}>
+        <Text>other</Text>
+      </Box>
+    )
+  })
+
+  type Drawn = { type: string; props?: { label?: string }; children?: (Drawn | string)[]; part?: unknown }
+  // The words of each row of the band, a button's by its label.
+  const words = (node: Drawn | string): string[] =>
+    typeof node === 'string'
+      ? [node]
+      : node.type === 'Button'
+        ? [node.props?.label ?? '']
+        : (node.children ?? []).flatMap(words)
+  const band = async (surface: 'terminal' | 'desktop') => {
+    const ui = await $.ui.mount({ plugin: 'ui-mods', component: 'AbovePrompt', surface, props: BAND })
+    const drawn = (await ui.drawn()) as unknown as Drawn
+
+    await ui.unmount()
+
+    return (drawn.part === undefined ? (drawn.children as Drawn[]) : [drawn]).map(words)
+  }
+
+  expect(await band('desktop')).toEqual([['other', 'mods']])
+  expect(await band('terminal')).toEqual([['other']])
+  isShared = false
+  expect(await band('desktop')).toEqual([['mods'], ['other']])
+})
+
 test('the row’s checkbox of a mod that cannot be switched off switches nothing, the others’ do', async ($, on) => {
   const { switched } = stage(on)
   await command($, MODS)

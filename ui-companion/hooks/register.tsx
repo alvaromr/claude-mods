@@ -40,6 +40,7 @@ import {
 } from './preferences'
 import { isSilent, messageOf, whyUnanswered } from './reply'
 import { isSent, points, sentDigest, sentLines, sentNote, sharable } from './share'
+import { banded, laysIn, marked } from './band'
 import { slotted } from './slots'
 import { TEXT } from './text'
 import { isCompaction, isOwnAnswer, isQueued, isSameTurn, keeping } from './turns'
@@ -587,16 +588,20 @@ export const register: Register = on => {
   // setup says (while the pane is put away, or always), in its color: a press
   // on it brings the pane back, ✕ puts it away, and under it the whole is
   // included in the conversation or deleted, the alert gone with it. A question
-  // asked there has the band to itself.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  // asked there has the band to itself. In the desktop app all of it is in the
+  // row of every mod that shares the band, and the list leaves one of those
+  // rows (hooks/band.ts); there ✕ is a plain button, as the app would set the
+  // whole shared row aside for its native close.
+  on('ui.render', { component: 'AbovePrompt', plugin: '*' }, async ($, e, next) => {
     const beneath = await next(e)
     const elements = $.ui.resolve(e)
+    const isDesktop = e.surface === 'desktop'
 
-    if (e.props.hasSurvey) {
+    if (e.props.hasSurvey || (isDesktop ? !laysIn('ui-companion', e.plugin, beneath) : e.plugin !== 'ui-companion')) {
       return beneath
     }
 
-    const laid = e.surface === 'desktop' ? slotted(beneath, await drawn($, elements)) : beneath
+    const laid = isDesktop ? marked('ui-companion', slotted(beneath, await drawn($, elements))) : beneath
     const now = await read($, view)
     const all = await read($, setups)
     const kept = await read($, alerts)
@@ -609,7 +614,7 @@ export const register: Register = on => {
     const { Box, Button, Text } = elements
 
     return (
-      <Box flexDirection="column">
+      <Box key={isDesktop ? 'band:ui-companion' : undefined} flexDirection="column">
         {laid}
         {shown.map(warned => {
           const accent = ACCENT[warned.mode]
@@ -631,7 +636,7 @@ export const register: Register = on => {
                   key={`alert-dismiss-${warned.mode}`}
                   plain
                   dimColor
-                  role="dismiss"
+                  role={isDesktop ? undefined : 'dismiss'}
                   label="✕"
                   onPress={() => void dismiss($, warned.mode)}
                 />
@@ -665,6 +670,10 @@ export const register: Register = on => {
       </Box>
     )
   })
+
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>
+    e.surface === 'desktop' ? next({ ...e, props: { ...e.props, rows: banded(e.props.rows) } }) : next(e),
+  )
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const elements = $.ui.resolve(e)

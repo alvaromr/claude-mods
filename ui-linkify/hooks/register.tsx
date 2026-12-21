@@ -9,6 +9,7 @@ import { COLUMNS, ROWS } from './pictures'
 import { countOf, DEFAULTS, isActive, isRefused, KEYS, SITE } from './preferences'
 import { cutAtLinks } from './prompt-links'
 import { change, forgetProject, provenance, save, shown, start } from './settings'
+import { banded, laysIn, marked } from './band'
 import { slotted } from './slots'
 import { TEXT } from './text'
 
@@ -102,13 +103,20 @@ export const register: Register = on => {
     return e.surface === 'desktop' ? beneath : slotted(beneath, drawn($, s, $.ui.resolve(e)))
   })
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  // In the desktop app the button is in the band above the prompt, in the row
+  // of every mod that shares it, and the list leaves one of those rows
+  // (hooks/band.ts).
+  on('ui.render', { component: 'AbovePrompt', plugin: '*' }, async ($, e, next) => {
     const beneath = await next(e)
 
-    return e.surface !== 'desktop' || e.props.hasSurvey
+    return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('ui-linkify', e.plugin, beneath)
       ? beneath
-      : slotted(beneath, drawn($, await shown($), $.ui.resolve(e)))
+      : marked('ui-linkify', slotted(beneath, drawn($, await shown($), $.ui.resolve(e))))
   })
+
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>
+    e.surface === 'desktop' ? next({ ...e, props: { ...e.props, rows: banded(e.props.rows) } }) : next(e),
+  )
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)

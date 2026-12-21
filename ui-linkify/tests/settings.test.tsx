@@ -369,6 +369,46 @@ test('the button is in the terminal’s footer and the desktop app’s band, and
   expect(await has('terminal', 'AbovePrompt')).toBe(false)
 })
 
+test('in the desktop app the button joins the row of another mod that shares the band, and one row is left', async ($, on) => {
+  const begin = jira(on)
+  stage(on)
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  // The row of another plugin, the test's own hook: marked while it shares the band.
+  let isShared = true
+  on('ui.render', { component: 'AbovePrompt' }, (engine, e) => {
+    const { Box, Text } = engine.ui.resolve(e)
+
+    return (
+      <Box key={isShared ? 'band:other' : 'other'}>
+        <Text>other</Text>
+      </Box>
+    )
+  })
+  await begin($)
+
+  type Drawn = { type: string; props?: { label?: string }; children?: (Drawn | string)[]; part?: unknown }
+  // The words of each row of the band, a button's by its label.
+  const words = (node: Drawn | string): string[] =>
+    typeof node === 'string'
+      ? [node]
+      : node.type === 'Button'
+        ? [node.props?.label ?? '']
+        : (node.children ?? []).flatMap(words)
+  const band = async (surface: 'terminal' | 'desktop') => {
+    const ui = await $.ui.mount({ plugin: 'ui-linkify', component: 'AbovePrompt', surface, props: BAND })
+    const drawn = (await ui.drawn()) as unknown as Drawn
+
+    await ui.unmount()
+
+    return (drawn.part === undefined ? (drawn.children as Drawn[]) : [drawn]).map(words)
+  }
+
+  expect(await band('desktop')).toEqual([['other', '● linkify']])
+  expect(await band('terminal')).toEqual([['other']])
+  isShared = false
+  expect(await band('desktop')).toEqual([['● linkify'], ['other']])
+})
+
 test('the footer’s shared rows go in their numbers’ and places’ order, after the rest, a place-less item last', async ($, on) => {
   const begin = jira(on)
 

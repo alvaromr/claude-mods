@@ -28,6 +28,7 @@ import {
 import type { Flag, Words } from './preferences'
 import { cycled, runsOf, shownOf } from './readout'
 import type { Run } from './readout'
+import { banded, laysIn, marked } from './band'
 import { slotted } from './slots'
 import { TEXT } from './text'
 import { cycleMs, fetchWait } from './timing'
@@ -378,12 +379,19 @@ export const register: Register = on => {
   })
 
   // The desktop app's footer is one short line that hides what does not fit:
-  // there the row is in the band above the prompt.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  // there the row is in the band above the prompt, in the row of every mod that
+  // shares it, and the list leaves one of those rows (hooks/band.ts).
+  on('ui.render', { component: 'AbovePrompt', plugin: '*' }, async ($, e, next) => {
     const beneath = await next(e)
 
-    return e.surface !== 'desktop' || e.props.hasSurvey ? beneath : slotted(beneath, await drawn($, $.ui.resolve(e)))
+    return e.surface !== 'desktop' || e.props.hasSurvey || !laysIn('bar-limits', e.plugin, beneath)
+      ? beneath
+      : marked('bar-limits', slotted(beneath, await drawn($, $.ui.resolve(e))))
   })
+
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) =>
+    e.surface === 'desktop' ? next({ ...e, props: { ...e.props, rows: banded(e.props.rows) } }) : next(e),
+  )
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)

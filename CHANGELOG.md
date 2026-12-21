@@ -6,6 +6,13 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Changed
+
+- `bar-context`, `bar-limits`, `ui-companion`, `ui-linkify`, `ui-mods`: in the desktop app, the band above the prompt
+  holds them in one row laid as the terminal's footer, the model and effort first, then the limits, then the mods'
+  buttons side by side, where each had a row of its own between rules; any of them alone draws as before. The
+  companion's note there closes with a plain ✕.
+
 ### Fixed
 
 - `bar-context`, `bar-limits`: in the desktop app, ⚙ on a screen that places no panes says so in a toast, where it

@@ -117,6 +117,8 @@ const stage = (
     blocked: null as string | null,
     /** The reason a plugin above refuses a note put in the conversation. */
     refusal: null as string | null,
+    /** Whether the plugin drawing the other row of the band shares it, and so marks it. */
+    isShared: false,
     start: () => $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true }),
     /** The comment is not awaited by the turn: let it land before looking. */
     turn: async (said?: SessionMessage) => {
@@ -220,9 +222,15 @@ const stage = (
     return <Text>auto</Text>
   })
   on('ui.render', { component: 'AbovePrompt' }, (engine, e) => {
-    const { Text } = engine.ui.resolve(e)
+    const { Box, Text } = engine.ui.resolve(e)
 
-    return <Text>auto</Text>
+    return world.isShared ? (
+      <Box key="band:other">
+        <Text>auto</Text>
+      </Box>
+    ) : (
+      <Text>auto</Text>
+    )
   })
 
   return world
@@ -251,6 +259,34 @@ test('the button goes second in the first slot row, before another mod laid bene
   expect(rows).toHaveLength(1)
   expect((await footer.findAll({ type: 'Button' })).map(button => button.text)).toEqual(['○ companion', 'otro'])
   expect((await footer.find({ type: 'Text' }))?.text).toBe('auto')
+})
+
+test('in the desktop app the button joins the row of another mod that shares the band, and one row is left', async ($, on) => {
+  const world = stage($, on)
+
+  await world.start()
+
+  type Drawn = { type: string; props?: { label?: string }; children?: (Drawn | string)[]; part?: unknown }
+  // The words of each row of the band, a button's by its label.
+  const words = (node: Drawn | string): string[] =>
+    typeof node === 'string'
+      ? [node]
+      : node.type === 'Button'
+        ? [node.props?.label ?? '']
+        : (node.children ?? []).flatMap(words)
+  const band = async (surface: 'terminal' | 'desktop') => {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    const drawn = (await ui.drawn()) as unknown as Drawn
+
+    await ui.unmount()
+
+    return (drawn.part === undefined ? (drawn.children as Drawn[]) : [drawn]).map(words)
+  }
+
+  expect(await band('desktop')).toEqual([['○ companion'], ['auto']])
+  expect(await band('terminal')).toEqual([['auto']])
+  world.isShared = true
+  expect(await band('desktop')).toEqual([['auto', '○ companion']])
 })
 
 /** The mod on with its pane up, as most of what it does needs it. */
@@ -993,6 +1029,22 @@ test('a model the engine refuses is said for its mode alone: the others are stil
   await world.turn()
   expect(await pane.find({ type: 'Text', text: /Sin comentario/ })).toBeUndefined()
 
+  await pane.unmount()
+})
+
+test('a note above the prompt has the close of its site in the terminal, and a plain ✕ in the desktop app’s shared row', async ($, on) => {
+  const { world, pane } = await opened($, on)
+  const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  await pane.press({ key: 'minimize' })
+  await world.turn()
+  expect((await terminal.find({ key: 'alert-dismiss-vigilante' }))?.props.role).toBe('dismiss')
+  expect((await desktop.find({ key: 'alert-dismiss-vigilante' }))?.props.role).toBeUndefined()
+  expect(await desktop.find({ key: 'alert-text-vigilante' })).toBeDefined()
+
+  await terminal.unmount()
+  await desktop.unmount()
   await pane.unmount()
 })
 
