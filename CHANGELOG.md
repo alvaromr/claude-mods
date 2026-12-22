@@ -8,11 +8,6 @@ entry names its mod.
 
 ### Changed
 
-- `bar-context`: in the desktop app, the model, effort and context share one row of the band above the prompt with the
-  other mods, laid as the terminal's footer, where each had a row of its own between rules; alone it keeps a row of its
-  own. The row is in the monospaced font, its parts as close together as the app's buttons allow, and the context's
-  bar is a thin line that stretches with the band and hides where the band is too narrow, so the line never wraps or
-  is cut with "…" and its text always shows.
 - `bar-limits`: in the desktop app, the limits share one row of the band above the prompt with the other mods, laid as
   the terminal's footer, where each had a row of its own between rules; alone it keeps a row of its own. The row is in
   the monospaced font, and each bar is a thin line that stretches with the band, with the terminal's diamond where the
@@ -30,9 +25,22 @@ entry names its mod.
 
 ### Fixed
 
-- `bar-context`: in the desktop app, ⚙ on a screen that places no panes says so in a toast, where it did nothing and
-  left the settings open but unseen, so the next press closed them.
 - `bar-limits`: in the desktop app, ⚙ on a screen that places no panes says so in a toast, where it did nothing and
+  left the settings open but unseen, so the next press closed them.
+
+## [bar-context 0.6.0] - 2026-12-22
+
+### Changed
+
+- `bar-context`: in the desktop app, the model, effort and context share one row of the band above the prompt with the
+  other mods, laid as the terminal's footer, where each had a row of its own between rules; alone it keeps a row of its
+  own. The row is in the monospaced font, its parts as close together as the app's buttons allow, and the context's
+  bar is a thin line that stretches with the band and hides where the band is too narrow, so the line never wraps or
+  is cut with "…" and its text always shows.
+
+### Fixed
+
+- `bar-context`: in the desktop app, ⚙ on a screen that places no panes says so in a toast, where it did nothing and
   left the settings open but unseen, so the next press closed them.
 
 ## [pet 0.6.0] - 2026-12-17
