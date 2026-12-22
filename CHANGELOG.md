@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [ui-mods 0.5.0] - 2026-12-22
+
 ### Changed
 
 - `ui-mods`: in the desktop app, its button shares one row of the band above the prompt with the other mods, laid as
