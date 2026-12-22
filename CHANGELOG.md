@@ -8,15 +8,20 @@ entry names its mod.
 
 ### Changed
 
-- `ui-companion`: in the desktop app, its button shares one row of the band above the prompt with the other mods,
-  laid as the terminal's footer, where each had a row of its own between rules; alone it keeps a row of its own. Its
-  note there is in the monospaced font and closes with a plain ✕.
 - `ui-linkify`: in the desktop app, its button shares one row of the band above the prompt with the other mods, laid
   as the terminal's footer, in the monospaced font, where each had a row of its own between rules; alone it keeps a
   row of its own.
 - `ui-mods`: in the desktop app, its button shares one row of the band above the prompt with the other mods, laid as
   the terminal's footer, in the monospaced font, where each had a row of its own between rules; alone it keeps a row
   of its own.
+
+## [ui-companion 0.6.0] - 2026-12-22
+
+### Changed
+
+- `ui-companion`: in the desktop app, its button shares one row of the band above the prompt with the other mods,
+  laid as the terminal's footer, where each had a row of its own between rules; alone it keeps a row of its own. Its
+  note there is in the monospaced font and closes with a plain ✕.
 
 ## [bar-limits 0.7.0] - 2026-12-22
 
