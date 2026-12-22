@@ -8,11 +8,6 @@ entry names its mod.
 
 ### Changed
 
-- `bar-limits`: in the desktop app, the limits share one row of the band above the prompt with the other mods, laid as
-  the terminal's footer, where each had a row of its own between rules; alone it keeps a row of its own. The row is in
-  the monospaced font, and each bar is a thin line that stretches with the band, with the terminal's diamond where the
-  time elapsed is, and hides where the band is too narrow, so the line never wraps or is cut with "…" and its text
-  always shows.
 - `ui-companion`: in the desktop app, its button shares one row of the band above the prompt with the other mods,
   laid as the terminal's footer, where each had a row of its own between rules; alone it keeps a row of its own. Its
   note there is in the monospaced font and closes with a plain ✕.
@@ -22,6 +17,16 @@ entry names its mod.
 - `ui-mods`: in the desktop app, its button shares one row of the band above the prompt with the other mods, laid as
   the terminal's footer, in the monospaced font, where each had a row of its own between rules; alone it keeps a row
   of its own.
+
+## [bar-limits 0.7.0] - 2026-12-22
+
+### Changed
+
+- `bar-limits`: in the desktop app, the limits share one row of the band above the prompt with the other mods, laid as
+  the terminal's footer, where each had a row of its own between rules; alone it keeps a row of its own. The row is in
+  the monospaced font, and each bar is a thin line that stretches with the band, with the terminal's diamond where the
+  time elapsed is, and hides where the band is too narrow, so the line never wraps or is cut with "…" and its text
+  always shows.
 
 ### Fixed
 
