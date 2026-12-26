@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [ui-declutter 0.4.1] - 2026-12-26
+
 ### Fixed
 
 - `ui-declutter`: a long session no longer stalls it, and every other mod with it, until Claude Code unloads it.
