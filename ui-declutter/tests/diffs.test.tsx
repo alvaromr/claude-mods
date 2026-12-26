@@ -426,6 +426,80 @@ test('a large transcript does not hold back a command: running, nothing is read;
   expect(file.reads).toHaveLength(1)
 })
 
+test('edits of a reply still being written read nothing of the transcript, which holds none of them yet', async ($, on) => {
+  const use = (id: string) => ({ type: 'tool_use', id, name: 'Edit', input: { file_path: '/repo/a.ts' } })
+
+  mock.clock(on)
+  stage(on, false)
+  on('session.cwd', () => ({ value: '/repo' }))
+  on('session.messages', () => ({
+    value: [
+      { role: 'user' as const, content: [{ type: 'text', text: 'cámbialos' }] },
+      { role: 'assistant' as const, content: [use('e1'), use('e2'), use('e3')] },
+    ],
+  }))
+
+  const file = transcript(on, () => resultRow('old', EDIT))
+  const row = await $.ui.mount({
+    plugin: 'ui-declutter',
+    surface: 'terminal',
+    component: 'ToolUse',
+    props: {
+      tool_use_id: 'e1',
+      tool: 'Edit',
+      input: use('e1').input,
+      isRunning: true,
+      isErrored: false,
+      isInterrupted: false,
+    },
+  })
+
+  expect((await row.find({ key: 'view' }))?.text).toBe('3 cambios · a.ts +0 −0 ? ▸')
+  expect(file.passes).toBe(0)
+})
+
+test("a row of an agent's conversation does not read the main one again", async ($, on) => {
+  let reads = 0
+
+  mock.clock(on)
+  stage(on, false)
+  on('session.cwd', () => ({ value: '/repo' }))
+  on('session.messages', () => {
+    reads += 1
+
+    return {
+      value: [
+        { role: 'user' as const, content: [{ type: 'text', text: 'cámbialo' }] },
+        {
+          role: 'assistant' as const,
+          content: [{ type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: '/repo/a.ts' } }],
+        },
+        { role: 'user' as const, content: [{ type: 'tool_result', tool_use_id: 'e1', content: 'ok' }] },
+      ],
+    }
+  })
+  transcript(on)
+
+  const append = (agentId?: string) =>
+    $.session.append({
+      door: 'response',
+      origin: { kind: 'model', model: 'm' },
+      uuid: `u-${agentId ?? 'main'}`,
+      message: { type: 'assistant', content: [{ type: 'tool_use', id: 'x1', name: 'Bash', input: {} }] },
+      ...(agentId === undefined ? {} : { agentId }),
+    })
+  const row = await editRow($, 'e1')
+
+  expect((await row.find({ key: 'view' }))?.text).toBe('1 cambio · a.ts +3 −1 ▸')
+  expect(reads).toBe(1)
+  await append('agent-1')
+  await row.find({ key: 'view' })
+  expect(reads).toBe(1)
+  await append()
+  await row.find({ key: 'view' })
+  expect(reads).toBe(2)
+})
+
 test('a result read cut short is read again off the drawing, and the span drawn again', async ($, on) => {
   const clock = mock.clock(on)
   const use = (id: string) => ({ type: 'tool_use', id, name: 'Edit', input: { file_path: '/repo/a.ts' } })

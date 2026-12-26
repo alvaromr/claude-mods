@@ -4,8 +4,8 @@ import { clip } from './cells'
 import { foldedKindOf, isEnding, noticeCall, toolOf } from './calls'
 import { TEXT } from './text'
 
-// An edit, or a file a command changed; one that failed, with why.
-export type Edit = { id: string; path: string; failure?: string }
+// An edit, or a file a command changed; one that failed, with why; one with no result yet, running.
+export type Edit = { id: string; path: string; failure?: string; isRunning?: true }
 export type Item = { kind: 'calls'; call: ToolGroupCall } | { kind: 'edits'; edit: Edit }
 // A span: the folded calls and the edits made with nothing else between them,
 // in order, keyed by its first.
@@ -274,6 +274,7 @@ export const scan = (messages: readonly Message[], never: ReadonlySet<string> = 
             id,
             path: String((block.input as { file_path?: unknown }).file_path),
             ...(answers.get(id) === true ? { failure: reasonOf(outputs.get(id) ?? '') } : {}),
+            ...(answers.has(id) ? {} : { isRunning: true }),
           },
         })
       } else if (kind === 'calls') {

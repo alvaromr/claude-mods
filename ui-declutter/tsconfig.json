@@ -1,3 +1,5 @@
 {
-  "extends": "./.claude-plugin/types/tsconfig.json"
+  "extends": "./.claude-plugin/types/tsconfig.json",
+  // The engine's own, and `Uint8Array.fromBase64`, which its runtime has.
+  "compilerOptions": { "lib": ["es2023", "esnext.typedarrays"] }
 }

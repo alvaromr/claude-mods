@@ -214,9 +214,8 @@ const fromTranscript = async ($: EngineInterface, wanted: string[]) => {
   const { size } = await $.fs.stat(transcriptPath)
   const found = await resultsIn(
     async (offset, length) =>
-      Uint8Array.from(atob((await $.fs.read(transcriptPath, { as: 'bytes', offset, length })).base64), char =>
-        char.charCodeAt(0),
-      ),
+      // Not a callback per byte: every mod waits while one converts.
+      Uint8Array.fromBase64((await $.fs.read(transcriptPath, { as: 'bytes', offset, length })).base64),
     size,
     new Set(wanted),
   )
@@ -1046,9 +1045,15 @@ export const register: Register = (on, options) => {
 
   // A new row may start a span, join one or bring a call's result, a notice of
   // a task's end too: read the conversation again, and redraw the tool rows
-  // and the notices alone rather than every row.
+  // and the notices alone rather than every row. An agent's row is in its own
+  // conversation, which no span is of.
   on('session.append', async ($, e, next) => {
     const kept = await next(e)
+
+    if (e.agentId !== undefined) {
+      return kept
+    }
+
     const { resultIds, isCall } = arrivalOf(e.message.content, e.origin.kind)
 
     forgetScan()

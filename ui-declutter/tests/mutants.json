@@ -295,6 +295,12 @@
   },
   {
     "file": "hooks/conversation.ts",
+    "from": "...(answers.has(id) ? {} : { isRunning: true }),",
+    "to": "",
+    "why": "an edit with no result is running"
+  },
+  {
+    "file": "hooks/conversation.ts",
     "from": "isInterrupted: stopped.has(id),",
     "to": "isInterrupted: false,",
     "why": "an interrupted call is stopped"
@@ -1615,15 +1621,15 @@
   },
   {
     "file": "hooks/span.ts",
-    "from": "fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : undefined)",
-    "to": "item.kind === 'calls' ? item.call : undefined",
+    "from": "fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : item.edit)",
+    "to": "item.kind === 'calls' ? item.call : item.edit",
     "why": "the drawing's own state of a call wins over the conversation's"
   },
   {
     "file": "hooks/span.ts",
-    "from": "fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : undefined)",
-    "to": "fresh.find(own => own.tool_use_id === id)",
-    "why": "a call the drawing does not give runs as the conversation says"
+    "from": "fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : item.edit)",
+    "to": "fresh.find(own => own.tool_use_id === id) ?? { isRunning: false }",
+    "why": "a call or an edit the drawing does not give runs as the conversation says"
   },
   {
     "file": "hooks/transcript.ts",
@@ -1966,6 +1972,12 @@
     "from": "    forgetScan()\n    lostIn(resultIds",
     "to": "    lostIn(resultIds",
     "why": "a new row makes the conversation be read again"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "from": "if (e.agentId !== undefined) {",
+    "to": "if (false) {",
+    "why": "a row of an agent's conversation does not make the main one be read again"
   },
   {
     "file": "hooks/register.tsx",

@@ -72,6 +72,18 @@ test('a call with no result yet is running, one with an error result errored', (
   expect(second).toMatchObject({ kind: 'calls', call: { tool_use_id: 'b', isRunning: false, isErrored: true } })
 })
 
+test('an edit with no result yet is running, one with a result does not say so', () => {
+  const { spans } = scan([
+    assistant(use('a', 'Edit', { file_path: '/x.ts' }), use('b', 'Write', { file_path: '/y.ts' })),
+    user(result('b')),
+  ])
+
+  expect(spans.get('a')?.items).toEqual([
+    { kind: 'edits', edit: { id: 'a', path: '/x.ts', isRunning: true } },
+    { kind: 'edits', edit: { id: 'b', path: '/y.ts' } },
+  ])
+})
+
 test('the failed results an interruption follows are the calls it stopped', () => {
   const { spans } = scan([
     assistant(use('a', 'Bash'), use('b', 'Bash')),

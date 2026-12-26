@@ -116,13 +116,17 @@ test('the results the line needs are the edits that worked, the commands for the
 })
 
 test('the calls and edits still running are those the drawing says run, else those the conversation says do', () => {
-  const some = span(edits('a'), edits('b'), calls('c', 'Bash'), calls('d', 'Bash'), {
-    kind: 'calls',
-    call: call('e', 'Bash', true),
-  })
+  const some = span(
+    edits('a'),
+    edits('b'),
+    calls('c', 'Bash'),
+    calls('d', 'Bash'),
+    { kind: 'calls', call: call('e', 'Bash', true) },
+    { kind: 'edits', edit: { id: 'f', path: '/x.ts', isRunning: true } },
+  )
 
-  expect([...runningOf(some, [call('a', 'Edit', true), call('d', 'Bash', true)])]).toEqual(['a', 'd', 'e'])
-  expect([...runningOf(some, [call('e', 'Bash')])]).toEqual([])
+  expect([...runningOf(some, [call('a', 'Edit', true), call('d', 'Bash', true)])]).toEqual(['a', 'd', 'e', 'f'])
+  expect([...runningOf(some, [call('e', 'Bash'), call('f', 'Edit')])]).toEqual([])
 })
 
 test('only a read is asked for what it took in', () => {

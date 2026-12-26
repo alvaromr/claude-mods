@@ -6,6 +6,13 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ui-declutter`: a long session no longer stalls it, and every other mod with it, until Claude Code unloads it.
+  While Claude wrote several edits in one reply it read the whole transcript file for results not written yet; now it
+  reads none for an edit still running, and what it does read it converts many times faster. The rows of a subagent no
+  longer make it read the main conversation again.
+
 ## [ui-mods 0.5.0] - 2026-12-22
 
 ### Changed

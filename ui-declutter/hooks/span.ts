@@ -137,16 +137,15 @@ export const wantedOf = (
 
 /**
  * The ids of a span's calls and edits still running, whose result no file holds
- * yet: each as the drawing gives it where it does, else as the conversation has
- * it, where an edit says nothing.
+ * yet: each as the drawing gives it where it does, else as the conversation has it.
  */
 export const runningOf = (span: Span, fresh: readonly ToolGroupCall[]) =>
   new Set(
     span.items.flatMap(item => {
       const id = idOf(item)
-      const call = fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : undefined)
+      const { isRunning } = fresh.find(own => own.tool_use_id === id) ?? (item.kind === 'calls' ? item.call : item.edit)
 
-      return call?.isRunning === true ? [id] : []
+      return isRunning === true ? [id] : []
     }),
   )
 
