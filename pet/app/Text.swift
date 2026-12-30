@@ -46,6 +46,7 @@ enum Text {
     static let done = "terminado"
     static let waitsForYou = "te espera"
     static let inactive = "en reposo"
+    static let unread = "con novedades sin leer"
     static let closed = "cerrado"
     static func agents(_ n: Int) -> String { n == 1 ? "1 agente" : "\(n) agentes" }
     static func supervises(_ n: Int) -> String { "supervisa a \(agents(n))" }

@@ -5,9 +5,10 @@
 // repo's by Orca's runtime, a bot's folder by the bot's link, which opens the bot's chat in it; a folder
 // no bot has Orca shows only from its sidebar. The pet runs it in Orca's Node (ELECTRON_RUN_AS_NODE) as
 // `orca-reveal.mjs <Orca's CLI folder> <worktree id> <chat id> [<bot id> [<deadline>]]`; it ends in
-// failure, saying why on a line, when Orca does not take it, as for a tab Orca has not. The deadline is
-// how many milliseconds Orca's window is given to show the workspace, 3000 unless told; an empty bot id
-// is none, so the tests can name a deadline alone.
+// failure, saying why on a line, when Orca does not take it, as for a tab Orca has not. An empty
+// chat id is none, for a workspace with no chat to bring forward. The deadline is how many milliseconds
+// Orca's window is given to show the workspace, 3000 unless told; an empty bot id is none, so the tests
+// can name a deadline alone.
 import { execFile } from 'node:child_process'
 import { createRequire } from 'node:module'
 import process from 'node:process'
@@ -46,12 +47,14 @@ try {
       await setTimeout(100)
     }
   }
-  await client.call('session.tabs.activate', {
-    worktree: `id:${worktreeId}`,
-    tabId: `agent-session:${chatId}`,
-    navigation: 'host',
-    intent: 'user',
-  })
+  if (chatId) {
+    await client.call('session.tabs.activate', {
+      worktree: `id:${worktreeId}`,
+      tabId: `agent-session:${chatId}`,
+      navigation: 'host',
+      intent: 'user',
+    })
+  }
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))
 }

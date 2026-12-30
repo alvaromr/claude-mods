@@ -84,7 +84,7 @@ func botTeamTests() {
         expect(lead?.team.id, "b-1")
         expect(lead?.team.name, "Nemo")
         expect(lead?.team.link, URL(string: "orca://bot/b-1"))
-        expect(lead?.team.rules, TeamRules(), "as it starts:")
+        expect(lead?.team.rules, TeamRules(chatWaitsOnlyToAsk: true, isBriefAtRest: true), "as it starts:")
         let worker = orca.team(of: session(.idle), at: Orca.place(.terminal, "term_w1"))
         expect(worker?.role, .agent(chat: "c1"))
         expect(worker?.team, lead?.team, "the same team, picture and all:")

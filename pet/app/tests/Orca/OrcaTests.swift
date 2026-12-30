@@ -15,6 +15,10 @@ func orcaSuite() {
     botKeptTests()
     botKeptAskingTests()
     orcaAskingTests()
+    sidebarRuleTests()
+    sidebarChatTests()
+    sidebarWorkspaceTests()
+    sidebarScriptTests()
     botPictureTests()
     orcaLettersTests()
 }
@@ -33,7 +37,7 @@ func orcaWindowTests() {
         let with = told()
         for text in [
             Text.orcaIcons, Text.placeOrcaHelp, Text.placeOrcaChatHelp, Text.placeBotHelp, Text.botRowHelp,
-            Text.botAgentHelp, Text.botTabHelp, Text.bubbleHelp(hosts: ["Orca"]),
+            Text.botAgentHelp, Text.botTabHelp, Text.placeWorkspaceHelp, Text.bubbleHelp(hosts: ["Orca"]),
         ] + OrcaBotSetting.allCases.map(\.setting.title) {
             expect(with.contains(text), true, text)
         }
@@ -242,10 +246,10 @@ private func writeStandIns() {
     _ = run("/bin/chmod", ["+x", stubs.appendingPathComponent("open").path])
 }
 
-/// Whether the reveal script took the person to chat c1 of the workspace, with Orca showing the
+/// Whether the reveal script took the person to the chat of the workspace, with Orca showing the
 /// other, and the calls it made, each on a line: the client's arguments first. A deadline, in
 /// milliseconds, replaces the 3 s the script waits for Orca to show the workspace.
-private func reveal(_ worktree: String, bot: String = "", showing: String, obeyed: Bool = true,
+private func reveal(_ worktree: String, chat: String = "c1", bot: String = "", showing: String, obeyed: Bool = true,
                     refused: Bool = false, deadline: String? = nil) -> (taken: Bool, calls: [String]) {
     let script = URL(fileURLWithPath: #filePath + "/../../../Orca/orca-reveal.mjs").standardized.path
     try? FileManager.default.removeItem(atPath: standIns.calls)
@@ -253,7 +257,7 @@ private func reveal(_ worktree: String, bot: String = "", showing: String, obeye
     let path = standIns.stubs.path + ":" + (ProcessInfo.processInfo.environment["PATH"] ?? "")
     let taken = run("/usr/bin/env", [
         "PATH=\(path)", "CALLS=\(standIns.calls)", "SHOWN=\(standIns.shown)", "OBEYED=\(obeyed ? 1 : 0)",
-        "REFUSED=\(refused ? 1 : 0)", "node", script, standIns.cli.path, worktree, "c1",
+        "REFUSED=\(refused ? 1 : 0)", "node", script, standIns.cli.path, worktree, chat,
     ] + (deadline.map { [bot, $0] } ?? (bot.isEmpty ? [] : [bot])), timeout: 10) != nil
     let lines = (try? String(contentsOfFile: standIns.calls, encoding: .utf8)) ?? ""
     return (taken, lines.split(separator: "\n").map(String.init))
@@ -288,6 +292,14 @@ func orcaRevealTests() {
         expect(unshown.calls.contains(activated("r1::/work")), false, "a tab activated where Orca does not show it:")
         expect(Date().timeIntervalSince(began) < 2, true, "it gave up waiting at its deadline:")
         expect(reveal("r1::/work", showing: "r1::/other", deadline: "100").taken, false, "shown after the deadline:")
+    }
+
+    test("the script shows a workspace alone where it is told no chat") {
+        let work = reveal("r1::/work", chat: "", showing: "r1::/other")
+        expect(work.taken, true, "taken:")
+        expect(work.calls.filter { $0 != asked }, [
+            client, #"{"method":"worktree.activate","params":{"worktree":"id:r1::/work","navigation":"host"}}"#,
+        ])
     }
 
     test("the script fails, asking Orca nothing, for a deadline that is no number of milliseconds") {

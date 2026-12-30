@@ -7,6 +7,8 @@ enum OrcaBotSetting: String, CaseIterable {
     case chats = "orcaBotChats", agents = "orcaBotAgents", picture = "orcaBotPicture", marks = "orcaBotMarks"
     case tab = "orcaBotTab", groups = "orcaBotGroups", supervises = "orcaBotSupervises", calls = "orcaBotAgentCalls"
     case opens = "orcaBotOpens", lines = "orcaBotSoleChat", closed = "orcaBotClosed", icons = "orcaBotAgentIcons"
+    case sidebar = "orcaBotSidebar", workspaces = "orcaBotWorkspaces", asks = "orcaBotAsks", unread = "orcaBotUnread"
+    case brief = "orcaBotBrief"
 
     var isOn: Bool { Settings.store.bool(forKey: rawValue) }
 
@@ -24,6 +26,11 @@ enum OrcaBotSetting: String, CaseIterable {
         case .lines: (Text.botSoleChat, true)
         case .closed: (Text.botClosed, true)
         case .icons: (Text.botAgentIcons, true)
+        case .sidebar: (Text.botSidebar, true)
+        case .workspaces: (Text.botWorkspaces, true)
+        case .asks: (Text.botAsks, true)
+        case .unread: (Text.botUnread, true)
+        case .brief: (Text.botBrief, true)
         }
         return HostSetting(title: title, key: rawValue, isOn: isOn)
     }
@@ -31,7 +38,7 @@ enum OrcaBotSetting: String, CaseIterable {
     static var rules: TeamRules {
         TeamRules(showsChats: chats.isOn, showsAgents: agents.isOn, hasOwnTab: tab.isOn, isGrouped: groups.isOn,
                   listsSoleChat: lines.isOn, marksAgents: marks.isOn, chatWorksWithAgents: supervises.isOn,
-                  callsWhenAgentEnds: calls.isOn)
+                  callsWhenAgentEnds: calls.isOn, chatWaitsOnlyToAsk: asks.isOn, isBriefAtRest: brief.isOn)
     }
 }
 

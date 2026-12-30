@@ -11,6 +11,8 @@ struct Team: Equatable {
     /// What takes the person to the team in its host, whichever of its chats.
     let link: URL?
     let rules: TeamRules
+    /// Where its host puts it among its teams, from the first; the same for all where it does not tell.
+    var rank = 0
 }
 
 /// What Ajustes ask of a host's teams.
@@ -29,6 +31,10 @@ struct TeamRules: Equatable {
     var chatWorksWithAgents = true
     /// An agent that ends waits for the person, as any other session, though it tells its chat.
     var callsWhenAgentEnds = false
+    /// A chat that ends its turn waits for the person only while its host says it asks something of them.
+    var chatWaitsOnlyToAsk = false
+    /// The line of a chat at rest says how long ago it changed, and nothing else.
+    var isBriefAtRest = false
 }
 
 /// What a session is in its team.
@@ -44,6 +50,12 @@ struct Membership: Equatable {
     let role: Role
     /// The chat the team always has, which goes before the others.
     var isMain = false
+    /// Where its host puts the chat among its team's, as `Team.rank` does the team.
+    var rank = 0
+    /// The chat ended with something the person has not read, as its host tells.
+    var isUnread = false
+    /// The chat asks something of the person, as its host tells.
+    var needsYou = false
 }
 
 extension Session {
@@ -65,6 +77,13 @@ extension Session {
         return phase == .idle && failure.isEmpty
     }
 
+    /// Done with its turn, it calls nobody: an agent that tells its chat, or a chat that ended well and asks nothing,
+    /// where its team's rules say so.
+    var endsQuietly: Bool {
+        guard let team, !isAgent, team.team.rules.chatWaitsOnlyToAsk else { return tellsItsChat }
+        return phase == .idle && failure.isEmpty && !team.needsYou
+    }
+
     /// The picture its own row has: its team's, where an agent's is asked for.
     var picture: NSImage? {
         guard let team = team?.team, !isAgent || team.rules.marksAgents else { return nil }
@@ -76,7 +95,7 @@ extension Session {
     /// How a team's session is, as the teams' tab does not say it.
     func briefState(at now: Date) -> String {
         if phase == .blocked { return Text.reasonNeeded }
-        if isClosed { return isAgent ? Text.closed : Text.inactive }
+        if isClosed && isAgent { return Text.closed }
         if tellsItsChat { return Text.done }
         switch group(at: now) {
         case .working: return Text.atWork
@@ -130,6 +149,9 @@ enum Entry: Equatable {
         return Group.allCases.first(where: groups.contains) ?? .inactive
     }
 
+    /// Where its host puts its team, as `Team.rank`.
+    var rank: Int { sessions.first?.team?.team.rank ?? 0 }
+
     var isBlocked: Bool { sessions.contains { $0.phase == .blocked } }
     var hasOwnTab: Bool { sessions.contains(where: \.hasOwnTab) }
 }
@@ -155,8 +177,13 @@ struct BubbleTab: Equatable {
     let entries: [Entry]
 }
 
+/// The elements by their rank, those of the same one as they were.
+private func ranked<Element>(_ elements: [Element], by rank: (Element) -> Int) -> [Element] {
+    elements.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+}
+
 /// The bubble's tabs: the sessions by how they are and, where a host has a tab for its teams, those apart, the
-/// ones that wait for the person first.
+/// ones that wait for the person first and then as the host has them.
 func bubbleTabs(of entries: [Entry], teams: TeamTab?, at now: Date) -> [BubbleTab] {
     let apart = teams == nil ? [] : entries.filter(\.hasOwnTab)
     let groups = Dictionary(grouping: teams == nil ? entries : entries.filter { !$0.hasOwnTab }) { $0.group(at: now) }
@@ -166,11 +193,12 @@ func bubbleTabs(of entries: [Entry], teams: TeamTab?, at now: Date) -> [BubbleTa
                          entries: held)
     }
     if let teams {
-        let sorted = Group.allCases.flatMap { group in apart.filter { $0.group(at: now) == group } }
-        let waiting = apart.filter { $0.group(at: now) == .waiting }
+        let held = Dictionary(grouping: apart) { $0.group(at: now) }
+        let waiting = ranked(held[.waiting] ?? [], by: \.rank)
+        let others = ranked((held[.working] ?? []) + (held[.inactive] ?? []), by: \.rank)
         let dot = waiting.isEmpty ? nil : PetView.badgeColor(isAnyBlocked: waiting.contains(where: \.isBlocked))
         tabs.append(BubbleTab(label: .init(title: "\(teams.title) \(apart.count)", dot: dot), empty: teams.empty,
-                              entries: sorted))
+                              entries: waiting + others))
     }
     return tabs
 }
@@ -297,12 +325,12 @@ func teamRows(of team: Team, _ members: [Session], at now: Date, look: RowLook) 
     }
 }
 
-/// The chats, the main one first, each with its agents under it. An agent whose chat is closed goes under the
-/// main one, or before them all where there is none.
+/// The chats, the main one first and the others as their host has them, each with its agents under it. An agent
+/// whose chat is closed goes under the main one, or before them all where there is none.
 private func lines(of chats: [Session], _ agents: [Session]) -> [(session: Session, depth: Int)] {
     let main = chats.first { $0.team?.isMain == true }
     let strays = agents.filter { agent in !chats.contains(where: agent.isAgent(of:)) }
-    let ordered = chats.filter { $0 == main } + chats.filter { $0 != main }
+    let ordered = chats.filter { $0 == main } + ranked(chats.filter { $0 != main }) { $0.team?.rank ?? 0 }
     return (main == nil ? strays.map { ($0, 1) } : []) + ordered.flatMap { chat in
         [(chat, 1)] + (agents.filter { $0.isAgent(of: chat) } + (chat == main ? strays : [])).map { ($0, 2) }
     }

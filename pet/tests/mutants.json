@@ -127,15 +127,27 @@
   },
   {
     "file": "app/Sessions.swift",
-    "from": "case .idle where isSeen || isClosed || tellsItsChat:",
-    "to": "case .idle where isClosed || tellsItsChat:",
+    "from": "case .idle where isSeen: return .inactive",
+    "to": "",
     "why": "an idle session the person has seen waits no more"
   },
   {
     "file": "app/Sessions.swift",
-    "from": "case .idle where isSeen || isClosed || tellsItsChat:",
-    "to": "case .idle where isSeen || tellsItsChat:",
+    "from": "case .idle where team?.needsYou == true: return .waiting",
+    "to": "",
+    "why": "a chat that asks something waits for the person however long ago it did"
+  },
+  {
+    "file": "app/Sessions.swift",
+    "from": "case .idle where isClosed || endsQuietly:",
+    "to": "case .idle where endsQuietly:",
     "why": "a chat its host keeps with no process calls nobody"
+  },
+  {
+    "file": "app/Sessions.swift",
+    "from": "case .idle where isClosed || endsQuietly:",
+    "to": "case .idle where isClosed || tellsItsChat:",
+    "why": "a chat that ends asking nothing does not wait for the person where its team's rules say so"
   },
   {
     "file": "app/Sessions.swift",
@@ -415,9 +427,171 @@
   },
   {
     "file": "app/Orca/Orca.swift",
-    "from": "guard place.kind == Kind.chat.rawValue, !session.cwd.isEmpty",
-    "to": "guard !session.cwd.isEmpty",
+    "from": "guard place.kind == Kind.chat.rawValue else { return false }",
+    "to": "",
     "why": "only a chat whose folder is gone is left out, not a terminal tab, which still opens"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "line(of: place.id)?.isShown == false { return true }",
+    "to": "false { return true }",
+    "why": "a bot's chat whose tab the person closed leaves the bubble"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "if session.phase != .blocked, line",
+    "to": "if line",
+    "why": "a chat stopped on the person stays though it has no tab"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "OrcaBotSetting.sidebar.isOn ? chats.sidebar.chats[chat] : nil",
+    "to": "chats.sidebar.chats[chat]",
+    "why": "every chat stays where Ajustes do not ask for the sidebar's"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "OrcaBotSetting.sidebar.isOn ? chats.sidebar.bots[bot.id]?.rank : nil",
+    "to": "nil",
+    "why": "the bots go as in the sidebar"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "rank: line(of: place.id)?.rank ?? 0",
+    "to": "rank: 0",
+    "why": "a bot's chats go as in the sidebar"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "OrcaBotSetting.unread.isOn && chat?.isUnread == true",
+    "to": "chat?.isUnread == true",
+    "why": "a chat with news is told apart only where Ajustes ask for it"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "OrcaBotSetting.asks.isOn && chat?.needsYou == true",
+    "to": "chat?.needsYou == true",
+    "why": "what a chat asks counts only where Ajustes ask for it"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "!OrcaBotSetting.workspaces.isOn || occupied.contains(agent.id)",
+    "to": "occupied.contains(agent.id)",
+    "why": "a bot's workspaces have no line where Ajustes leave them out"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "!OrcaBotSetting.workspaces.isOn || occupied.contains(agent.id)",
+    "to": "!OrcaBotSetting.workspaces.isOn",
+    "why": "a workspace with an agent of the bot alive has that one's line alone"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "$0[\"order\"] as? Int ?? -1",
+    "to": "$0[\"order\"] as? Int ?? 99",
+    "why": "a bot the person has not placed goes before those they have"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "(places[0], orcaDate(other[\"created\"])) < (places[1], orcaDate(one[\"created\"]))",
+    "to": "(places[0], orcaDate(one[\"created\"])) < (places[1], orcaDate(other[\"created\"]))",
+    "why": "of the bots the person has not placed, the newest goes first"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "parts[0] == \"local\"",
+    "to": "true",
+    "why": "a workspace goes by the task it has in this Mac, not in another"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "chat.isShown && !chat.ids",
+    "to": "!chat.ids",
+    "why": "a chat with no tab is not listed as one not open"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "$0.bot != nil && $0.isListed",
+    "to": "$0.isListed",
+    "why": "a workspace where only the person has an agent has its line"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "worktree[\"isArchived\"] as? Bool != true,",
+    "to": "",
+    "why": "an archived workspace has no line"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "if isOwn, chats[chat]?.isShown == false { return nil }",
+    "to": "",
+    "why": "a workspace a chat that is gone made for itself has no line"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": " && worktree[\"isPinned\"] as? Bool != true",
+    "to": "",
+    "why": "a pinned workspace keeps its line"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "asks || !needs.isDisjoint(with: ids)",
+    "to": "asks",
+    "why": "a chat with an item in Needs you needs the person"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "asks || !needs.isDisjoint(with: ids)",
+    "to": "!needs.isDisjoint(with: ids)",
+    "why": "a chat that asks a question needs the person"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "&& isLeftOver { chats",
+    "to": "&& false { chats",
+    "why": "what a chat with no line needs is asked in the Home Chat's"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "live == \"replying\" || !running.isEmpty ? 2 : 3",
+    "to": "3",
+    "why": "a bot's chats at work go before those at rest"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "origin == \"home\" || chat[\"tab\"]",
+    "to": "chat[\"origin\"] == nil || chat[\"tab\"]",
+    "why": "the Home Chat has a line though it has no tab"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "chat[\"tab\"] as? Bool != false",
+    "to": "true",
+    "why": "a chat whose tab the person closed has no line"
+  },
+  {
+    "file": "app/Orca/OrcaSidebar.swift",
+    "from": "agent[\"idle\"] as? Bool != true && ",
+    "to": "",
+    "why": "a chat with no tab whose agent rests has no line"
+  },
+  {
+    "file": "app/Orca/orca-sidebar.mjs",
+    "from": "!(snoozedUntil > Date.now())",
+    "to": "true",
+    "why": "what the person put off does not call them"
+  },
+  {
+    "file": "app/Orca/orca-sidebar.mjs",
+    "from": "statuses: ['needs_you'], ",
+    "to": "",
+    "why": "only what is in Needs you waits for the person"
+  },
+  {
+    "file": "app/Orca/orca-sidebar.mjs",
+    "from": "process.exit(1)",
+    "to": "process.exit(0)",
+    "why": "Orca not answering is a failure, not a sidebar with nothing"
   },
   {
     "file": "app/SettingsWindow.swift",
@@ -516,9 +690,15 @@
     "why": "while Orca is closed the pet asks it nothing and shows nothing it keeps"
   },
   {
-    "file": "app/Orca/OrcaChats.swift",
-    "from": "told.values.filter(\\.isListed)",
-    "to": "told.values",
+    "file": "app/Orca/Orca.swift",
+    "from": "line(of: agent.id)?.isShown ?? agent.isListed else",
+    "to": "line(of: agent.id)?.isShown ?? true else",
+    "why": "an agent Orca lists no more is left out where its sidebar says nothing of it"
+  },
+  {
+    "file": "app/Orca/Orca.swift",
+    "from": "line(of: agent.id)?.isShown ?? agent.isListed else",
+    "to": "agent.isListed else",
     "why": "a chat Orca's sidebar hides is left out"
   },
   {
@@ -558,7 +738,7 @@
     "why": "a worker another worker started is of the same bot"
   },
   {
-    "file": "app/Orca/OrcaChats.swift",
+    "file": "app/Orca/OrcaSidebar.swift",
     "from": "return named.count == 1 ?",
     "to": "return !named.isEmpty ?",
     "why": "a workspace kept with a name two bots share is of neither"
@@ -607,9 +787,27 @@
   },
   {
     "file": "app/Teams.swift",
-    "from": "return phase == .idle && failure.isEmpty",
-    "to": "return phase == .idle",
+    "from": "return phase == .idle && failure.isEmpty\n",
+    "to": "return phase == .idle\n",
     "why": "an agent that ends on an API error calls the person, as it tells nobody else"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "failure.isEmpty && !team.needsYou",
+    "to": "!team.needsYou",
+    "why": "a chat that ends on an API error calls the person, though it asks nothing"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "failure.isEmpty && !team.needsYou",
+    "to": "failure.isEmpty",
+    "why": "a chat that ends asking something calls the person"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "!isAgent, team.team.rules.chatWaitsOnlyToAsk else",
+    "to": "!isAgent else",
+    "why": "a chat that ends waits for the person unless its team's rules say otherwise"
   },
   {
     "file": "app/Teams.swift",
@@ -661,9 +859,15 @@
   },
   {
     "file": "app/Teams.swift",
-    "from": "chats.filter { $0 == main } + chats.filter { $0 != main }",
-    "to": "chats",
+    "from": "chats.filter { $0 == main } + ranked(chats.filter { $0 != main })",
+    "to": "ranked(chats)",
     "why": "a team's main chat comes first"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "{ $0.team?.rank ?? 0 }",
+    "to": "{ _ in 0 }",
+    "why": "a team's chats go as their host has them"
   },
   {
     "file": "app/Teams.swift",
@@ -703,9 +907,15 @@
   },
   {
     "file": "app/Teams.swift",
-    "from": "Group.allCases.flatMap { group in apart.filter { $0.group(at: now) == group } }",
-    "to": "apart",
+    "from": "entries: waiting + others",
+    "to": "entries: ranked(apart, by: \\.rank)",
     "why": "the teams that wait come first in their tab"
+  },
+  {
+    "file": "app/Teams.swift",
+    "from": "ranked((held[.working] ?? []) + (held[.inactive] ?? []), by: \\.rank)",
+    "to": "(held[.working] ?? []) + (held[.inactive] ?? [])",
+    "why": "the teams that do not wait go as their host has them"
   },
   {
     "file": "app/Teams.swift",
@@ -733,9 +943,27 @@
   },
   {
     "file": "app/TeamRows.swift",
-    "from": "hasOwnTab ? \"\\(briefState(at: now)) · \\(ago)\" : ago",
-    "to": "ago",
+    "from": "hasOwnTab ? shortened(briefState(at: now)) : \"\"",
+    "to": "\"\"",
     "why": "the compact bubble says how a team's session is, as its tab does not"
+  },
+  {
+    "file": "app/TeamRows.swift",
+    "from": "state == Text.inactive && team?.team.rules.isBriefAtRest == true ?",
+    "to": "false ?",
+    "why": "the line of a chat at rest says only how long ago"
+  },
+  {
+    "file": "app/TeamRows.swift",
+    "from": "row.session.team?.isUnread == true ? .boldSystemFont(ofSize: smallFont.pointSize) : smallFont",
+    "to": "smallFont",
+    "why": "a chat with news the person has not read is in bold"
+  },
+  {
+    "file": "app/TeamRows.swift",
+    "from": "row.session.team?.isUnread == true ? Text.unread : \"\"",
+    "to": "\"\"",
+    "why": "an assistive app says a chat has news"
   },
   {
     "file": "app/Bubble.swift",
@@ -757,9 +985,15 @@
   },
   {
     "file": "app/Sessions.swift",
-    "from": ".filter { !$0.tellsItsChat }",
+    "from": ".filter { !$0.endsQuietly }",
     "to": "",
     "why": "a bot's agent that ends plays no sound and opens no bubble"
+  },
+  {
+    "file": "app/Sessions.swift",
+    "from": ".filter { !$0.endsQuietly }",
+    "to": ".filter { !$0.tellsItsChat }",
+    "why": "a chat that ends asking nothing plays no sound and opens no bubble"
   },
   {
     "file": "app/Hosts.swift",
@@ -787,9 +1021,21 @@
   },
   {
     "file": "app/Orca/OrcaChats.swift",
-    "from": "chat.worktree, chat.id,",
-    "to": "chat.id, chat.worktree,",
+    "from": "[chat.worktree, chat.isWorkspace ? \"\" : chat.id]",
+    "to": "[chat.isWorkspace ? \"\" : chat.id, chat.worktree]",
     "why": "the script is told the chat's workspace, then its id"
+  },
+  {
+    "file": "app/Orca/OrcaChats.swift",
+    "from": "chat.isWorkspace ? \"\" : chat.id",
+    "to": "chat.id",
+    "why": "a workspace's line has no chat to bring forward"
+  },
+  {
+    "file": "app/Orca/orca-reveal.mjs",
+    "from": "if (chatId) {",
+    "to": "if (true) {",
+    "why": "a workspace is shown alone where the script is told no chat"
   },
   {
     "file": "app/Orca/OrcaChats.swift",
@@ -799,8 +1045,8 @@
   },
   {
     "file": "app/Orca/orca-reveal.mjs",
-    "from": "worktree: `id:${worktreeId}`,\n    tabId",
-    "to": "worktree: worktreeId,\n    tabId",
+    "from": "worktree: `id:${worktreeId}`,\n      tabId",
+    "to": "worktree: worktreeId,\n      tabId",
     "why": "the chat's workspace is named as Orca takes a workspace by its id"
   },
   {
@@ -811,8 +1057,8 @@
   },
   {
     "file": "app/Orca/orca-reveal.mjs",
-    "from": "navigation: 'host',\n    intent",
-    "to": "navigation: 'caller',\n    intent",
+    "from": "navigation: 'host',\n      intent",
+    "to": "navigation: 'caller',\n      intent",
     "why": "the chat is shown in Orca's own window"
   },
   {

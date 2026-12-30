@@ -91,7 +91,10 @@ struct Session: Equatable {
         case .busy: return .working
         // stuck until answered, however long ago that was
         case .blocked: return .waiting
-        case .idle where isSeen || isClosed || tellsItsChat: return .inactive
+        case .idle where isSeen: return .inactive
+        // what its host says it asks stays until answered too
+        case .idle where team?.needsYou == true: return .waiting
+        case .idle where isClosed || endsQuietly: return .inactive
         case .idle: return now.timeIntervalSince(updated) < Settings.inactiveAfter ? .waiting : .inactive
         }
     }
@@ -341,7 +344,7 @@ func changes(to sessions: [Session], from was: [Int32: Phase]) -> (events: [Even
     if pids.contains(where: { was[$0] == nil }) { events.append(.appeared) }
     // going on after an answer is no start: only leaving idle is
     if !turned(.busy, from: .idle).isEmpty { events.append(.started) }
-    let finished = turned(.idle, from: .busy, .blocked).filter { !$0.tellsItsChat }
+    let finished = turned(.idle, from: .busy, .blocked).filter { !$0.endsQuietly }
     let needed = turned(.blocked, from: .busy, .idle)
     if !finished.isEmpty { events.append(.finished) }
     if !needed.isEmpty { events.append(.needed) }

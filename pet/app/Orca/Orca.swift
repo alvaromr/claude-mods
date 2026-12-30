@@ -27,6 +27,8 @@ final class Orca: SessionHost {
         /// A bot, whose chats Orca shows apart from its terminals, by the bot's id: for a bot's
         /// chat Orca exports no chat id to.
         case bot
+        /// A workspace a bot put an agent to work in, with none of its open now, by the workspace's id.
+        case workspace
     }
 
     private static let iconsKey = "orcaIcons"
@@ -64,6 +66,7 @@ final class Orca: SessionHost {
         (place: Orca.place(.terminal, ""), meaning: Text.placeOrcaHelp),
         (place: Orca.place(.chat, ""), meaning: Text.placeOrcaChatHelp),
         (place: Orca.place(.bot, ""), meaning: Text.placeBotHelp),
+        (place: Orca.place(.workspace, ""), meaning: Text.placeWorkspaceHelp),
     ]
 
     /// Orca starts a bot's chats in the bot's own folder, which its bot.json names.
@@ -79,12 +82,19 @@ final class Orca: SessionHost {
         return bot(in: session.cwd, entrypoint: session.entrypoint).map { Orca.place(.bot, $0.id) }
     }
 
-    /// A chat whose folder is gone: a worker that finished and removed its own worktree, whose process
-    /// waits only for Orca to close it. Orca drops the chat with its workspace, so there is nothing to
-    /// open, and it waits for nobody.
+    /// A bot's chat with no line in the sidebar, as one whose tab the person closed: Orca keeps its process for a
+    /// while. Not one stopped on the person, which the sidebar tells of on the bot's own line. Or a chat whose
+    /// folder is gone: a worker that finished and removed its own worktree, whose process waits only for Orca to
+    /// close it. Orca drops the chat with its workspace, so there is nothing to open, and it waits for nobody.
     func hasLeft(_ session: Session, at place: HostedPlace) -> Bool {
-        guard place.kind == Kind.chat.rawValue, !session.cwd.isEmpty else { return false }
-        return !FileManager.default.fileExists(atPath: session.cwd)
+        guard place.kind == Kind.chat.rawValue else { return false }
+        if session.phase != .blocked, line(of: place.id)?.isShown == false { return true }
+        return !session.cwd.isEmpty && !FileManager.default.fileExists(atPath: session.cwd)
+    }
+
+    /// The bot's chat as the sidebar has it, where Ajustes ask to list the chats as it does.
+    private func line(of chat: String) -> OrcaSidebar.Chat? {
+        OrcaBotSetting.sidebar.isOn ? chats.sidebar.chats[chat] : nil
     }
 
     /// A chat, and a bot's worker in a terminal, go by Orca's names; the person's own terminals keep theirs.
@@ -96,15 +106,18 @@ final class Orca: SessionHost {
 
     /// A bot's chat is known by its folder, before Orca lists it.
     func team(of session: Session, at place: HostedPlace) -> Membership? {
+        let agent = chats.agent(place.id), chat = chats.sidebar.chats[place.id]
         func membership(_ bot: OrcaBot?, _ role: Membership.Role) -> Membership? {
             bot.map { bot in
                 let picture = OrcaBotSetting.picture.isOn ? pictures.picture(of: bot) : nil
+                let rank = OrcaBotSetting.sidebar.isOn ? chats.sidebar.bots[bot.id]?.rank : nil
                 return Membership(team: Team(id: bot.id, name: bot.name, picture: picture, link: bot.link,
-                                             rules: OrcaBotSetting.rules), role: role,
-                                  isMain: agent?.isHome == true)
+                                             rules: OrcaBotSetting.rules, rank: rank ?? 0), role: role,
+                                  isMain: agent?.isHome == true, rank: line(of: place.id)?.rank ?? 0,
+                                  isUnread: OrcaBotSetting.unread.isOn && chat?.isUnread == true,
+                                  needsYou: OrcaBotSetting.asks.isOn && chat?.needsYou == true)
             }
         }
-        let agent = chats.agent(place.id)
         if place.kind != Kind.terminal.rawValue,
            let bot = bot(in: session.cwd, entrypoint: session.entrypoint) { return membership(bot, .chat(place.id)) }
         guard case .worker(let folder, let chat)? = agent?.bot else { return nil }
@@ -112,13 +125,17 @@ final class Orca: SessionHost {
     }
 
     /// The chats and workers of its bots that Orca's sidebar shows with no Claude Code of theirs running: those
-    /// Orca has closed, which it opens again, or of another agent. Not a chat of a bot with one alive whose own
-    /// id is not known, as it may be that one.
+    /// Orca has closed, which it opens again, or of another agent; and the workspaces where a bot has none open.
+    /// Not a chat of a bot with one alive whose own id is not known, as it may be that one.
     func kept(besides places: [HostedPlace]) -> [Session] {
         guard OrcaBotSetting.closed.isOn else { return [] }
+        let occupied = places.compactMap { chats.agent($0.id) }.filter { $0.bot != nil }.map(\.worktree)
         return chats.listed().compactMap { agent in
-            guard let bot = agent.bot, !places.contains(where: { $0.id == agent.id }) else { return nil }
-            let place = Orca.place(agent.id.hasPrefix("term_") ? .terminal : .chat, agent.id)
+            guard let bot = agent.bot, !places.contains(where: { $0.id == agent.id }),
+                  line(of: agent.id)?.isShown ?? agent.isListed else { return nil }
+            if agent.isWorkspace, !OrcaBotSetting.workspaces.isOn || occupied.contains(agent.id) { return nil }
+            let kind: Kind = agent.isWorkspace ? .workspace : agent.id.hasPrefix("term_") ? .terminal : .chat
+            let place = Orca.place(kind, agent.id)
             var session = Session(pid: 0, id: agent.id, name: agent.title, project: agent.project, cwd: agent.folder,
                                   phase: agent.phase, reason: agent.phase == .blocked ? Text.reasonNeeded : "",
                                   desktopID: "", updated: agent.updated, kept: place)
@@ -151,7 +168,7 @@ final class Orca: SessionHost {
                 let cli = orca.appendingPathComponent("Contents/Resources/bin/orca").path
                 return .command([cli, "terminal", "switch", "--terminal", place.id, "--json"], app: orca)
             }
-        case .chat:
+        case .chat, .workspace:
             guard let orca = orcaApp(), let chat = chats.agent(place.id),
                   let script = Bundle.main.url(forResource: "orca-reveal", withExtension: "mjs") else { return nil }
             let bot = bot(in: session.cwd, entrypoint: session.entrypoint)?.id ?? ""

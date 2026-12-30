@@ -39,6 +39,81 @@ func teamChatTests() {
     }
 }
 
+func quietChatTests() {
+    let nemo = team { ($0.chatWaitsOnlyToAsk, $0.isBriefAtRest) = (true, true) }, role = Membership.Role.chat("c")
+
+    test("a chat that ends waits for the person only while it asks something, where its team's rules say so") {
+        var asks = member(1, nemo, role, minutesAgo: 90)
+        asks.team?.needsYou = true
+        expect(member(1, nemo, role).group(at: now), .inactive)
+        expect(member(1, nemo, role, .blocked).group(at: now), .waiting, "stopped on the person:")
+        expect(asks.group(at: now), .waiting, "however long ago:")
+        expect(asks.state(at: now), "te espera")
+        asks.kept = HostedPlace(host: "host", kind: "chat", id: "k")
+        expect(asks.group(at: now), .waiting, "with no process:")
+        asks.isSeen = true
+        expect(asks.group(at: now), .inactive, "once the person has seen it:")
+        asks.phase = .busy
+        expect(asks.group(at: now), .working, "in a turn since:")
+        var failed = member(1, nemo, role)
+        failed.failure = "Rate limited"
+        expect(failed.group(at: now), .waiting, "ended on an API error:")
+    }
+
+    test("a chat that ends asking nothing does not call the person, where its team's rules say so") {
+        func calls(_ session: Session) -> [Int32] { changes(to: [session], from: [1: .busy]).calling }
+        var asks = member(1, nemo, role)
+        asks.team?.needsYou = true
+        expect(calls(member(1, nemo, role)), [])
+        expect(changes(to: [member(1, nemo, role)], from: [1: .busy]).events, [])
+        expect(calls(asks), [1])
+        expect(calls(member(1, team(), role)), [1])
+    }
+}
+
+func chatLineTests() {
+    let nemo = team { ($0.chatWaitsOnlyToAsk, $0.isBriefAtRest) = (true, true) }, role = Membership.Role.chat("c")
+
+    test("the line of a chat at rest says only how long ago, and one with news is bold, and says so in words") {
+        var news = member(2, nemo, .chat("d"))
+        news.team?.isUnread = true
+        let shown = rows([member(1, nemo, role), news, member(3, nemo, .chat("e"), .busy)])
+        expect(shown.dropFirst().map { RowView($0, isFirst: false).accessibilityLabel() },
+               ["name 1, ahora", "name 2, con novedades sin leer, ahora", "name 3, trabajando · ahora"])
+        let isBold = shown.dropFirst().map { row -> Bool in
+            guard case .member(let member) = row else { return false }
+            return RowView(row, isFirst: false).nameFont(of: member).fontDescriptor.symbolicTraits.contains(.bold)
+        }
+        expect(isBold, [false, true, false])
+        expect(member(1, nemo, role).lineEnd("hace 2 min", at: now), "hace 2 min", "in the compact bubble:")
+        expect(told(shown)[0], "Nemo: 1 trabajando")
+    }
+
+    test("the teams and their chats go as their host has them, but for those that wait for the person") {
+        func ranked(_ pid: Int32, _ id: String, _ rank: Int, _ phase: Phase) -> Session {
+            var team = nemo.renamed(id)
+            team.rank = rank
+            return member(pid, team, role, phase)
+        }
+        let sessions = [
+            ranked(1, "x", 3, .blocked), ranked(2, "y", 2, .busy),
+            ranked(3, "z", 1, .idle), ranked(4, "w", 0, .blocked),
+        ]
+        let shown = bubbleTabs(of: entries(of: sessions), teams: TeamTab(title: "Teams", empty: ""), at: now)
+        expect(shown.last?.entries, [3, 0, 2, 1].flatMap { entries(of: [sessions[$0]]) })
+        func placed(_ pid: Int32, _ rank: Int) -> Session {
+            var session = member(pid, nemo, .chat("\(pid)"))
+            session.team?.rank = rank
+            return session
+        }
+        expect(told(rows([placed(1, 2), placed(2, 1), placed(3, 2)])).dropFirst(), ["1 2", "1 1", "1 3 last"])
+    }
+}
+
+private extension Team {
+    func renamed(_ id: String) -> Team { Team(id: id, name: name, picture: picture, link: link, rules: rules) }
+}
+
 func keptTests() {
     test("one its host keeps with no process calls nobody, and says it rests or is closed") {
         let nemo = team(), chat = kept(nemo, .chat("c")), agent = kept(nemo, .agent(chat: "c"))

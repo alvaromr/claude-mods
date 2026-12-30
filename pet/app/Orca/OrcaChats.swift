@@ -27,8 +27,10 @@ struct OrcaAgent: Equatable {
     /// What Orca says it does, for one the pet knows no process of; done where nothing runs it.
     var phase = Phase.idle
     var updated = Date(timeIntervalSince1970: 0)
-    /// Orca's sidebar shows it.
+    /// Orca lists it among its agents, as it does until the person closes its tab or clears it.
     var isListed = true
+    /// It is no agent but a workspace of a bot's, which goes by the workspace's id (see OrcaSidebar.swift).
+    var isWorkspace: Bool { id == worktree }
 }
 
 /// What an agent is to a bot, whose own folder this is: a chat of its, or a worker that chat started, by the
@@ -47,7 +49,6 @@ func orcaAgents(in worktrees: [[String: Any]]) -> [String: OrcaAgent] {
     }
     let byPane = Dictionary(placed.compactMap { entry in (entry.agent["paneKey"] as? String).map { ($0, entry) } },
                             uniquingKeysWith: { first, _ in first })
-    let homes = worktrees.filter { $0["botHome"] as? Bool == true }
 
     func role(of agent: [String: Any], in worktree: [String: Any], chat: String?) -> OrcaBotRole? {
         if worktree["botHome"] as? Bool == true {
@@ -65,9 +66,7 @@ func orcaAgents(in worktrees: [[String: Any]]) -> [String: OrcaAgent] {
             guard let next = parentPane(of: above.agent) else { break }
             parent = next
         }
-        // Orca keeps the workspace with a bot by the bot's name alone, which two may share
-        let named = homes.filter { $0["bot"] as? String == worktree["bot"] as? String }
-        return named.count == 1 ? (named[0]["path"] as? String).map { .worker(folder: $0, chat: "") } : nil
+        return orcaBotFolder(of: worktree, in: worktrees).map { .worker(folder: $0, chat: "") }
     }
 
     var agents: [String: OrcaAgent] = [:]
@@ -89,7 +88,7 @@ func orcaAgents(in worktrees: [[String: Any]]) -> [String: OrcaAgent] {
         agents[id] = OrcaAgent(
             id: id, worktree: place, title: isHome ? Text.botHomeChat : title, project: project, bot: bot,
             isHome: isHome, folder: worktree["path"] as? String ?? "", phase: isRun ? phase(of: agent) : .idle,
-            updated: Date(timeIntervalSince1970: (agent["stateStartedAt"] as? Double ?? 0) / 1000),
+            updated: orcaDate(agent["stateStartedAt"]),
             isListed: activity["listed"] as? Bool ?? true)
     }
     return agents
@@ -129,9 +128,9 @@ extension Session {
     }
 }
 
-/// The agents Orca runs, as it last said, asked again every 10 s off the main thread while there is one to ask
-/// of, and at once for one not asked of before. One Orca lists no more keeps what it said last, as a worker
-/// whose workspace is being removed, so it does not call the person as it goes.
+/// The agents Orca runs, and its bots as its sidebar shows them, as it last said, asked again every 10 s off the
+/// main thread while there is one to ask of, and at once for one not asked of before. One Orca lists no more keeps
+/// what it said last, as a worker whose workspace is being removed, so it does not call the person as it goes.
 final class OrcaChats {
     private var agents: [String: OrcaAgent] = [:]
     private var askedOf: Set<String> = []
@@ -139,12 +138,18 @@ final class OrcaChats {
     private var last: [OrcaAgent] = []
     private var asked = Date.distantPast
     private(set) var isAsking = false
+    /// Empty with no bots, and until Orca tells it.
+    private(set) var sidebar = OrcaSidebar()
     private let ask: () -> [[String: Any]]?
+    private let askSidebar: () -> [[String: Any]]?
     private let isRunning: () -> Bool
 
-    /// `ask` has Orca tell its workspaces, nil when it does not answer.
+    /// `ask` has Orca tell its workspaces and `askSidebar` its bots, each nil when it does not answer.
     init(ask: @escaping () -> [[String: Any]]? = { askOrca(["worktree", "ps"])?["worktrees"] as? [[String: Any]] },
-         isRunning: @escaping () -> Bool = isOrcaRunning) { (self.ask, self.isRunning) = (ask, isRunning) }
+         askSidebar: @escaping () -> [[String: Any]]? = askOrcaSidebar,
+         isRunning: @escaping () -> Bool = isOrcaRunning) {
+        (self.ask, self.askSidebar, self.isRunning) = (ask, askSidebar, isRunning)
+    }
 
     /// The agent by that id, if Orca lists it.
     func agent(_ id: String) -> OrcaAgent? {
@@ -153,7 +158,8 @@ final class OrcaChats {
         return agents[id]
     }
 
-    /// Every agent its sidebar shows now, the latest first; none while Orca is closed, which is not asked then.
+    /// Every agent it tells of now, and the lines of its sidebar that have none, the latest first; none while Orca
+    /// is closed, which is not asked then.
     func listed() -> [OrcaAgent] {
         guard isRunning() else { return [] }
         refresh(isDue: false)
@@ -166,23 +172,34 @@ final class OrcaChats {
         isAsking = true
         DispatchQueue.global(qos: .utility).async { [self] in
             // nil when Orca does not answer: what it said before still holds
-            let told = ask().map(orcaAgents(in:))
+            let worktrees = ask()
+            let hasBots = worktrees?.contains { $0["botHome"] as? Bool == true } == true
+            let shown = hasBots ? askSidebar().map(OrcaSidebar.init(_:)) : OrcaSidebar()
             DispatchQueue.main.async { [self] in
                 isAsking = false
-                guard let told else { return }
+                guard let worktrees else { return }
+                sidebar = shown ?? sidebar
+                var told = orcaAgents(in: worktrees)
+                for line in sidebar.lines(besides: told, in: worktrees) { told[line.id] = line }
                 agents.merge(told) { $1 }
-                last = told.values.filter(\.isListed).sorted { ($0.updated, $0.id) > ($1.updated, $1.id) }
+                last = told.values.sorted { ($0.updated, $0.id) > ($1.updated, $1.id) }
             }
         }
     }
 }
 
-/// The command, for `/usr/bin/env`, that brings the chat's tab forward in Orca, the app at `orca`:
-/// the script that asks Orca's runtime for it (orca-reveal.mjs), run by Orca's own Node. A bot's
-/// chat is told its bot, whose link shows the bot's folder.
-func revealCommand(_ chat: OrcaAgent, bot: String, orca: URL, script: URL) -> [String] {
+/// The start of a command, for `/usr/bin/env`, that has the Node of Orca, the app at `orca`, run one of this folder's
+/// scripts, each told where Orca's CLI is.
+func orcaScript(_ script: URL, in orca: URL) -> [String] {
     [
         "ELECTRON_RUN_AS_NODE=1", orca.appendingPathComponent("Contents/MacOS/Orca").path, script.path,
-        orca.appendingPathComponent("Contents/Resources/app.asar.unpacked/out/cli").path, chat.worktree, chat.id,
-    ] + (bot.isEmpty ? [] : [bot])
+        orca.appendingPathComponent("Contents/Resources/app.asar.unpacked/out/cli").path,
+    ]
+}
+
+/// The command, for `/usr/bin/env`, that brings the chat's tab, or the bot's workspace, forward in Orca: the
+/// script that asks Orca's runtime for it (orca-reveal.mjs). A bot's chat is told its bot, whose link shows the
+/// bot's folder.
+func revealCommand(_ chat: OrcaAgent, bot: String, orca: URL, script: URL) -> [String] {
+    orcaScript(script, in: orca) + [chat.worktree, chat.isWorkspace ? "" : chat.id] + (bot.isEmpty ? [] : [bot])
 }

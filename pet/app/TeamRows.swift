@@ -19,14 +19,22 @@ extension MemberRow {
 
 extension Session {
     /// What the compact bubble's one line ends with: how long ago, after how it is where its tab does not say it.
-    func lineEnd(_ ago: String, at now: Date) -> String { hasOwnTab ? "\(briefState(at: now)) · \(ago)" : ago }
+    func lineEnd(_ ago: String, at now: Date) -> String {
+        [hasOwnTab ? shortened(briefState(at: now)) : "", ago].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// How it is, for its line under its team: nothing for a chat at rest where the team's rules leave it out.
+    func shortened(_ state: String) -> String {
+        state == Text.inactive && team?.team.rules.isBriefAtRest == true ? "" : state
+    }
 }
 
 extension RowView {
-    /// What an assistive app says of the row: its dot in words too.
+    /// What an assistive app says of the row: its dot and its bold name in words too.
     func label(of row: MemberRow) -> String {
-        "\(name(of: row)), \(row.session.isAgent ? Dot(of: row.session).label + ", " : "")\(detail(of: row).what)"
-            + "\(detail(of: row).when)"
+        let (what, when) = detail(of: row), dot = row.session.isAgent ? Dot(of: row.session).label : ""
+        let news = row.session.team?.isUnread == true ? Text.unread : ""
+        return [name(of: row), dot, news, what + when].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// A chat goes by its own name, as its project is its team, which the heading names.
@@ -36,7 +44,8 @@ extension RowView {
     private func detail(of row: MemberRow) -> (what: String, when: String) {
         let session = row.session
         // an agent's dot says how it is, but for its mark
-        let state = session.isAgent ? Mark.of(session)?.label(for: session) ?? "" : session.state(at: Date())
+        let state = session.isAgent ? Mark.of(session)?.label(for: session) ?? ""
+            : session.shortened(session.state(at: Date()))
         let what = [state, session.isAgent ? lines.other : ""].filter { !$0.isEmpty }.joined(separator: " · ")
         return (what, (what.isEmpty ? "" : " · ") + row.ago)
     }
@@ -60,7 +69,13 @@ extension RowView {
                                width: image.size.width, height: image.size.height))
     }
 
-    /// An agent's dot, name, detail and project's icon on one line, or a chat's name and detail in small type.
+    /// A chat's name is in small type, and bold while it has something the person has not read.
+    func nameFont(of row: MemberRow) -> NSFont {
+        row.session.isAgent ? nameFont
+            : row.session.team?.isUnread == true ? .boldSystemFont(ofSize: smallFont.pointSize) : smallFont
+    }
+
+    /// An agent's dot, name, detail and project's icon on one line, or a chat's name and detail.
     func draw(_ row: MemberRow, nameColor: NSColor) {
         let isAgent = row.session.isAgent
         let pictured = row.session.team?.team.picture != nil
@@ -71,7 +86,7 @@ extension RowView {
             draw(icon, in: NSRect(x: line.maxX - 15, y: 4, width: 14, height: 14))
             line.size.width -= 21
         }
-        let font = isAgent ? nameFont : smallFont
+        let font = nameFont(of: row)
         let name = name(of: row)
         func width(_ text: String, _ font: NSFont) -> CGFloat {
             ceil((text as NSString).size(withAttributes: [.font: font]).width)
