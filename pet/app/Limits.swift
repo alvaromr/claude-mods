@@ -41,6 +41,14 @@ struct Gauge: Equatable {
     var short: String { "\(label) \(percent) %" }
     /// Spent fast enough to say when it runs out: its pace is high.
     var isFast: Bool { tier == .high }
+    /// The whole of it in words, for when the pointer rests on it.
+    var inWords: String {
+        var parts = [Text.limitUsed(percent)]
+        if let pace { parts.append(Text.limitPace(pace)) }
+        if let runsOutIn { parts.append(Text.limitRunsOut(Text.span(runsOutIn))) }
+        if let resetsIn { parts.append(Text.limitResets(Text.span(resetsIn))) }
+        return "\(label): " + parts.joined(separator: ", ")
+    }
 
     init(_ limit: Limit, at now: Date) {
         let window = limit.kind == "five_hour" ? 18_000 : 604_800
@@ -89,17 +97,23 @@ private func limits(in name: String) -> [Limit] {
 
 /// The gauges Ajustes shows, the session's and the week's first, then each model's.
 func shownGauges(at now: Date) -> [Gauge] {
-    let windows = limits(in: "limits.json"), models = Settings.showsModelLimits ? limits(in: "model-limits.json") : []
-    let shown = ["five_hour": Settings.showsSessionLimit, "seven_day": Settings.showsWeekLimit]
-    return (["five_hour", "seven_day"].filter { shown[$0] == true }.compactMap { kind in
-        windows.first { $0.kind == kind }
-    } + models).map { Gauge($0, at: now) }
+    let models = Settings.showsModelLimits ? limits(in: "model-limits.json") : []
+    return windowGauges(session: Settings.showsSessionLimit, week: Settings.showsWeekLimit, at: now)
+        + models.map { Gauge($0, at: now) }
+}
+
+/// The session's gauge and the week's, in that order, of those asked for and known.
+func windowGauges(session: Bool, week: Bool, at now: Date) -> [Gauge] {
+    let windows = limits(in: "limits.json"), shown = ["five_hour": session, "seven_day": week]
+    return ["five_hour", "seven_day"].filter { shown[$0] == true }.compactMap { kind in
+        windows.first { $0.kind == kind }.map { Gauge($0, at: now) }
+    }
 }
 
 // MARK: - The view
 
 /// A tier's color; the low one is no color, gray for a bar's fill and `plain` for a text.
-private func color(of tier: Tier, plain: NSColor = .secondaryLabelColor) -> NSColor {
+func color(of tier: Tier, plain: NSColor = .secondaryLabelColor) -> NSColor {
     switch tier {
     case .low: plain
     case .mid: .systemOrange
@@ -120,7 +134,7 @@ final class LimitsView: NSView {
     var gauges: [Gauge] = [] {
         didSet {
             guard gauges != oldValue else { return }
-            toolTip = gauges.map(Self.tip).joined(separator: "\n")
+            toolTip = gauges.map(\.inWords).joined(separator: "\n")
             needsDisplay = true
         }
     }
@@ -143,15 +157,6 @@ final class LimitsView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if convert(event.locationInWindow, from: nil).y < Self.top + Self.headerHeight { toggle() }
-    }
-
-    /// The whole of a gauge in words, for when the pointer rests on the view.
-    private static func tip(_ gauge: Gauge) -> String {
-        var parts = [Text.limitUsed(gauge.percent)]
-        if let pace = gauge.pace { parts.append(Text.limitPace(pace)) }
-        if let runsOut = gauge.runsOutIn { parts.append(Text.limitRunsOut(Text.span(runsOut))) }
-        if let reset = gauge.resetsIn { parts.append(Text.limitResets(Text.span(reset))) }
-        return "\(gauge.label): " + parts.joined(separator: ", ")
     }
 
     override func draw(_ dirtyRect: NSRect) {

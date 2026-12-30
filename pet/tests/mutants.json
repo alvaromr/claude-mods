@@ -1399,8 +1399,8 @@
   },
   {
     "file": "app/Limits.swift",
-    "from": "[\"five_hour\": Settings.showsSessionLimit, \"seven_day\": Settings.showsWeekLimit]",
-    "to": "[\"five_hour\": true, \"seven_day\": true]",
+    "from": "session: Settings.showsSessionLimit, week: Settings.showsWeekLimit",
+    "to": "session: true, week: true",
     "why": "the session's and the week's gauges hide as Ajustes keeps them"
   },
   {

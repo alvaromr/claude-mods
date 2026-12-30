@@ -117,6 +117,15 @@ func gaugeTimeTests() {
         expect([Text.span(254_520), Text.span(5040), Text.span(3600), Text.span(59), Text.span(0)],
                ["2 d 22 h", "1 h 24 min", "1 h 0 min", "<1 min", "<1 min"])
     }
+
+    test("a gauge says in words its share, its pace, when it runs out if spent fast and when it resets") {
+        let fast = Gauge(Limit(kind: "seven_day", name: nil, percentUsed: 90,
+                               resetsAt: reset(in: 302_400, from: moment)), at: moment)
+        expect(fast.inWords, "Semana: llevas el 90 % del límite, al 180 % del ritmo justo, "
+            + "a este ritmo se agota en 9 h 20 min, se reinicia en 3 d 12 h")
+        let unknown = Gauge(Limit(kind: "five_hour", name: nil, percentUsed: 7, resetsAt: nil), at: moment)
+        expect(unknown.inWords, "Sesión: llevas el 7 % del límite")
+    }
 }
 
 func limitFileTests() {
