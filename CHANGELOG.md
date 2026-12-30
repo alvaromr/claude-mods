@@ -9,7 +9,7 @@ entry names its mod.
 ### Added
 
 - `pet`: the tab of Orca's bots also has the projects a bot put agents to work in and where none is open now, by the
-  task each was last given, as Orca's sidebar; a click shows the project in Orca.
+  task each was last given, as Orca's sidebar does; a click shows the project in Orca.
 - `pet`: Ajustes has a switch for each way the tab follows Orca's sidebar, all on: its chats and their order, the
   projects with no agent open, when a chat waits for you, the bold of a chat with news, and the bare time of one at
   rest.
@@ -17,15 +17,16 @@ entry names its mod.
 ### Changed
 
 - `pet`: the chat of an Orca bot says «te espera» only when it asks you something or has an item in Orca's Needs you,
-  and then until you answer it. One that only ended its turn no longer waits, plays the sound or opens the bubble: its
+  and then until you answer it or mark it as seen. One that only ended its turn no longer waits, plays the sound or opens the bubble: its
   name is in bold until you read it in Orca. One that ended on an API error still calls you.
 - `pet`: the bots and their chats go in the order of Orca's sidebar, after the bots that wait for you, and the line of a
   chat at rest says only how long ago it was active.
 
 ### Fixed
 
-- `pet`: a bot's chat whose tab you closed in Orca leaves the tab of the bots, as it leaves Orca's sidebar, and one the
-  sidebar has and Orca no longer counts among its agents is listed.
+- `pet`: a bot's chat whose tab you closed in Orca leaves the tab of the bots, as it leaves Orca's sidebar, unless it is
+  stopped on you or an agent it sent is at work. A chat the sidebar has is listed though Orca no longer counts it among
+  its agents.
 
 ## [ui-linkify 0.9.1] - 2026-12-30
 

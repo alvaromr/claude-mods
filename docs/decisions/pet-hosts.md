@@ -2,7 +2,7 @@
 
 **Decided by:** the owner.
 
-**What:** all the `pet` app knows of Orca is in `pet/app/Orca/`, its texts and its script too, and its tests in
+**What:** all the `pet` app knows of Orca is in `pet/app/Orca/`, its texts and scripts too, and its tests in
 `pet/app/tests/Orca/`. The rest of the pet knows only `SessionHost` (`pet/app/Hosts.swift`), an app that hosts sessions:
 it names them, says where each is, opens them, and adds its settings and help. A line of `pet/app/main.swift` registers
 Orca where it is installed. Another such app would be another folder and another line.
