@@ -1483,8 +1483,8 @@
   },
   {
     "file": "hooks/images.tsx",
-    "from": "  if (exitCode === 0) {\n    for (const image of transcriptImages(stdout, isStdoutTruncated)) {",
-    "to": "  if (true) {\n    for (const image of transcriptImages(stdout, isStdoutTruncated)) {",
+    "from": "    if (exitCode !== 0) {\n      return",
+    "to": "    if (false) {\n      return",
     "why": "a transcript read that fails gives no image"
   },
   {
@@ -1501,9 +1501,39 @@
   },
   {
     "file": "hooks/images.tsx",
-    "from": "    JSON.stringify(wanted),\n    transcriptPath,",
-    "to": "    JSON.stringify([]),\n    transcriptPath,",
+    "from": "JSON.stringify(asked),",
+    "to": "JSON.stringify([]),",
     "why": "the script is told which images are wanted"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "wanted.filter(n => !answered.has(n))",
+    "to": "wanted.filter(n => !pictures.has(n))",
+    "why": "an image the transcript gave, or does not hold, is not asked of it again"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "own === tries ? [n] : []",
+    "to": "own === tries && n === [...pending.keys()][0] ? [n] : []",
+    "why": "the rows drawn together are looked up together"
+  },
+  {
+    "file": "hooks/images.tsx",
+    "from": "  answered.clear()\n",
+    "to": "",
+    "why": "a new session forgets what the transcript of the last answered"
+  },
+  {
+    "file": "hooks/image-sources.ts",
+    "from": "printed.slice(0, -1).includes(n)",
+    "to": "printed.includes(n)",
+    "why": "an image the output's end cut is asked for again"
+  },
+  {
+    "file": "hooks/image-sources.ts",
+    "from": "return isTruncated && answered.length > 0 ? answered : wanted",
+    "to": "return isTruncated ? answered : wanted",
+    "why": "a cut read that printed nothing asked for ends the asking"
   },
   {
     "file": "hooks/images.tsx",
@@ -1681,8 +1711,8 @@
   },
   {
     "file": "hooks/images.tsx",
-    "from": "  originals.clear()\n  unshrinkable.clear()",
-    "to": "  unshrinkable.clear()",
+    "from": "  originals.clear()\n  answered.clear()",
+    "to": "  answered.clear()",
     "why": "a new session forgets the originals of the last"
   },
   {

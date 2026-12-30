@@ -6,6 +6,12 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ui-linkify`: pasted images it cannot find, or cannot draw, no longer make it read the whole transcript file over and
+  over while the session rests, which kept a core busy in a long session. Each is asked of the transcript once, and all
+  those on screen in the same read.
+
 ## [ui-declutter 0.4.1] - 2026-12-26
 
 ### Fixed

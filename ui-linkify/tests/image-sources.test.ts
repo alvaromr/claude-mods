@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
+  answeredIn,
   imageSpans,
   isNewDraft,
   listedOriginals,
@@ -91,6 +92,21 @@ test('past 4 MiB the output is cut, and with it the last image', () => {
     { n: 1, mediaType: 'image/png', data: 'AAA' },
   ])
   expect(transcriptImages('1 image/png AAA', true)).toEqual([])
+})
+
+test('a whole read of the transcript answers for every image it was asked, held there or not', () => {
+  expect(answeredIn([1, 2, 3], '1 image/png AAA\n2 image/jpeg BBB\n', false)).toEqual([1, 2, 3])
+  expect(answeredIn([1, 2], '', false)).toEqual([1, 2])
+})
+
+test('a read cut at the limit answers for the images printed whole, else for the one cut, too large by itself', () => {
+  expect(answeredIn([1, 2, 3], '1 image/png AAA\n2 image/png BBB\n3 image/pn', true)).toEqual([1, 2])
+  expect(answeredIn([2, 3], '2 image/png BB', true)).toEqual([2])
+})
+
+test('a cut read that printed nothing asked for answers for all, so that asking always ends', () => {
+  expect(answeredIn([2, 3], '', true)).toEqual([2, 3])
+  expect(answeredIn([2, 3], '1 image/png AA', true)).toEqual([2, 3])
 })
 
 test('the originals are the files named by their number in the folder, whichever other the folder lists', () => {

@@ -850,6 +850,112 @@ test('the transcript gives no image where its read fails, nor from the line it c
   expect(await cut.find({ key: 'image-37' })).toBeUndefined()
 })
 
+// How long a read of a slow transcript takes: longer than a miss stands.
+const READ_MS = 8000
+
+// A slow transcript of `images` (what jq prints of each, by its number), whose reads print `limit` characters at
+// most: the numbers each read asked for.
+const slowTranscript = (
+  on: On,
+  clock: ReturnType<typeof mock.clock>,
+  images: Readonly<Record<number, string>>,
+  limit = Infinity,
+) => {
+  const reads: number[][] = []
+
+  on('session.id', () => ({ value: 'abc' }))
+  on('session.info', () => ({ value: { transcriptPath: '/Users/me/.claude/projects/-repo/abc.jsonl' } }))
+  on('process.run', async (_, e) => {
+    if (!e.argv.join(' ').includes('transcript.sh')) {
+      return ran('')
+    }
+
+    const wanted = JSON.parse(e.argv[2] ?? '') as number[]
+    const printed = wanted.flatMap(n => (images[n] === undefined ? [] : [`${n} ${images[n]}\n`])).join('')
+
+    reads.push(wanted)
+    await clock.sleep(READ_MS)
+
+    return ran(printed.slice(0, limit), 0, printed.length > limit)
+  })
+
+  return reads
+}
+
+test('images that cannot be drawn cost one read of a slow transcript, however long the session goes on', async ($, on) => {
+  const clock = mock.clock(on)
+  on('session.messages', () => ({ value: [] }))
+  engineRow(on)
+
+  const reads = slowTranscript(on, clock, { 51: `image/jpeg ${JPEG}`, 52: `image/jpeg ${JPEG}` })
+  const rows = [
+    await said($, '[Image #51]', 'terminal'),
+    await said($, '[Image #52]', 'terminal'),
+    // One the transcript does not hold.
+    await said($, '[Image #53]', 'terminal'),
+  ]
+
+  // At rest, then with every row drawn again now and then.
+  for (let passed = 0; passed < 16; passed++) {
+    await clock.advance(READ_MS)
+
+    if (passed >= 8) {
+      await Promise.all(rows.map(row => row.redraw()))
+    }
+  }
+
+  expect(reads).toEqual([[51, 52, 53]])
+})
+
+test('a new session asks its own transcript for an image of a number the last one could not draw', async ($, on) => {
+  const clock = mock.clock(on)
+  on('session.messages', () => ({ value: [] }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  engineRow(on)
+
+  const images: Record<number, string> = { 58: `image/jpeg ${JPEG}` }
+  const reads = slowTranscript(on, clock, images)
+  const last = await said($, '[Image #58]', 'terminal')
+
+  await clock.advance(READ_MS)
+  expect(await last.find({ key: 'image-58' })).toBeUndefined()
+  await last.unmount()
+
+  await $.session.end({ reason: 'clear', sessionId: 'abc', resume: { id: 'abc' } } as never)
+  images[58] = `image/png ${PNG}`
+
+  const next = await said($, '[Image #58]', 'terminal')
+
+  await clock.advance(READ_MS)
+  expect(await next.find({ key: 'image-58' })).toBeDefined()
+  expect(reads).toEqual([[58], [58]])
+})
+
+test('images whose bytes do not fit in one read of the transcript are each read once, but for one too large by itself', async ($, on) => {
+  const clock = mock.clock(on)
+  on('session.messages', () => ({ value: [] }))
+  engineRow(on)
+
+  const image = `image/png ${PNG}`
+  const reads = slowTranscript(
+    on,
+    clock,
+    { 54: image, 55: image, 56: `${image}${'A'.repeat(PNG.length * 2)}`, 57: image },
+    PNG.length * 2,
+  )
+  const ui = await said($, '[Image #54] [Image #55] [Image #56] [Image #57]', 'terminal')
+
+  await clock.advance(READ_MS * 8)
+
+  expect(reads).toEqual([[54, 55, 56, 57], [55, 56, 57], [56, 57], [57]])
+
+  for (const n of [54, 55, 57]) {
+    expect(await ui.find({ key: `image-${n}` }), `image ${n}`).toBeDefined()
+  }
+
+  expect(await ui.find({ key: 'image-56' })).toBeUndefined()
+})
+
 test('the original of an image the conversation holds is linked all the same, and one not found is looked for again after a while', async ($, on) => {
   const clock = mock.clock(on)
   let listing = '41.png\n'

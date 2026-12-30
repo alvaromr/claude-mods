@@ -47,6 +47,19 @@ export const transcriptImages = (stdout: string, isTruncated: boolean): Pasted[]
   })
 }
 
+/**
+ * The `wanted` images a read of the transcript says all it can of, so none is
+ * asked of it again: all of them, or, where the output was cut, those printed
+ * whole, else the one cut, too large for a read by itself. Never none.
+ */
+export const answeredIn = (wanted: readonly number[], stdout: string, isTruncated: boolean) => {
+  const printed = transcriptImages(stdout, false).map(({ n }) => n)
+  const whole = wanted.filter(n => printed.slice(0, -1).includes(n))
+  const answered = whole.length > 0 ? whole : wanted.filter(n => n === printed[0])
+
+  return isTruncated && answered.length > 0 ? answered : wanted
+}
+
 /** The folder `pwd` printed, the names `ls` listed in it, and each of them that is an original, by its number: `<n>.png`. */
 export const listedOriginals = (stdout: string) => {
   const [folder = '', ...names] = stdout.split('\n')

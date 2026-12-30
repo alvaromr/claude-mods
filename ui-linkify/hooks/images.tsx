@@ -2,6 +2,7 @@ import type { EngineInterface, On } from 'claude-code'
 
 import type { Span } from '../types'
 import {
+  answeredIn,
   imageSpans,
   isNewDraft,
   listedOriginals,
@@ -74,9 +75,13 @@ const fromConversation = async ($: EngineInterface) => {
   }
 }
 
+// The images the transcript file has said all it can of: a read goes through the
+// whole file, seconds long in a long session, so none is asked of it twice.
+const answered = new Set<number>()
+
 // The transcript file on disk, which keeps the images a compaction took out of
 // memory; too large to read here, so jq picks out the wanted ones
-// (scripts/transcript.sh).
+// (scripts/transcript.sh), as many reads as their bytes take.
 const fromTranscript = async ($: EngineInterface, wanted: number[]) => {
   const { transcriptPath } = await $.session.info()
 
@@ -85,16 +90,30 @@ const fromTranscript = async ($: EngineInterface, wanted: number[]) => {
     return
   }
 
-  const { exitCode, stdout, isStdoutTruncated } = await $.process.run([
-    'sh',
-    `${$.plugin.root}/scripts/transcript.sh`,
-    JSON.stringify(wanted),
-    transcriptPath,
-  ])
+  for (;;) {
+    const asked = wanted.filter(n => !answered.has(n))
 
-  if (exitCode === 0) {
+    if (asked.length === 0) {
+      return
+    }
+
+    const { exitCode, stdout, isStdoutTruncated } = await $.process.run([
+      'sh',
+      `${$.plugin.root}/scripts/transcript.sh`,
+      JSON.stringify(asked),
+      transcriptPath,
+    ])
+
+    if (exitCode !== 0) {
+      return
+    }
+
     for (const image of transcriptImages(stdout, isStdoutTruncated)) {
       keep(image)
+    }
+
+    for (const n of answeredIn(asked, stdout, isStdoutTruncated)) {
+      answered.add(n)
     }
   }
 }
@@ -253,21 +272,42 @@ const picturesOf = async ($: EngineInterface, numbers: number[], tries = 1) => {
   })
 }
 
-// Whether a lookup started from a drawing has not drawn again yet.
+// The images drawings asked for and not looked up yet, each with the looks its
+// file gets. Every row drawn is in one lookup: with one each, the misses of the
+// first rows would be over before the last one's end, and looked up for ever.
+const pending = new Map<number, number>()
+// Whether a lookup started from a drawing is going.
 let isLooking = false
 
+// Looks the pending images up, those of as many tries together, and draws
+// everything again once they are.
+const lookUpPending = async ($: EngineInterface) => {
+  for (let [tries] = pending.values(); tries !== undefined; [tries] = pending.values()) {
+    const numbers = [...pending].flatMap(([n, own]) => (own === tries ? [n] : []))
+
+    for (const n of numbers) {
+      pending.delete(n)
+    }
+
+    await picturesOf($, numbers, tries)
+    $.ui.invalidate('ui.render')
+  }
+}
+
 // The pictures of `numbers` ready to draw now: a drawing waits on no lookup,
-// which made a paste slow. The rest are looked up after it, and everything is
-// drawn again once they are.
+// which made a paste slow. The rest are looked up after it.
 const readyPictures = ($: EngineInterface, numbers: number[], tries = 1) => {
   const isReady = (n: number) => pictures.has(n) && originals.has(n) && !isLarge(n)
 
-  if (!numbers.every(isReady) && !isLooking) {
+  for (const n of numbers.filter(n => !isReady(n))) {
+    pending.set(n, Math.max(tries, pending.get(n) ?? 0))
+  }
+
+  if (pending.size > 0 && !isLooking) {
     isLooking = true
     $.clock.after(0, () =>
-      picturesOf($, numbers, tries).finally(() => {
+      lookUpPending($).finally(() => {
         isLooking = false
-        $.ui.invalidate('ui.render')
       }),
     )
   }
@@ -394,6 +434,8 @@ const sendAllAgainAfterPause = async ($: EngineInterface) => {
 export const forgetImages = () => {
   pictures.clear()
   originals.clear()
+  answered.clear()
+  pending.clear()
   unshrinkable.clear()
   onScreen.clear()
   isMarked.clear()
