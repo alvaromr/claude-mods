@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [ui-linkify 0.9.1] - 2026-12-30
+
 ### Fixed
 
 - `ui-linkify`: pasted images it cannot find, or cannot draw, no longer make it read the whole transcript file over and
