@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [pet 0.8.0] - 2026-12-30
+
 ### Added
 
 - `pet`: while the bubble is closed, a small plate under the pet shows how much of the session's (S) and the week's (W)

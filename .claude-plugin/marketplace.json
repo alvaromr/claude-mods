@@ -63,7 +63,7 @@
         "source": "git-subdir",
         "url": "https://github.com/alvaromr/claude-mods.git",
         "path": "pet",
-        "ref": "pet--v0.7.0"
+        "ref": "pet--v0.8.0"
       }
     },
     {
