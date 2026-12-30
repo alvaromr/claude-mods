@@ -6,6 +6,8 @@ entry names its mod.
 
 ## [Unreleased]
 
+## [pet 0.7.0] - 2026-12-30
+
 ### Added
 
 - `pet`: the tab of Orca's bots also has the projects a bot put agents to work in and where none is open now, by the
