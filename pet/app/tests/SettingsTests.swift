@@ -14,6 +14,8 @@ func settingsTests() {
         expect(Settings.petScale, 1)
         expect(Settings.bubbleOpens, .byItself)
         expect([Settings.showsSessionLimit, Settings.showsWeekLimit, Settings.showsModelLimits], [true, true, true])
+        expect(Settings.plateShows, .always)
+        expect([Settings.showsPlateSession, Settings.showsPlateWeek, Settings.hasPlateLines], [true, true, true])
         expect([Settings.paceMidFrom, Settings.paceHighAbove], [95, 105])
         expect(Mood.allCases.compactMap(\.animation) + Event.allCases.compactMap(\.animation), [])
     }

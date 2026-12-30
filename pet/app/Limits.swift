@@ -24,6 +24,8 @@ private let paceMinElapsed = 2
 /// What one window's gauge tells, worked out as bar-limits' line does (bar-limits/hooks/readout.ts).
 struct Gauge: Equatable {
     let label: String
+    /// Its name on the plate under the pet (Plate.swift), which shows no model's.
+    let letter: String
     /// The share used, whole; 0 past the reset, until a response tells the new one.
     let percent: Int
     /// How much of the window has gone by, 0 to 1: where the rhombus sits. None with no reset to count from.
@@ -69,10 +71,10 @@ struct Gauge: Equatable {
         let (mid, high) = (Settings.paceMidFrom, Settings.paceHighAbove)
         let tier: Tier = judged.map { $0 > high ? .high : $0 >= mid ? .mid : .low } ?? .low
 
-        label = switch limit.kind {
-        case "five_hour": Text.limitSession
-        case "seven_day": Text.limitWeek
-        default: limit.name ?? ""
+        (label, letter) = switch limit.kind {
+        case "five_hour": (Text.limitSession, Text.plateSession)
+        case "seven_day": (Text.limitWeek, Text.plateWeek)
+        default: (limit.name ?? "", "")
         }
         self.percent = percent
         self.elapsed = elapsed.map { Double($0) / Double(window) }

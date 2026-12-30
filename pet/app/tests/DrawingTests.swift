@@ -57,7 +57,7 @@ func windowTests() {
         }
         let told = texts(in: makeHelpWindow().contentView!)
         for meaning in Group.allCases.map(\.meaning) + Mark.allCases.map(\.meaning) + Place.help.map(\.meaning)
-            + [Text.limitsHelp] {
+            + [Text.limitsHelp, Text.plateHelp] {
             expect(told.contains(meaning), true, meaning)
         }
     }

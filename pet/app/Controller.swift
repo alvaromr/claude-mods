@@ -20,6 +20,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private let bubble = makePanel()
     let petView = PetView(frame: NSRect(x: 0, y: 0, width: petSide, height: petSide))
     private let bubbleView = BubbleView()
+    private lazy var plate = Plate(of: petView)
     private lazy var settings = makeSettingsWindow(target: self)
     private lazy var help = makeHelpWindow()
 
@@ -240,6 +241,7 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     func render() {
         let now = Date()
+        plate.update(isBubbleOpen: bubble.isVisible, at: now)
         let tabs = tabs(at: now), shown = min(tab, tabs.count - 1), labels = tabs.map(\.label)
         let size = Settings.bubbleSize, headline = Settings.headline
         let look = RowLook(place: knownPlace(of:), message: { [transcripts] session in
@@ -351,11 +353,13 @@ extension Controller {
     func hideBubble() {
         pet.removeChildWindow(bubble)
         bubble.orderOut(nil)
+        plate.update(isBubbleOpen: false, at: Date())
     }
 
-    /// On the side of the pet Ajustes asks for, or on the opposite one when only that one
-    /// has the room, and never off the screen's edges.
+    /// On the side of the pet Ajustes asks for, or on the opposite one when only that one has
+    /// the room, and never off the screen's edges; the plate, which leaves it its place, too.
     private func placeBubble() {
+        plate.update(isBubbleOpen: bubble.isVisible, at: Date())
         guard let screen = (pet.screen ?? NSScreen.main)?.visibleFrame else { return }
         let around = pet.frame.insetBy(dx: 10, dy: 10)
         /// The bubble on that side: against the pet and centred on it.

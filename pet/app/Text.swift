@@ -66,6 +66,11 @@ enum Text {
     static func limitPace(_ pace: Int) -> String { "al \(pace) % del ritmo justo" }
     static func limitRunsOut(_ span: String) -> String { "a este ritmo se agota en \(span)" }
     static func limitResets(_ span: String) -> String { "se reinicia en \(span)" }
+    /// How the plate under the pet names the session and the week.
+    static let plateSession = "S"
+    static let plateWeek = "W"
+    /// Its share used, with a thin space, as the plate has little room.
+    static func platePercent(_ percent: Int) -> String { "\(percent)\u{202f}%" }
     /// 2 d 22 h, 1 h 24 min, 53 min: how long `seconds` are.
     static func span(_ seconds: Int) -> String {
         let days = seconds / 86_400, hours = seconds % 86_400 / 3600, minutes = seconds % 3600 / 60
@@ -103,6 +108,9 @@ enum Text {
 
     static let settingsTitle = "Ajustes de la mascota"
     static let petSize = "Tamaño de la mascota"
+    static let plate = "Límites bajo la mascota"
+    static let plateShows = ["Siempre", "Solo en naranja o rojo", "Nunca"]
+    static let plateLines = "Líneas"
     static let inactiveAfter = "Considerar inactiva tras"
     static func minutes(_ n: Int) -> String { "\(n) min" }
     static let soundWaiting = "Sonido cuando una sesión pasa a esperarte"
@@ -172,6 +180,10 @@ enum Text {
     static let placeNowhereHelp = "Sin icono: no hay ventana a la que llevarte."
     static let badgeHelp = "Cuántas sesiones esperan tu respuesta."
     static let badgeBlockedHelp = "Igual, en rojo cuando alguna te necesita para seguir."
+    static let plateHelp = "Con el bocadillo cerrado, lo que llevas gastado de la sesión (S) y de la semana (W), con "
+        + "el color de su ritmo. La muesca de cada línea marca cuánto ha pasado de su ventana: si la línea la "
+        + "adelanta, gastas más rápido de lo que pasa el tiempo. Con el puntero encima lo dice en palabras. En "
+        + "Ajustes eliges cuándo se ve, cuál de los dos y si lleva las líneas."
     static let soundHelp = "Uno cuando una sesión pasa a esperarte y otro cuando te necesita; "
         + "cada uno se apaga en Ajustes."
     /// `hosts` are the apps that tell the pet which session the person has in front of them.

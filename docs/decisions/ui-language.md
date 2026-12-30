@@ -14,4 +14,7 @@ sessions is in that app's folder ([pet-hosts](pet-hosts.md)). Values that are al
 companion's mode ids, the pet's moods, events and animations) stay as ids in the code, so a translation does not
 change what is saved.
 
+**Exception:** the plate under the pet names the session S and the week W, as the owner chose: in Spanish both words
+start with an S.
+
 **Rejected:** i18n from the start, for a language nobody has asked for yet.

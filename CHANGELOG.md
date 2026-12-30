@@ -6,6 +6,12 @@ entry names its mod.
 
 ## [Unreleased]
 
+### Added
+
+- `pet`: while the bubble is closed, a small plate under the pet shows how much of the session's (S) and the week's (W)
+  usage limits is spent, each over a line with a notch where the time of its window is, in the color of its pace.
+  Ajustes choose when it shows (always, only in orange or red, or never), which of the two and whether with the lines.
+
 ## [pet 0.7.0] - 2026-12-30
 
 ### Added

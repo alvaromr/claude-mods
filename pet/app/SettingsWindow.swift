@@ -90,15 +90,20 @@ private func paceControl(key: String, min: Int) -> NSView {
     return row
 }
 
-/// The pet's size, when it counts a session inactive and the sounds.
+/// The pet's size, the limits on the plate under it, when it counts a session inactive and the sounds.
 private func generalRows() -> [[NSView]] {
     let inactive = NSPopUpButton()
     for minutes in [5, 10, 15, 30, 60, 120] {
         inactive.addItem(withTitle: Text.minutes(minutes))
         inactive.lastItem?.tag = minutes
     }
+    let plateParts = [
+        (Text.limitsSession, "plateSession"), (Text.limitsWeek, "plateWeek"), (Text.plateLines, "plateLines"),
+    ]
     return [
         [NSTextField(labelWithString: Text.petSize), petScaleControl()],
+        choice(Text.plate, Text.plateShows, key: "plateShows"),
+        [NSGridCell.emptyContentView, NSStackView(views: plateParts.map { checkbox($0, key: $1)[1] })],
         [NSTextField(labelWithString: Text.inactiveAfter), bound(inactive, .selectedTag, to: "inactiveMinutes")],
         checkbox(Text.soundWaiting, key: "sound"),
         checkbox(Text.soundNeeded, key: "needSound"),

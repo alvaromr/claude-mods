@@ -12,6 +12,7 @@ enum Settings {
             "inactiveMinutes": 30, "sound": true, "needSound": true, "bubbleSize": 1,
             "bubbleSide": 0, "closeOnPress": 1, "headline": 0,
             "petScale": 1.0, "bubbleOpens": 0, "limitsSession": true, "limitsWeek": true, "limitsModels": true,
+            "plateShows": 0, "plateSession": true, "plateWeek": true, "plateLines": true,
             // bar-limits' defaults (bar-limits/hooks/preferences.ts), set apart from them
             "paceMidFrom": 95, "paceHighAbove": 105,
         ]
@@ -44,6 +45,11 @@ enum Settings {
     static var showsSessionLimit: Bool { store.bool(forKey: "limitsSession") }
     static var showsWeekLimit: Bool { store.bool(forKey: "limitsWeek") }
     static var showsModelLimits: Bool { store.bool(forKey: "limitsModels") }
+    /// What the plate under the pet shows, set apart from the bubble: when, which limits and whether with their lines.
+    static var plateShows: PlateShows { PlateShows(rawValue: store.integer(forKey: "plateShows")) ?? .always }
+    static var showsPlateSession: Bool { store.bool(forKey: "plateSession") }
+    static var showsPlateWeek: Bool { store.bool(forKey: "plateWeek") }
+    static var hasPlateLines: Bool { store.bool(forKey: "plateLines") }
     /// The pace, in % of the fair one, a gauge turns mid from, and high and fast above, within bar-limits' bounds:
     /// at or under the fair pace a window never runs out before its reset, so it is never fast.
     static var paceMidFrom: Int { min(max(store.integer(forKey: "paceMidFrom"), 0), paceMax) }

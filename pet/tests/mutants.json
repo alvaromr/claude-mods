@@ -1375,8 +1375,8 @@
   },
   {
     "file": "app/Limits.swift",
-    "from": "case \"five_hour\": Text.limitSession",
-    "to": "case \"five_hour\": Text.limitWeek",
+    "from": "case \"five_hour\": (Text.limitSession,",
+    "to": "case \"five_hour\": (Text.limitWeek,",
     "why": "the session's gauge is named as the session"
   },
   {
@@ -1450,5 +1450,131 @@
     "from": "sessions.filter { $0.hasShell || transcripts",
     "to": "sessions.filter { transcripts",
     "why": "a session with a shell in the background is looked into for a server its transcript's end does not tell"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "    guard shows != .never else { return [] }\n",
+    "to": "",
+    "why": "with «Nunca» the plate shows nothing"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": ".filter { shows == .always || $0.tier != .low }",
+    "to": "",
+    "why": "with «Solo en naranja o rojo» the plate leaves out a limit with no color"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "session: Settings.showsPlateSession, week: Settings.showsPlateWeek",
+    "to": "session: Settings.showsSessionLimit, week: Settings.showsWeekLimit",
+    "why": "the plate's limits hide apart from the bubble's"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "under >= screen.minY ? under : pet.midY + away",
+    "to": "under",
+    "why": "the plate goes over the pet where the screen has no room under it"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "max(screen.minX, min(pet.midX - size.width / 2, screen.maxX - size.width))",
+    "to": "pet.midX - size.width / 2",
+    "why": "the plate never goes off the screen's sides"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "32 * pet.width / petSide",
+    "to": "32",
+    "why": "the plate is closer the smaller the pet"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "isBubbleOpen ? [] : plateGauges(at: now)",
+    "to": "plateGauges(at: now)",
+    "why": "the plate hides while the bubble is open"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "else { return panel.orderOut(nil) }",
+    "to": "else { return }",
+    "why": "a plate with nothing to show leaves the pet"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "hasLines: Settings.hasPlateLines",
+    "to": "hasLines: true",
+    "why": "the plate's lines hide as Ajustes keep them"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "        appearance = NSAppearance(named: .darkAqua)\n",
+    "to": "        appearance = NSAppearance(named: .aqua)\n",
+    "why": "the plate, dark on any desktop, has the colors of the dark appearance"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "scale = max(1, scale)",
+    "to": "scale = scale",
+    "why": "the plate's numbers never shrink below what can be read"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "        guard columns != self.columns || hasLines != self.hasLines else { return }\n",
+    "to": "",
+    "why": "the plate draws again only when what it shows changes"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "lineWidth: CGFloat = 39",
+    "to": "lineWidth: CGFloat = 36",
+    "why": "a W and 100 % fit over their line"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "        if used > 0 {\n",
+    "to": "        if true {\n",
+    "why": "with nothing used, nothing of the line is filled"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "isPast = used >= time",
+    "to": "isPast = false",
+    "why": "the notch is dark once the share used is past the time"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "min(max(time - 0.8, 0), line.width - 1.6)",
+    "to": "time - 0.8",
+    "why": "the notch stays within the line"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "        guard let notch = column.notch else { return }\n",
+    "to": "        let notch = column.notch ?? 40\n",
+    "why": "a limit with no reset known has no notch"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "{ pet.mouseUp(with: event) }",
+    "to": "{}",
+    "why": "a click on the plate is one on the pet"
+  },
+  {
+    "file": "app/Plate.swift",
+    "from": "        menu = pet.menu\n",
+    "to": "",
+    "why": "the plate has the pet's menu"
+  },
+  {
+    "file": "app/Settings.swift",
+    "from": "\"plateShows\": 0",
+    "to": "\"plateShows\": 1",
+    "why": "the plate shows always by default"
+  },
+  {
+    "file": "app/Limits.swift",
+    "from": "(Text.limitWeek, Text.plateWeek)",
+    "to": "(Text.limitWeek, Text.plateSession)",
+    "why": "the week's letter on the plate is its own"
   }
 ]
