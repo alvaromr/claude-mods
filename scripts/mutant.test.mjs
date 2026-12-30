@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 
 import { mutated, testOf, trial, verdictOf, yielding } from './mutant.mjs'
 
@@ -45,7 +46,22 @@ test('a run past its time ran out, stopped with every process it started, so non
     const left = Number(readFileSync(pid, 'utf8'))
 
     assert.ok(existsSync(pid))
-    assert.throws(() => process.kill(left, 0), /ESRCH/)
+    // Killed, it answers until the system takes it off its list, a moment later on a busy machine.
+    const isLeft = () => {
+      try {
+        return process.kill(left, 0)
+      } catch (error) {
+        assert.equal(error.code, 'ESRCH')
+
+        return false
+      }
+    }
+
+    for (let looks = 0; looks < 50 && isLeft(); looks++) {
+      await setTimeout(100)
+    }
+
+    assert.equal(isLeft(), false)
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
