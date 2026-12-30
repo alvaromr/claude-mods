@@ -81,7 +81,7 @@ private func hue(_ color: NSColor) -> String {
 
 private func plate(_ gauges: [Gauge], scale: CGFloat = 1) -> PlateView {
     let view = PlateView(pet: PetView(frame: NSRect(x: 0, y: 0, width: petSide, height: petSide)))
-    view.show(gauges, hasLines: true, scale: scale)
+    view.show(gauges, hasLines: true, besidesColor: false, scale: scale)
     return view
 }
 
@@ -118,18 +118,31 @@ func plateDrawingTests() {
         }
     }
 
+    test("asked to tell things apart without color, an arrow in place of the % tells a mid or high pace") {
+        let near = gauge("five_hour", 88, elapsed: 90)
+        expect([relaxed, near, fast].map { PlateView.number(of: $0, besidesColor: true) },
+               ["24\u{202f}%", "88\u{202f}↗", "68\u{202f}↑"])
+        expect([relaxed, near, fast].map { PlateView.number(of: $0, besidesColor: false) },
+               ["24\u{202f}%", "88\u{202f}%", "68\u{202f}%"])
+    }
 }
 
 func plateShapeTests() {
     test("the plate has room for 100 %, its letter beside it, and without the lines it is lower") {
         let line = PlateView.line(0)
-        expect(PlateView.letterWidth("W") + 2 + PlateView.numberWidth(100) <= line.width, true, "room:")
+        for full in [gauge("seven_day", 100, elapsed: 99), gauge("seven_day", 100, elapsed: 50)] {
+            for besidesColor in [false, true] {
+                let number = PlateView.number(of: full, besidesColor: besidesColor)
+                expect(PlateView.letterWidth("W") + 2 + PlateView.width(ofNumber: number) <= line.width, true,
+                       "room for \(number):")
+            }
+        }
         let two = PlateView.size(columns: 2, hasLines: true)
         expect(PlateView.size(columns: 1, hasLines: true).width < two.width, true, "one limit, narrower:")
         expect(PlateView.size(columns: 2, hasLines: false).width, two.width)
         expect(PlateView.size(columns: 2, hasLines: false).height < two.height, true, "lower:")
         let view = plate([relaxed, fast])
-        view.show([relaxed, fast], hasLines: false, scale: 1)
+        view.show([relaxed, fast], hasLines: false, besidesColor: false, scale: 1)
         expect(view.frame.size, PlateView.size(columns: 2, hasLines: false))
         expectNear(PlateView.line(1).maxX + PlateView.line(0).minX, two.width, "as far from both edges:")
     }
@@ -152,9 +165,9 @@ func plateShapeTests() {
         let view = plate([relaxed])
         view.wantsLayer = true
         /// Whether showing them has the layer, which tells it with no window, drawn again.
-        func redraws(_ gauge: Gauge, hasLines: Bool = true) -> Bool {
+        func redraws(_ gauge: Gauge, hasLines: Bool = true, besidesColor: Bool = false) -> Bool {
             view.layer?.displayIfNeeded()
-            view.show([gauge], hasLines: hasLines, scale: 1)
+            view.show([gauge], hasLines: hasLines, besidesColor: besidesColor, scale: 1)
             return view.layer?.needsDisplay() ?? false
         }
         // a second later: the time to the reset is another, and the plate looks the same
@@ -164,6 +177,8 @@ func plateShapeTests() {
         expect(redraws(gauge("five_hour", 25, elapsed: 48)), true, "another share:")
         expect(redraws(gauge("five_hour", 25, elapsed: 60)), true, "more time gone:")
         expect(redraws(gauge("five_hour", 25, elapsed: 60), hasLines: false), true, "without the lines:")
+        expect(redraws(fast), true, "another limit:")
+        expect(redraws(fast, besidesColor: true), true, "with an arrow:")
     }
 }
 

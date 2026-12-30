@@ -50,7 +50,9 @@ final class Plate {
         let gauges = isBubbleOpen ? [] : plateGauges(at: now)
         // out of the screen, it is no child of the pet's window either
         guard !gauges.isEmpty else { return panel.orderOut(nil) }
-        view.show(gauges, hasLines: Settings.hasPlateLines, scale: window.frame.width / petSide)
+        view.show(gauges, hasLines: Settings.hasPlateLines,
+                  besidesColor: NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor,
+                  scale: window.frame.width / petSide)
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? .infinite
         panel.setFrame(plateFrame(view.frame.size, by: window.frame, in: screen), display: true)
         // under the pet, whose arms may reach over it as they stretch
@@ -63,13 +65,15 @@ final class PlateView: NSView {
     /// What is drawn of a gauge: the plate draws again only when this changes.
     private struct Column: Equatable {
         let letter: String
+        let number: String
         let percent: Int
         let tier: Tier
         /// How far along the line the notch is, in half points, a Retina screen's pixels.
         let notch: Int?
 
-        init(_ gauge: Gauge) {
+        init(_ gauge: Gauge, besidesColor: Bool) {
             letter = gauge.letter
+            number = PlateView.number(of: gauge, besidesColor: besidesColor)
             percent = gauge.percent
             tier = gauge.tier
             notch = gauge.elapsed.map { Int(($0 * line(0).width * 2).rounded()) }
@@ -117,8 +121,11 @@ final class PlateView: NSView {
     }
 
     static func letterWidth(_ letter: String) -> CGFloat { text(letter, letterFont, .white).size().width }
-    static func numberWidth(_ percent: Int) -> CGFloat {
-        text(Text.platePercent(percent), numberFont, .white).size().width
+    static func width(ofNumber number: String) -> CGFloat { text(number, numberFont, .white).size().width }
+
+    /// The share used and, `besidesColor`, what its color tells of its pace.
+    static func number(of gauge: Gauge, besidesColor: Bool) -> String {
+        Text.plateShare(gauge.percent, telling: besidesColor ? gauge.tier : .low)
     }
 
     private static func text(_ text: String, _ font: NSFont, _ color: NSColor) -> NSAttributedString {
@@ -126,7 +133,7 @@ final class PlateView: NSView {
     }
 
     /// Takes on these gauges, at the pet's `scale` or, for the numbers to be read, at least as designed.
-    func show(_ gauges: [Gauge], hasLines: Bool, scale: CGFloat) {
+    func show(_ gauges: [Gauge], hasLines: Bool, besidesColor: Bool, scale: CGFloat) {
         let words = gauges.map(\.inWords).joined(separator: "\n")
         if words != toolTip {
             toolTip = words
@@ -135,7 +142,7 @@ final class PlateView: NSView {
         let designed = Self.size(columns: gauges.count, hasLines: hasLines), scale = max(1, scale)
         setFrameSize(NSSize(width: designed.width * scale, height: designed.height * scale))
         setBoundsSize(designed)
-        let columns = gauges.map(Column.init)
+        let columns = gauges.map { Column($0, besidesColor: besidesColor) }
         guard columns != self.columns || hasLines != self.hasLines else { return }
         self.columns = columns
         self.hasLines = hasLines
@@ -156,8 +163,7 @@ final class PlateView: NSView {
     private func draw(_ column: Column, over line: NSRect) {
         let letter = Self.text(column.letter, Self.letterFont, .secondaryLabelColor)
         letter.draw(at: NSPoint(x: line.minX, y: Self.baseline - Self.letterFont.ascender))
-        let number = Self.text(Text.platePercent(column.percent), Self.numberFont,
-                               color(of: column.tier, plain: .labelColor))
+        let number = Self.text(column.number, Self.numberFont, color(of: column.tier, plain: .labelColor))
         number.draw(at: NSPoint(x: line.maxX - number.size().width, y: Self.baseline - Self.numberFont.ascender))
         if hasLines { drawLine(of: column, in: line) }
     }

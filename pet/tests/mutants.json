@@ -1519,6 +1519,12 @@
   },
   {
     "file": "app/Plate.swift",
+    "from": "besidesColor ? gauge.tier : .low",
+    "to": ".low",
+    "why": "asked to tell things apart without color, the plate tells the pace with an arrow"
+  },
+  {
+    "file": "app/Plate.swift",
     "from": "        guard columns != self.columns || hasLines != self.hasLines else { return }\n",
     "to": "",
     "why": "the plate draws again only when what it shows changes"
