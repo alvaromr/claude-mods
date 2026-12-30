@@ -55,7 +55,7 @@ const transcript = (
     file.reads.push(e)
 
     // The engine cuts the answer to the range asked.
-    return { value: { base64: btoa(Array.from(file.bytes, byte => String.fromCharCode(byte)).join('')) } }
+    return { value: { base64: file.bytes.toBase64() } }
   })
 
   return file
